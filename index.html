@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>연말 파티 게임 허브 · 밸런스 배팅 게임</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            bgDark: '#0b1020',
+            cardDark: '#131a30',
+            cardLight: '#1b2544',
+            sideA: '#ff4d6d',
+            sideB: '#00b4d8',
+            gold: '#fbbf24',
+            emerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 20% 10%, #162244 0%, #0b1020 45%, #070a14 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .neon-card {
+      background: rgba(19, 26, 48, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+    }
+    .glow-a { box-shadow: 0 0 28px rgba(255, 77, 109, 0.35), inset 0 0 18px rgba(255, 77, 109, 0.12); }
+    .glow-b { box-shadow: 0 0 28px rgba(0, 180, 216, 0.35), inset 0 0 18px rgba(0, 180, 216, 0.12); }
+    .glow-gold { box-shadow: 0 0 32px rgba(251, 191, 36, 0.45), inset 0 0 18px rgba(251, 191, 36, 0.15); }
+    .glow-emerald { box-shadow: 0 0 24px rgba(16, 185, 129, 0.35); }
+
+    @keyframes stampPop {
+      0% { transform: scale(2.4) rotate(-20deg); opacity: 0; }
+      60% { transform: scale(0.9) rotate(-10deg); opacity: 1; }
+      100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+    }
+    .animate-stamp { animation: stampPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes dropIn {
+      0% { transform: translateY(-48px) scale(0.75); opacity: 0; }
+      70% { transform: translateY(6px) scale(1.04); opacity: 1; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .animate-drop { animation: dropIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes pulseFast {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.06); opacity: 0.85; }
+    }
+    .animate-pulse-fast { animation: pulseFast 0.6s ease-in-out infinite; }
+
+    @keyframes floatUp {
+      0% { transform: translateY(18px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .animate-float-up { animation: floatUp 0.45s ease-out forwards; }
+
+    .race-bar {
+      transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1), top 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
+
+  <!-- 컨페티 캔버스 -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- 글로벌 알림 토스트 (alert 대체) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- 커스텀 확인 모달 (confirm 대체) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="neon-card rounded-3xl p-6 w-full max-w-sm text-center border border-white/15">
+      <h3 id="confirm-title" class="text-xl font-black text-white mb-2">확인</h3>
+      <p id="confirm-message" class="text-sm text-slate-300 mb-6 whitespace-pre-line"></p>
+      <div class="flex gap-3">
+        <button id="confirm-cancel" class="flex-1 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 font-bold text-slate-200 transition">취소</button>
+        <button id="confirm-ok" class="flex-1 py-3 rounded-2xl bg-sideA hover:brightness-110 font-bold text-white transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 질문 10개 사전 입력 에디터 모달 -->
+  <div id="question-editor-modal" class="hidden fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col border border-white/15 overflow-hidden">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/60">
+        <div>
+          <h2 class="text-xl font-black text-white flex items-center gap-2">
+            <span class="text-gold">✎</span> 질문 10개 미리 입력 · 수정
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">저장 즉시 방 데이터와 브라우저에 반영됩니다.</p>
+        </div>
+        <button id="close-editor-btn" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold text-lg">✕</button>
+      </div>
+      <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+        <div class="flex flex-wrap gap-2 items-center justify-between bg-slate-900/50 p-3 rounded-2xl border border-white/5">
+          <span class="text-xs text-slate-300 font-semibold">일괄 편집 / 백업 도구</span>
+          <div class="flex flex-wrap gap-2">
+            <button id="editor-reset-default" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-200 transition">기본 질문 10개로 초기화</button>
+            <button id="editor-export-json" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/40 text-xs font-bold text-sideB transition">JSON 내보내기(복사)</button>
+            <button id="editor-import-toggle" class="px-3 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/40 text-xs font-bold text-gold transition">텍스트/JSON 붙여넣기</button>
+          </div>
+        </div>
+        <div id="editor-import-box" class="hidden bg-slate-950/70 p-4 rounded-2xl border border-gold/30 space-y-2">
+          <p class="text-xs text-gold font-semibold">형식 안내: JSON 배열 또는 줄바꿈 형식 (`질문 제목 | 왼쪽(A) | 오른쪽(B)` 한 줄당 1문제)</p>
+          <textarea id="editor-import-text" rows="5" class="w-full rounded-xl bg-slate-900 border border-white/10 p-3 text-xs text-white focus:outline-none focus:border-gold" placeholder="예: 1년 동안 하나만 먹기 | 평생 라면만 먹기 | 평생 치킨만 먹기"></textarea>
+          <div class="flex justify-end gap-2">
+            <button id="editor-import-apply" class="px-4 py-2 rounded-xl bg-gold text-bgDark font-black text-xs hover:brightness-110">적용하기</button>
+          </div>
+        </div>
+        <div id="editor-list" class="space-y-3"></div>
+      </div>
+      <div class="px-6 py-4 border-t border-white/10 bg-slate-900/60 flex justify-end gap-3">
+        <button id="editor-cancel-btn" class="px-5 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 transition">닫기</button>
+        <button id="editor-save-btn" class="px-6 py-2.5 rounded-2xl bg-emerald hover:brightness-110 text-sm font-black text-bgDark transition glow-emerald">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 컨테이너 -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. Firebase Imports & Safe Initialization (Graceful Fallback to Local)
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'year-end-party-hub';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isFirebaseReady = false;
+
+    async function initFirebaseSafe() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          throw new Error('No firebase config provided');
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+        isFirebaseReady = true;
+      } catch (err) {
+        console.warn('Firebase 미연결 - 로컬 데모 모드로 동작합니다:', err.message);
+        isFirebaseReady = false;
+      }
+    }
+
+    // =========================================================================
+    // 2. Constants & Default Data
+    // =========================================================================
+    const DEFAULT_QUESTIONS = [
+      { title: '연말 모임 최악의 회식 메뉴는?', a: '딱딱한 회 + 소주만 가능', b: '미지근한 족발 + 콜라만 가능' },
+      { title: '직장/모임에서 딱 하나만 선택한다면?', a: '월급 2배, 야근 매일 3시간', b: '월급 그대로, 무조건 정시퇴근' },
+      { title: '1년 동안 하나만 포기해야 한다면?', a: '평생 유튜브·넷플릭스 끊기', b: '평생 배달음식·외식 끊기' },
+      { title: '친구의 깜짝 비밀을 알아버렸다!', a: '눈 딱 감고 끝까지 모른 척', b: '솔직하게 말하고 같이 해결' },
+      { title: '다시 태어난다면 어떤 능력을 가질까?', a: '모든 외국어 원어민 수준 구사', b: '상대방의 거짓말을 100% 감지' },
+      { title: '연말 로또 당첨! 어느 쪽이 더 좋나?', a: '확실하게 지금 5억 원 받기', b: '50% 확률로 30억 원 받기' },
+      { title: '우리 모임 여행 스타일 선택!', a: '분 단위 완벽 계획 풀코스 여행', b: '무계획 힐링 숙소 콕 여행' },
+      { title: '연인/배우자와 단둘이 떠날 때', a: '물가 2배, 초호화 휴양지 리조트', b: '저렴한 가성비 배낭 자유여행' },
+      { title: '인간관계에서 더 견디기 힘든 타입은?', a: '항상 약속 30분씩 늦는 친구', b: '만나면 남 험담만 하는 친구' },
+      { title: '내년 2027년 소원 딱 하나만 이뤄진다면?', a: '다이어트 성공 & 강철 체력', b: '재테크 대박 & 예상치 못한 보너스' },
+    ];
+
+    const BOT_NAMES = ['민준', '서연', '지호', '하은', '도윤', '수아', '시우', '지우', '예준', '채원', '현우', '유진', '태양', '소민', '준서', '지민'];
+    const BOT_COLORS = ['#ff4d6d', '#00b4d8', '#fbbf24', '#10b981', '#a855f7', '#f97316', '#ec4899', '#38bdf8', '#84cc16', '#f43f5e'];
+
+    function createAvatarSvg(name, color) {
+      const ch = (name || '?').slice(0, 1);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${color}"/><stop offset="100%" stop-color="#131a30"/></linearGradient></defs>
+        <rect width="240" height="240" rx="48" fill="url(#g)"/>
+        <circle cx="120" cy="96" r="40" fill="rgba(255,255,255,0.22)"/>
+        <text x="120" y="142" font-family="Noto Sans KR, sans-serif" font-size="96" font-weight="900" fill="#ffffff" text-anchor="middle">${ch}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    // =========================================================================
+    // 3. Web Audio API Sound Effects
+    // =========================================================================
+    const SFX = {
+      muted: false,
+      ctx: null,
+      ensure() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      tone(freq, dur = 0.12, type = 'sine', vol = 0.15, delay = 0) {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      },
+      tick() { this.tone(880, 0.05, 'triangle', 0.08); },
+      submit() { this.tone(523.25, 0.08, 'sine', 0.14); this.tone(783.99, 0.14, 'sine', 0.14, 0.07); },
+      drop() { this.tone(330, 0.09, 'triangle', 0.18); this.tone(520, 0.09, 'sine', 0.12, 0.04); },
+      jackpot() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.18, i * 0.09));
+      },
+      fanfare() {
+        [392, 523.25, 659.25, 783.99, 659.25, 1046.5].forEach((f, i) => {
+          this.tone(f, i === 5 ? 0.55 : 0.18, 'triangle', 0.18, i * 0.12);
+        });
+      },
+      award() {
+        [587.33, 739.99, 880, 1174.66].forEach((f, i) => this.tone(f, 0.24, 'sine', 0.16, i * 0.08));
+      }
+    };
+
+    // =========================================================================
+    // 4. Canvas Confetti Particle System
+    // =========================================================================
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiRaf = null;
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeConfetti);
+    resizeConfetti();
+
+    function fireConfetti(count = 110) {
+      const colors = ['#fbbf24', '#ff4d6d', '#00b4d8', '#10b981', '#ffffff', '#a855f7'];
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: window.innerWidth / 2 + (Math.random() - 0.5) * 260,
+          y: window.innerHeight * 0.35 + (Math.random() - 0.5) * 80,
+          vx: (Math.random() - 0.5) * 16,
+          vy: (Math.random() - 1.15) * 14,
+          size: 5 + Math.random() * 8,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.3,
+          life: 1,
+        });
+      }
+      if (!confettiRaf) loopConfetti();
+    }
+
+    function loopConfetti() {
+      cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiParticles = confettiParticles.filter((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.38;
+        p.vx *= 0.99;
+        p.rot += p.vrot;
+        p.life -= 0.012;
+        if (p.life <= 0) return false;
+        cCtx.save();
+        cCtx.translate(p.x, p.y);
+        cCtx.rotate(p.rot);
+        cCtx.globalAlpha = Math.max(0, p.life);
+        cCtx.fillStyle = p.color;
+        cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        cCtx.restore();
+        return true;
+      });
+      if (confettiParticles.length > 0) {
+        confettiRaf = requestAnimationFrame(loopConfetti);
+      } else {
+        confettiRaf = null;
+      }
+    }
+
+    // =========================================================================
+    // 5. UI Helpers (Toast, Confirm, Image Compress, Copy)
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800/95 border-white/20 text-white',
+        success: 'bg-emerald/95 border-emerald/50 text-bgDark',
+        warn: 'bg-gold/95 border-gold/50 text-bgDark',
+        error: 'bg-sideA/95 border-sideA/50 text-white',
+      };
+      el.className = `px-4 py-2.5 rounded-2xl border shadow-2xl text-sm font-bold animate-float-up text-center ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 2400);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        const okBtn = document.getElementById('confirm-ok');
+        const cancelBtn = document.getElementById('confirm-cancel');
+        const cleanup = (val) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+          resolve(val);
+        };
+        okBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+      });
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('클립보드에 복사되었습니다!', 'success');
+      } catch (e) {
+        showToast('복사에 실패했습니다. 직접 복사해 주세요.', 'error');
+      }
+      ta.remove();
+    }
+
+    function compressImageTo240(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const size = 240;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    // 정원 기반 배팅 규칙 텍스트 계산
+    function getBetRuleLabels(capacity) {
+      const isEven = capacity % 2 === 0;
+      const half = capacity / 2;
+      if (isEven) {
+        const majMin = half + 1;
+        const minMax = half - 1;
+        return {
+          majMin,
+          minMax,
+          half,
+          isEven: true,
+          b1Title: `${majMin}명 이상`,
+          b1Sub: `내가 선택한 쪽이 ${majMin}명 이상일 것이다`,
+          b2Title: `${half}:${half} 정확히 반반`,
+          b2Sub: `양쪽이 정확히 ${half}명씩 반반일 것이다`,
+          b3Title: `${minMax}명 이하`,
+          b3Sub: `내가 선택한 쪽이 ${minMax}명 이하일 것이다`,
+        };
+      }
+      const majMin = Math.ceil(half);
+      const minMax = Math.floor(half);
+      return {
+        majMin,
+        minMax,
+        half: null,
+        isEven: false,
+        b1Title: `${majMin}명 이상 (다수)`,
+        b1Sub: `내가 선택한 쪽이 ${majMin}명 이상일 것이다`,
+        b2Title: `동률/접전 (최소 차이)`,
+        b2Sub: `양쪽 표 차이가 딱 1표일 것이다`,
+        b3Title: `${minMax}명 이하 (소수)`,
+        b3Sub: `내가 선택한 쪽이 ${minMax}명 이하일 것이다`,
+      };
+    }
+
+    // =========================================================================
+    // 6. State Management
+    // =========================================================================
+    const state = {
+      view: 'landing', // 'landing' | 'host' | 'player'
+      roomCode: '',
+      playerId: '',
+      playerJoinDraft: { name: '', photo: '' },
+      playerSelection: { choice: null, bet: null, doubleChance: false },
+      room: null,
+      unsubscribeRoom: null,
+      // 타이머 및 연출 로컬 상태
+      remainingSec: 0,
+      lastTickSec: -1,
+      revealCount: 0,
+      revealOrder: [],
+      revealTimer: null,
+      revealJackpotFired: false,
+      // 정산 레이스 상태
+      raceRound: 0, // 0 ~ 10
+      racePlaying: false,
+      raceTimer: null,
+      raceAwardsRevealed: false,
+      raceTab: 'podium', // 'podium' | 'table'
+      busy: false,
+    };
+
+    function loadSavedQuestions() {
+      try {
+        const raw = localStorage.getItem('party_balance_questions_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length === 10) return parsed;
+        }
+      } catch (e) {}
+      return DEFAULT_QUESTIONS.map((q) => ({ ...q }));
+    }
+
+    function createEmptyRoom(code) {
+      return {
+        code,
+        maxPlayers: 10,
+        isOpen: false,
+        selectedGame: 1,
+        phase: 'lobby', // 'lobby' | 'reading' | 'betting' | 'reveal' | 'results'
+        currentRound: 0, // 0 ~ 9
+        phaseEndsAt: null,
+        questions: loadSavedQuestions(),
+        players: {}, // { [id]: { id, name, photo, isBot, joinedAt, doubleLeft } }
+        rounds: {},  // { [rIdx]: { submissions: { [pid]: { choice, bet, doubleChance, auto, submittedAt } } } }
+        updatedAt: Date.now(),
+      };
+    }
+
+    function getRoomRef(code) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'partyRooms', code);
+    }
+
+    async function saveRoomFull(room) {
+      state.room = room;
+      room.updatedAt = Date.now();
+      if (isFirebaseReady && currentUser) {
+        try {
+          await setDoc(getRoomRef(room.code), room);
+        } catch (err) {
+          console.error('Firestore save error:', err);
+        }
+      }
+      render();
+    }
+
+    function subscribeRoom(code) {
+      if (state.unsubscribeRoom) {
+        state.unsubscribeRoom();
+        state.unsubscribeRoom = null;
+      }
+      if (!isFirebaseReady || !currentUser) return;
+      state.unsubscribeRoom = onSnapshot(
+        getRoomRef(code),
+        (snap) => {
+          if (!snap.exists()) return;
+          const prevPhase = state.room?.phase;
+          const prevRound = state.room?.currentRound;
+          state.room = snap.data();
+
+          // 참가자 강퇴 감지
+          if (state.view === 'player' && state.playerId && !state.room.players?.[state.playerId]) {
+            localStorage.removeItem('party_player_session_v1');
+            state.playerId = '';
+            showToast('방장에 의해 퇴장되었습니다.', 'error');
+          }
+
+          // 단계 변경 감지
+          if (state.room.phase !== prevPhase || state.room.currentRound !== prevRound) {
+            onPhaseTransition(prevPhase, state.room.phase);
+          }
+          render();
+        },
+        (err) => {
+          console.error('Snapshot error:', err);
+        }
+      );
+    }
+
+    function onPhaseTransition(prevPhase, newPhase) {
+      clearRevealTimer();
+      clearRaceTimer();
+      if (newPhase === 'betting') {
+        state.playerSelection = { choice: null, bet: null, doubleChance: false };
+      } else if (newPhase === 'reveal') {
+        startRevealAnimation();
+      } else if (newPhase === 'results') {
+        state.raceRound = 0;
+        state.raceAwardsRevealed = false;
+        state.raceTab = 'podium';
+      }
+    }
+
+    // =========================================================================
+    // 7. Timer Loop (Timestamp-based Sync)
+    // =========================================================================
+    setInterval(() => {
+      if (!state.room || !state.room.phaseEndsAt) {
+        state.remainingSec = 0;
+        return;
+      }
+      if (state.room.phase !== 'reading' && state.room.phase !== 'betting') return;
+
+      const diff = Math.max(0, Math.ceil((state.room.phaseEndsAt - Date.now()) / 1000));
+      state.remainingSec = diff;
+
+      const timerEl = document.getElementById('live-timer');
+      if (timerEl) {
+        const m = String(Math.floor(diff / 60)).padStart(2, '0');
+        const s = String(diff % 60).padStart(2, '0');
+        timerEl.textContent = `${m}:${s}`;
+        if (diff <= 10 && diff > 0) {
+          timerEl.classList.add('text-sideA', 'animate-pulse-fast');
+        } else {
+          timerEl.classList.remove('text-sideA', 'animate-pulse-fast');
+        }
+      }
+
+      if (diff <= 10 && diff > 0 && diff !== state.lastTickSec) {
+        state.lastTickSec = diff;
+        if (state.view === 'host') SFX.tick();
+      }
+
+      // 방장이 타임아웃 자동 전환
+      if (diff === 0 && state.view === 'host' && !state.busy) {
+        if (state.room.phase === 'reading') {
+          startBettingPhase();
+        } else if (state.room.phase === 'betting') {
+          closeBettingAndReveal();
+        }
+      }
+    }, 250);
+
+    // =========================================================================
+    // 8. Host Actions & Game Logic
+    // =========================================================================
+    async function hostCreateRoom() {
+      if (!state.roomCode) state.roomCode = generateRoomCode();
+      const room = createEmptyRoom(state.roomCode);
+      state.view = 'host';
+      await saveRoomFull(room);
+      subscribeRoom(room.code);
+      showToast(`방이 생성되었습니다! 코드: ${room.code}`, 'success');
+    }
+
+    async function toggleRoomOpen() {
+      if (!state.room) return;
+      state.room.isOpen = !state.room.isOpen;
+      await saveRoomFull(state.room);
+      showToast(state.room.isOpen ? '방이 열렸습니다. 이제 참가할 수 있습니다.' : '방이 닫혔습니다.', state.room.isOpen ? 'success' : 'warn');
+    }
+
+    async function updateMaxPlayers(delta) {
+      if (!state.room) return;
+      const next = Math.min(30, Math.max(2, state.room.maxPlayers + delta));
+      state.room.maxPlayers = next;
+      await saveRoomFull(state.room);
+    }
+
+    async function kickPlayer(pid) {
+      const p = state.room?.players?.[pid];
+      if (!p) return;
+      const ok = await showConfirm('참가자 내보내기', `"${p.name}"님을 방에서 내보낼까요?`);
+      if (!ok) return;
+      delete state.room.players[pid];
+      await saveRoomFull(state.room);
+      showToast(`${p.name}님을 내보냈습니다.`, 'info');
+    }
+
+    async function fillBots() {
+      if (!state.room) return;
+      const existing = Object.keys(state.room.players).length;
+      const need = state.room.maxPlayers - existing;
+      if (need <= 0) {
+        showToast('이미 정원이 가득 찼습니다!', 'warn');
+        return;
+      }
+      for (let i = 0; i < need; i++) {
+        const id = `bot_${Date.now()}_${i}`;
+        const name = BOT_NAMES[(existing + i) % BOT_NAMES.length] + (existing + i >= BOT_NAMES.length ? `${i}` : '');
+        const color = BOT_COLORS[(existing + i) % BOT_COLORS.length];
+        state.room.players[id] = {
+          id,
+          name,
+          photo: createAvatarSvg(name, color),
+          isBot: true,
+          joinedAt: Date.now() + i,
+          doubleLeft: 2,
+        };
+      }
+      await saveRoomFull(state.room);
+      showToast(`가상 참가자 ${need}명을 채웠습니다!`, 'success');
+    }
+
+    async function startGame() {
+      if (!state.room) return;
+      const count = Object.keys(state.room.players).length;
+      if (count < 2) {
+        showToast('최소 2명 이상 입장해야 게임을 시작할 수 있습니다.', 'warn');
+        return;
+      }
+      // 모든 참가자 더블 찬스 초기화
+      Object.values(state.room.players).forEach((p) => { p.doubleLeft = 2; });
+      state.room.rounds = {};
+      state.room.currentRound = 0;
+      state.room.phase = 'reading';
+      state.room.phaseEndsAt = Date.now() + 60 * 1000;
+      state.room.isOpen = false;
+      state.lastTickSec = -1;
+      await saveRoomFull(state.room);
+      SFX.submit();
+    }
+
+    async function startBettingPhase() {
+      if (!state.room || state.busy) return;
+      state.busy = true;
+      const rIdx = state.room.currentRound;
+      if (!state.room.rounds[rIdx]) state.room.rounds[rIdx] = { submissions: {} };
+
+      state.room.phase = 'betting';
+      state.room.phaseEndsAt = Date.now() + 180 * 1000;
+      state.lastTickSec = -1;
+
+      // 봇 자동 제출 예약 (현실적인 분산)
+      const players = Object.values(state.room.players);
+      const bots = players.filter((p) => p.isBot);
+      const roundsLeft = 10 - rIdx;
+
+      bots.forEach((bot) => {
+        const delay = 1200 + Math.random() * 4800;
+        setTimeout(async () => {
+          if (!state.room || state.room.phase !== 'betting' || state.room.currentRound !== rIdx) return;
+          if (state.room.rounds[rIdx]?.submissions?.[bot.id]) return;
+
+          const choice = Math.random() < 0.5 ? 'A' : 'B';
+          const roll = Math.random();
+          const bet = roll < 0.52 ? 1 : roll < 0.8 ? 3 : 2;
+          const useDouble = bot.doubleLeft > 0 && (Math.random() < (bot.doubleLeft / Math.max(1, roundsLeft)) * 0.75);
+          if (useDouble) bot.doubleLeft = Math.max(0, bot.doubleLeft - 1);
+
+          if (!state.room.rounds[rIdx]) state.room.rounds[rIdx] = { submissions: {} };
+          state.room.rounds[rIdx].submissions[bot.id] = {
+            choice,
+            bet,
+            doubleChance: useDouble,
+            auto: false,
+            submittedAt: Date.now(),
+          };
+          if (state.view === 'host') SFX.submit();
+          await saveRoomFull(state.room);
+        }, delay);
+      });
+
+      await saveRoomFull(state.room);
+      state.busy = false;
+    }
+
+    async function closeBettingAndReveal() {
+      if (!state.room || state.busy) return;
+      state.busy = true;
+      const rIdx = state.room.currentRound;
+      if (!state.room.rounds[rIdx]) state.room.rounds[rIdx] = { submissions: {} };
+      const subs = state.room.rounds[rIdx].submissions;
+
+      // 미제출자 자동 처리 (랜덤 선택 + 1번 배팅 + 더블 미사용)
+      Object.values(state.room.players).forEach((p) => {
+        if (!subs[p.id]) {
+          subs[p.id] = {
+            choice: Math.random() < 0.5 ? 'A' : 'B',
+            bet: 1,
+            doubleChance: false,
+            auto: true,
+            submittedAt: Date.now(),
+          };
+        }
+      });
+
+      state.room.phase = 'reveal';
+      state.room.phaseEndsAt = null;
+      startRevealAnimation();
+      await saveRoomFull(state.room);
+      state.busy = false;
+    }
+
+    function clearRevealTimer() {
+      if (state.revealTimer) {
+        clearInterval(state.revealTimer);
+        state.revealTimer = null;
+      }
+    }
+
+    function startRevealAnimation() {
+      clearRevealTimer();
+      const rIdx = state.room.currentRound;
+      const subs = state.room.rounds[rIdx]?.submissions || {};
+      const ids = Object.keys(state.room.players).filter((id) => subs[id]);
+      // 셔플해서 드롭 긴장감 연출
+      state.revealOrder = [...ids].sort(() => Math.random() - 0.5);
+      state.revealCount = 0;
+      state.revealJackpotFired = false;
+
+      state.revealTimer = setInterval(() => {
+        if (state.revealCount < state.revealOrder.length) {
+          state.revealCount += 1;
+          if (state.view === 'host') SFX.drop();
+          render();
+        } else {
+          clearRevealTimer();
+          // 5:5 동률 체크
+          const counts = getRoundCounts(rIdx);
+          if (counts.isJackpot && !state.revealJackpotFired) {
+            state.revealJackpotFired = true;
+            if (state.view === 'host') {
+              SFX.jackpot();
+              fireConfetti(140);
+            }
+          }
+          render();
+        }
+      }, 500);
+    }
+
+    async function nextRoundOrResults() {
+      if (!state.room) return;
+      if (state.room.currentRound < 9) {
+        state.room.currentRound += 1;
+        state.room.phase = 'reading';
+        state.room.phaseEndsAt = Date.now() + 60 * 1000;
+        state.lastTickSec = -1;
+        await saveRoomFull(state.room);
+      } else {
+        state.room.phase = 'results';
+        state.room.phaseEndsAt = null;
+        state.raceRound = 0;
+        state.raceAwardsRevealed = false;
+        state.racePlaying = false;
+        await saveRoomFull(state.room);
+        SFX.fanfare();
+      }
+    }
+
+    async function returnToLobby() {
+      const ok = await showConfirm('대기실로 돌아가기', '진행 중인 게임 상태가 초기화됩니다. 대기실로 돌아갈까요?');
+      if (!ok) return;
+      clearRevealTimer();
+      clearRaceTimer();
+      state.room.phase = 'lobby';
+      state.room.currentRound = 0;
+      state.room.phaseEndsAt = null;
+      state.room.isOpen = true;
+      await saveRoomFull(state.room);
+    }
+
+    // =========================================================================
+    // 9. Player Actions
+    // =========================================================================
+    async function playerJoin() {
+      const codeInput = document.getElementById('join-code-input')?.value.trim().toUpperCase();
+      const name = state.playerJoinDraft.name.trim();
+      const photo = state.playerJoinDraft.photo;
+      if (!codeInput || codeInput.length < 4) {
+        showToast('방 코드를 정확히 입력해 주세요.', 'warn');
+        return;
+      }
+      if (!name) {
+        showToast('이름을 입력해 주세요.', 'warn');
+        return;
+      }
+      if (!photo) {
+        showToast('프로필 사진을 업로드해 주세요.', 'warn');
+        return;
+      }
+
+      if (isFirebaseReady && currentUser) {
+        try {
+          const snap = await getDoc(getRoomRef(codeInput));
+          if (!snap.exists()) {
+            showToast('존재하지 않는 방 코드입니다.', 'error');
+            return;
+          }
+          const r = snap.data();
+          if (!r.isOpen) {
+            showToast('현재 방장이 방을 닫아두었습니다. 잠시만 기다려 주세요.', 'warn');
+            return;
+          }
+          if (Object.keys(r.players || {}).length >= r.maxPlayers) {
+            showToast('정원이 가득 차서 입장할 수 없습니다.', 'error');
+            return;
+          }
+          const pid = `p_${currentUser.uid.slice(0, 6)}_${Date.now().toString(36)}`;
+          state.playerId = pid;
+          state.roomCode = codeInput;
+          r.players[pid] = {
+            id: pid,
+            name,
+            photo,
+            isBot: false,
+            joinedAt: Date.now(),
+            doubleLeft: 2,
+          };
+          await setDoc(getRoomRef(codeInput), r);
+          localStorage.setItem('party_player_session_v1', JSON.stringify({ roomCode: codeInput, playerId: pid }));
+          state.room = r;
+          subscribeRoom(codeInput);
+          SFX.submit();
+          showToast('입장 완료! 대기실에서 기다려 주세요.', 'success');
+          render();
+        } catch (err) {
+          console.error(err);
+          showToast('입장 중 오류가 발생했습니다.', 'error');
+        }
+      } else {
+        // 로컬 데모 폴백
+        if (!state.room || state.room.code !== codeInput) {
+          state.room = createEmptyRoom(codeInput);
+          state.room.isOpen = true;
+        }
+        const pid = `p_local_${Date.now().toString(36)}`;
+        state.playerId = pid;
+        state.roomCode = codeInput;
+        state.room.players[pid] = { id: pid, name, photo, isBot: false, joinedAt: Date.now(), doubleLeft: 2 };
+        SFX.submit();
+        showToast('(로컬 데모) 입장 완료!', 'success');
+        render();
+      }
+    }
+
+    async function playerSubmitBet() {
+      const { choice, bet, doubleChance } = state.playerSelection;
+      if (!choice) return showToast('왼쪽(A) 또는 오른쪽(B)을 선택해 주세요.', 'warn');
+      if (!bet) return showToast('배팅 항목(1~3번)을 선택해 주세요.', 'warn');
+      if (!state.room || state.room.phase !== 'betting') return;
+
+      const rIdx = state.room.currentRound;
+      const p = state.room.players[state.playerId];
+      if (!p) return;
+      if (!state.room.rounds[rIdx]) state.room.rounds[rIdx] = { submissions: {} };
+      if (state.room.rounds[rIdx].submissions[state.playerId]) return;
+
+      const useDouble = doubleChance && p.doubleLeft > 0;
+      if (useDouble) p.doubleLeft = Math.max(0, p.doubleLeft - 1);
+
+      state.room.rounds[rIdx].submissions[state.playerId] = {
+        choice,
+        bet,
+        doubleChance: useDouble,
+        auto: false,
+        submittedAt: Date.now(),
+      };
+      SFX.submit();
+      showToast('선택 및 배팅 확정 완료!', 'success');
+      await saveRoomFull(state.room);
+    }
+
+    // =========================================================================
+    // 10. Scoring & Awards Calculation
+    // =========================================================================
+    function getRoundCounts(rIdx) {
+      const subs = state.room?.rounds?.[rIdx]?.submissions || {};
+      const aList = [];
+      const bList = [];
+      Object.entries(subs).forEach(([pid, s]) => {
+        if (state.room.players[pid]) {
+          if (s.choice === 'A') aList.push(pid);
+          else bList.push(pid);
+        }
+      });
+      const aCount = aList.length;
+      const bCount = bList.length;
+      const total = aCount + bCount;
+      const isEven = total % 2 === 0;
+      const isJackpot = isEven ? aCount === bCount && total > 0 : Math.abs(aCount - bCount) === 1;
+      return { aList, bList, aCount, bCount, total, isJackpot };
+    }
+
+    function evaluateSubmission(sub, counts) {
+      const myCount = sub.choice === 'A' ? counts.aCount : counts.bCount;
+      const total = counts.total;
+      const isEven = total % 2 === 0;
+      const majMin = isEven ? total / 2 + 1 : Math.ceil(total / 2);
+      const minMax = isEven ? total / 2 - 1 : Math.floor(total / 2);
+
+      let hit = false;
+      let mult = 0;
+      if (sub.bet === 1) {
+        hit = myCount >= majMin;
+        mult = 1;
+      } else if (sub.bet === 2) {
+        hit = counts.isJackpot;
+        mult = 5;
+      } else if (sub.bet === 3) {
+        hit = myCount <= minMax;
+        mult = 2;
+      }
+      const base = hit ? 1 * mult : 0;
+      const finalScore = sub.doubleChance ? base * 2 : base;
+      const isMajorityPick = !counts.isJackpot && myCount >= majMin;
+      return { hit, mult, finalScore, isMajorityPick };
+    }
+
+    function computeScoresUpTo(maxRoundInclusive) {
+      const players = Object.values(state.room?.players || {});
+      const stats = {};
+      players.forEach((p) => {
+        stats[p.id] = {
+          id: p.id,
+          name: p.name,
+          photo: p.photo,
+          score: 0,
+          roundDeltas: [],
+          roundHighlights: [], // 'jackpot' | 'double' | null
+          minorityHits: 0,
+          jackpotHits: 0,
+          fails: 0,
+          majorityPicks: 0,
+          awards: [],
+          awardBonus: 0,
+        };
+      });
+
+      for (let r = 0; r <= Math.min(maxRoundInclusive, 9); r++) {
+        const counts = getRoundCounts(r);
+        const subs = state.room?.rounds?.[r]?.submissions || {};
+        players.forEach((p) => {
+          const s = subs[p.id];
+          if (!s) {
+            stats[p.id].roundDeltas.push(0);
+            stats[p.id].roundHighlights.push(null);
+            return;
+          }
+          const ev = evaluateSubmission(s, counts);
+          stats[p.id].score += ev.finalScore;
+          stats[p.id].roundDeltas.push(ev.finalScore);
+          if (ev.hit) {
+            if (s.bet === 3) stats[p.id].minorityHits += 1;
+            if (s.bet === 2) stats[p.id].jackpotHits += 1;
+            stats[p.id].roundHighlights.push(s.bet === 2 ? 'jackpot' : s.doubleChance ? 'double' : null);
+          } else {
+            stats[p.id].fails += 1;
+            stats[p.id].roundHighlights.push(null);
+          }
+          if (ev.isMajorityPick) stats[p.id].majorityPicks += 1;
+        });
+      }
+      return stats;
+    }
+
+    function computeAwards(stats) {
+      const list = Object.values(stats);
+      const defs = [
+        { key: 'minorityHits', label: '최고의 역배꾼', desc: '소수파(3번 배팅) 최다 적중', icon: '⚡' },
+        { key: 'jackpotHits', label: '신의 촉', desc: '5:5(2번 배팅) 최다 적중', icon: '🔮' },
+        { key: 'fails', label: '확신의 똥촉', desc: '배팅 최다 실패', icon: '💀' },
+        { key: 'majorityPicks', label: '대중의 아이콘', desc: '다수파 최다 선택(동률 제외)', icon: '👑' },
+      ];
+      const result = defs.map((d) => {
+        const maxVal = Math.max(0, ...list.map((p) => p[d.key]));
+        const winners = maxVal >= 1 ? list.filter((p) => p[d.key] === maxVal) : [];
+        return { ...d, maxVal, winners };
+      });
+      return result;
+    }
+
+    // Race animation controls
+    function clearRaceTimer() {
+      if (state.raceTimer) {
+        clearInterval(state.raceTimer);
+        state.raceTimer = null;
+      }
+      state.racePlaying = false;
+    }
+
+    function toggleRacePlay() {
+      if (state.racePlaying) {
+        clearRaceTimer();
+        render();
+        return;
+      }
+      if (state.raceRound >= 10) state.raceRound = 0;
+      state.racePlaying = true;
+      render();
+      state.raceTimer = setInterval(() => {
+        if (state.raceRound < 10) {
+          state.raceRound += 1;
+          SFX.drop();
+          render();
+        } else {
+          clearRaceTimer();
+          SFX.fanfare();
+          render();
+        }
+      }, 1150);
+    }
+
+    function revealAwardsAndBonus() {
+      if (state.raceAwardsRevealed) return;
+      state.raceRound = 10;
+      state.raceAwardsRevealed = true;
+      SFX.award();
+      fireConfetti(160);
+      render();
+    }
+
+    // =========================================================================
+    // 11. Question Editor Modal
+    // =========================================================================
+    function openQuestionEditor() {
+      const modal = document.getElementById('question-editor-modal');
+      const list = document.getElementById('editor-list');
+      const qs = state.room?.questions || loadSavedQuestions();
+      list.innerHTML = qs.map((q, i) => `
+        <div class="bg-slate-900/70 rounded-2xl p-3 sm:p-4 border border-white/10">
+          <div class="text-xs font-black text-gold mb-2">ROUND ${i + 1}</div>
+          <input data-q-idx="${i}" data-q-field="title" value="${escapeHtml(q.title)}" placeholder="질문 제목"
+            class="w-full mb-2 px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-sm text-white font-bold focus:outline-none focus:border-gold" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input data-q-idx="${i}" data-q-field="a" value="${escapeHtml(q.a)}" placeholder="왼쪽(A) 지문"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-sideA/40 text-sm text-sideA font-semibold focus:outline-none focus:border-sideA" />
+            <input data-q-idx="${i}" data-q-field="b" value="${escapeHtml(q.b)}" placeholder="오른쪽(B) 지문"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-sideB/40 text-sm text-sideB font-semibold focus:outline-none focus:border-sideB" />
+          </div>
+        </div>
+      `).join('');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQuestionEditor() {
+      const modal = document.getElementById('question-editor-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function bindEditorEvents() {
+      document.getElementById('close-editor-btn').onclick = closeQuestionEditor;
+      document.getElementById('editor-cancel-btn').onclick = closeQuestionEditor;
+      document.getElementById('editor-reset-default').onclick = async () => {
+        const ok = await showConfirm('기본 질문으로 초기화', '작성한 질문이 기본 10개 질문으로 교체됩니다.');
+        if (!ok) return;
+        if (state.room) state.room.questions = DEFAULT_QUESTIONS.map((q) => ({ ...q }));
+        localStorage.setItem('party_balance_questions_v1', JSON.stringify(DEFAULT_QUESTIONS));
+        openQuestionEditor();
+        showToast('기본 질문 10개로 초기화되었습니다.', 'info');
+      };
+      document.getElementById('editor-export-json').onclick = () => {
+        const qs = readEditorQuestions();
+        copyTextFallback(JSON.stringify(qs, null, 2));
+      };
+      document.getElementById('editor-import-toggle').onclick = () => {
+        document.getElementById('editor-import-box').classList.toggle('hidden');
+      };
+      document.getElementById('editor-import-apply').onclick = () => {
+        const raw = document.getElementById('editor-import-text').value.trim();
+        if (!raw) return;
+        try {
+          let parsed = null;
+          if (raw.startsWith('[')) {
+            parsed = JSON.parse(raw);
+          } else {
+            parsed = raw.split('\n').filter((l) => l.trim()).map((line) => {
+              const parts = line.split('|').map((s) => s.trim());
+              return { title: parts[0] || '', a: parts[1] || '', b: parts[2] || '' };
+            });
+          }
+          if (!Array.isArray(parsed) || parsed.length === 0) throw new Error();
+          const normalized = Array.from({ length: 10 }, (_, i) => parsed[i] || DEFAULT_QUESTIONS[i]);
+          if (state.room) state.room.questions = normalized;
+          openQuestionEditor();
+          document.getElementById('editor-import-box').classList.add('hidden');
+          showToast('질문을 불러왔습니다! 저장 버튼을 눌러 확정하세요.', 'success');
+        } catch (e) {
+          showToast('형식을 인식하지 못했습니다. JSON 또는 `제목 | A | B` 형식을 확인하세요.', 'error');
+        }
+      };
+      document.getElementById('editor-save-btn').onclick = async () => {
+        const qs = readEditorQuestions();
+        localStorage.setItem('party_balance_questions_v1', JSON.stringify(qs));
+        if (state.room) {
+          state.room.questions = qs;
+          await saveRoomFull(state.room);
+        }
+        closeQuestionEditor();
+        showToast('질문 10개가 저장되었습니다!', 'success');
+      };
+    }
+
+    function readEditorQuestions() {
+      const qs = Array.from({ length: 10 }, () => ({ title: '', a: '', b: '' }));
+      document.querySelectorAll('#editor-list [data-q-idx]').forEach((el) => {
+        const i = Number(el.dataset.qIdx);
+        const f = el.dataset.qField;
+        qs[i][f] = el.value.trim();
+      });
+      return qs;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // =========================================================================
+    // 12. Renderers
+    // =========================================================================
+    function renderTopBar() {
+      const isHost = state.view === 'host';
+      return `
+        <header class="w-full px-4 sm:px-6 py-3 border-b border-white/10 bg-bgDark/75 backdrop-blur-md sticky top-0 z-40">
+          <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="window.__app.goHome()">
+              <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sideA via-gold to-sideB flex items-center justify-center shadow-lg">
+                <svg class="w-5 h-5 text-bgDark" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
+              </div>
+              <div>
+                <div class="text-sm sm:text-base font-black tracking-tight leading-none">연말 파티 게임 허브</div>
+                <div class="text-[11px] text-slate-400 font-semibold mt-0.5">${state.room ? `방 코드 <span class="text-gold">${state.room.code}</span>` : '2026 YEAR-END SHOW'}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${!isFirebaseReady ? `<span class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-gold/15 border border-gold/30 text-gold text-[11px] font-bold">로컬 데모 모드</span>` : ''}
+              ${isHost ? `<button onclick="window.__app.openEditor()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition">✎ 질문 10개 수정</button>` : ''}
+              <button onclick="window.__app.toggleMute()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-sm transition" title="음소거 토글">
+                ${SFX.muted ? '🔇' : '🔊'}
+              </button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderLanding() {
+      return `
+        ${renderTopBar()}
+        <main class="flex-1 flex flex-col items-center justify-center px-4 py-10 max-w-5xl mx-auto w-full">
+          <div class="text-center mb-10">
+            <div class="inline-block px-4 py-1 rounded-full bg-gold/15 border border-gold/35 text-gold text-xs font-black tracking-widest mb-4">MULTIPLAYER PARTY SHOW</div>
+            <h1 class="text-4xl sm:text-6xl font-black tracking-tight bg-gradient-to-r from-white via-gold to-sideB bg-clip-text text-transparent">
+              연말 모임 파티 게임
+            </h1>
+            <p class="text-slate-400 mt-3 text-sm sm:text-base max-w-xl mx-auto">
+              노트북을 빔프로젝터에 연결해 방장을 맡고, 참가자들은 스마트폰으로 입장해 실시간 심리전을 펼쳐보세요!
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 w-full max-w-3xl mb-10">
+            <button onclick="window.__app.startHostMode()" class="neon-card rounded-3xl p-8 text-left border border-gold/30 hover:border-gold hover:scale-[1.02] transition group">
+              <div class="w-14 h-14 rounded-2xl bg-gold/20 text-gold flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition">🖥️</div>
+              <h2 class="text-2xl font-black text-white mb-1">방장 (노트북 · 빔프로젝터)</h2>
+              <p class="text-sm text-slate-400">16:9 대형 화면으로 방 개설, 정원 설정, 질문 편집, 결과 공개 및 추격 레이스 진행을 제어합니다.</p>
+              <div class="mt-5 inline-flex items-center gap-1.5 text-gold font-black text-sm">방 개설하고 시작하기 →</div>
+            </button>
+
+            <button onclick="window.__app.startPlayerMode()" class="neon-card rounded-3xl p-8 text-left border border-sideB/30 hover:border-sideB hover:scale-[1.02] transition group">
+              <div class="w-14 h-14 rounded-2xl bg-sideB/20 text-sideB flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition">📱</div>
+              <h2 class="text-2xl font-black text-white mb-1">참가자 (스마트폰)</h2>
+              <p class="text-sm text-slate-400">방 코드를 입력하고 이름과 사진을 등록해 입장합니다. 터치에 최적화된 배팅 UI를 제공합니다.</p>
+              <div class="mt-5 inline-flex items-center gap-1.5 text-sideB font-black text-sm">게임에 입장하기 →</div>
+            </button>
+          </div>
+
+          <!-- 게임 5종 허브 미리보기 -->
+          <div class="w-full max-w-3xl">
+            <div class="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">게임 라인업 (총 5개 슬롯)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div class="neon-card rounded-2xl p-3.5 border border-emerald/40 bg-emerald/10">
+                <div class="text-[10px] font-black text-emerald mb-1">GAME 01 · PLAYABLE</div>
+                <div class="font-black text-sm text-white">밸런스 배팅 게임</div>
+              </div>
+              ${[2, 3, 4, 5].map((n) => `
+                <div class="neon-card rounded-2xl p-3.5 opacity-55">
+                  <div class="text-[10px] font-black text-slate-500 mb-1">GAME 0${n}</div>
+                  <div class="font-bold text-sm text-slate-400">준비 중</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    // ---------- HOST VIEWS ----------
+    function renderHost() {
+      const r = state.room;
+      if (!r) return renderLanding();
+      let body = '';
+      if (r.phase === 'lobby') body = renderHostLobby(r);
+      else if (r.phase === 'reading') body = renderHostReading(r);
+      else if (r.phase === 'betting') body = renderHostBetting(r);
+      else if (r.phase === 'reveal') body = renderHostReveal(r);
+      else if (r.phase === 'results') body = renderHostResults(r);
+      return `${renderTopBar()}<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">${body}</main>`;
+    }
+
+    function renderHostLobby(r) {
+      const players = Object.values(r.players || {});
+      const joinUrl = `${window.location.origin}${window.location.pathname}?room=${r.code}&role=player`;
+      const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(joinUrl)}`;
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 좌측: 방 설정 & QR -->
+          <div class="lg:col-span-4 space-y-4">
+            <div class="neon-card rounded-3xl p-5 border border-gold/25">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-black text-gold tracking-widest">ROOM CODE</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${r.isOpen ? 'bg-emerald/20 text-emerald' : 'bg-sideA/20 text-sideA'}">
+                  ${r.isOpen ? '● 입장 열림' : '● 입장 닫힘'}
+                </span>
+              </div>
+              <div class="text-5xl font-black tracking-[0.2em] text-center py-3 rounded-2xl bg-slate-950/70 border border-white/10 text-white mb-4">
+                ${r.code}
+              </div>
+
+              <div class="flex flex-col items-center bg-white rounded-2xl p-3 mb-4">
+                <img src="${qrSrc}" alt="입장 QR 코드" class="w-40 h-40 object-contain" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
+                <div class="hidden text-center text-xs text-slate-700 font-bold py-6 px-2 break-all">${joinUrl}</div>
+              </div>
+
+              <button onclick="window.__app.copyJoinLink('${joinUrl}')" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition mb-3">
+                🔗 참가자 입장 링크 복사
+              </button>
+
+              <!-- 정원 설정 -->
+              <div class="flex items-center justify-between bg-slate-900/70 px-4 py-2.5 rounded-2xl mb-3">
+                <span class="text-xs font-bold text-slate-300">정원 설정</span>
+                <div class="flex items-center gap-3">
+                  <button onclick="window.__app.updateMax(-1)" class="w-8 h-8 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">−</button>
+                  <span class="text-lg font-black text-gold w-8 text-center">${r.maxPlayers}</span>
+                  <button onclick="window.__app.updateMax(1)" class="w-8 h-8 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">+</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="window.__app.toggleOpen()" class="py-3 rounded-2xl font-black text-sm transition ${r.isOpen ? 'bg-sideA/20 border border-sideA text-sideA' : 'bg-emerald text-bgDark glow-emerald'}">
+                  ${r.isOpen ? '방 닫기' : '방 열기'}
+                </button>
+                <button onclick="window.__app.fillBots()" class="py-3 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">
+                  🤖 가상 참가자 채우기
+                </button>
+              </div>
+            </div>
+
+            <button onclick="window.__app.openEditor()" class="w-full neon-card rounded-2xl py-3.5 font-black text-sm text-gold hover:bg-gold/10 border border-gold/30 transition">
+              ✎ 질문 10개 미리 입력 · 수정
+            </button>
+          </div>
+
+          <!-- 우측: 게임 선택 & 참가자 목록 -->
+          <div class="lg:col-span-8 flex flex-col gap-5">
+            <!-- 5개 게임 슬롯 -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div class="neon-card rounded-2xl p-3 border-2 border-gold bg-gold/10">
+                <div class="text-[10px] font-black text-gold">01 · 선택됨</div>
+                <div class="text-sm font-black text-white mt-0.5">밸런스 배팅</div>
+              </div>
+              ${[2,3,4,5].map((n) => `
+                <div class="neon-card rounded-2xl p-3 opacity-45">
+                  <div class="text-[10px] font-black text-slate-500">0${n}</div>
+                  <div class="text-sm font-bold text-slate-400 mt-0.5">준비 중</div>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- 참가자 그리드 -->
+            <div class="neon-card rounded-3xl p-5 flex-1 flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-black">입장한 참가자 <span class="text-gold ml-1">${players.length} / ${r.maxPlayers}</span></h2>
+                <button onclick="window.__app.startGame()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-sideA via-gold to-sideB text-bgDark font-black text-base shadow-xl hover:scale-105 transition">
+                  게임 시작하기 ▶
+                </button>
+              </div>
+              ${players.length === 0 ? `
+                <div class="flex-1 flex flex-col items-center justify-center py-14 text-slate-400">
+                  <div class="text-4xl mb-3">🎉</div>
+                  <p class="font-bold">방 열기를 누르고 참가자를 기다려 주세요!</p>
+                  <p class="text-xs mt-1 text-slate-500">혼자 테스트하려면 왼쪽의 [가상 참가자 채우기]를 눌러보세요.</p>
+                </div>
+              ` : `
+                <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                  ${players.map((p) => `
+                    <div class="relative bg-slate-900/80 rounded-2xl p-3 border border-white/10 flex flex-col items-center group">
+                      <button onclick="window.__app.kick('${p.id}')" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-sideA/80 text-white text-[10px] font-black opacity-0 group-hover:opacity-100 transition" title="강퇴">✕</button>
+                      <img src="${p.photo}" class="w-16 h-16 rounded-2xl object-cover border-2 border-white/20 mb-2" />
+                      <div class="text-sm font-black truncate w-full text-center">${escapeHtml(p.name)}</div>
+                      ${p.isBot ? `<span class="text-[10px] text-sideB font-bold">BOT</span>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostReading(r) {
+      const q = r.questions[r.currentRound];
+      return `
+        <div class="flex flex-col items-center justify-center min-h-[76vh] text-center space-y-6">
+          <div class="flex items-center gap-4">
+            <span class="px-5 py-2 rounded-full bg-white/10 border border-white/20 text-gold font-black tracking-widest text-sm sm:text-base">ROUND ${r.currentRound + 1} / 10</span>
+            <span id="live-timer" class="px-5 py-2 rounded-full bg-slate-900 border border-white/20 text-white font-black text-2xl sm:text-3xl tabular-nums">01:00</span>
+          </div>
+          <div class="text-xs font-bold text-slate-400 tracking-widest">지문을 읽고 고민하세요! 곧 지문이 가려지고 배팅이 시작됩니다.</div>
+          <h1 class="text-3xl sm:text-5xl font-black text-white max-w-4xl leading-tight">${escapeHtml(q.title)}</h1>
+
+          <div class="grid grid-cols-1 md:grid-cols-11 gap-4 w-full items-center mt-4">
+            <div class="md:col-span-5 neon-card rounded-3xl p-8 sm:p-12 border-2 border-sideA glow-a">
+              <div class="text-xs font-black text-sideA tracking-widest mb-3">왼쪽 (A)</div>
+              <div class="text-2xl sm:text-4xl font-black text-white leading-snug">${escapeHtml(q.a)}</div>
+            </div>
+            <div class="md:col-span-1 text-4xl sm:text-5xl font-black text-gold italic">VS</div>
+            <div class="md:col-span-5 neon-card rounded-3xl p-8 sm:p-12 border-2 border-sideB glow-b">
+              <div class="text-xs font-black text-sideB tracking-widest mb-3">오른쪽 (B)</div>
+              <div class="text-2xl sm:text-4xl font-black text-white leading-snug">${escapeHtml(q.b)}</div>
+            </div>
+          </div>
+
+          <div class="pt-4">
+            <button onclick="window.__app.startBetting()" class="px-8 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-lg shadow-xl glow-gold transition">
+              바로 배팅 시작하기 ▶
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostBetting(r) {
+      const players = Object.values(r.players || {});
+      const subs = r.rounds?.[r.currentRound]?.submissions || {};
+      const doneCount = players.filter((p) => subs[p.id]).length;
+      const allDone = doneCount === players.length && players.length > 0;
+
+      return `
+        <div class="flex flex-col items-center space-y-5">
+          <div class="flex flex-wrap items-center justify-center gap-4">
+            <span class="px-4 py-1.5 rounded-full bg-white/10 text-gold font-black text-sm">ROUND ${r.currentRound + 1} / 10</span>
+            <h1 class="text-4xl sm:text-6xl font-black text-gold tracking-tight animate-pulse">배팅 시작!</h1>
+            <span id="live-timer" class="px-5 py-2 rounded-full bg-slate-900 border-2 border-gold/50 text-white font-black text-3xl tabular-nums">03:00</span>
+          </div>
+
+          <!-- 블라인드 카드 -->
+          <div class="grid grid-cols-11 gap-3 w-full max-w-4xl items-center">
+            <div class="col-span-5 rounded-3xl py-6 bg-sideA/20 border-2 border-sideA/60 text-center">
+              <div class="text-xs font-black text-sideA">왼쪽 (A)</div>
+              <div class="text-4xl font-black text-sideA/80 tracking-widest mt-1">???</div>
+            </div>
+            <div class="col-span-1 text-center font-black text-2xl text-gold italic">VS</div>
+            <div class="col-span-5 rounded-3xl py-6 bg-sideB/20 border-2 border-sideB/60 text-center">
+              <div class="text-xs font-black text-sideB">오른쪽 (B)</div>
+              <div class="text-4xl font-black text-sideB/80 tracking-widest mt-1">???</div>
+            </div>
+          </div>
+
+          <!-- 제출 현황 -->
+          <div class="w-full neon-card rounded-3xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div class="text-lg font-black">제출 현황 <span class="text-emerald ml-1">${doneCount} / ${players.length} 완료</span></div>
+              <button onclick="window.__app.revealNow()" class="px-6 py-3 rounded-2xl font-black text-sm transition ${allDone ? 'bg-emerald text-bgDark glow-emerald animate-bounce' : 'bg-sideA hover:brightness-110 text-white'}">
+                ${allDone ? '전원 제출 완료! 결과 공개하기 ▶' : '강제 마감 및 결과 공개 ▶'}
+              </button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              ${players.map((p) => {
+                const done = !!subs[p.id];
+                return `
+                  <div class="relative rounded-2xl p-3 bg-slate-900/80 border ${done ? 'border-emerald/70' : 'border-white/10'} flex flex-col items-center">
+                    <img src="${p.photo}" class="w-16 h-16 rounded-2xl object-cover ${done ? 'opacity-100' : 'opacity-45 grayscale'}" />
+                    <div class="text-sm font-black mt-2 truncate w-full text-center">${escapeHtml(p.name)}</div>
+                    ${done ? `<div class="absolute inset-0 flex items-center justify-center pointer-events-none"><span class="px-3 py-1 rounded-xl border-4 border-emerald bg-bgDark/80 text-emerald font-black text-base animate-stamp">완료!</span></div>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostReveal(r) {
+      const rIdx = r.currentRound;
+      const q = r.questions[rIdx];
+      const subs = r.rounds?.[rIdx]?.submissions || {};
+      const visibleIds = state.revealOrder.slice(0, state.revealCount);
+      const aShown = visibleIds.filter((id) => subs[id]?.choice === 'A');
+      const bShown = visibleIds.filter((id) => subs[id]?.choice === 'B');
+      const finished = state.revealCount >= state.revealOrder.length;
+      const counts = getRoundCounts(rIdx);
+
+      return `
+        <div class="space-y-5">
+          <div class="text-center">
+            <span class="px-4 py-1 rounded-full bg-white/10 text-gold font-black text-xs tracking-widest">ROUND ${rIdx + 1} / 10 결과 공개</span>
+            <h1 class="text-2xl sm:text-4xl font-black text-white mt-2">${escapeHtml(q.title)}</h1>
+            ${finished && counts.isJackpot ? `<div class="mt-2 inline-block px-5 py-1.5 rounded-full bg-gold text-bgDark font-black text-lg glow-gold animate-bounce">🎰 5:5 잭팟 동률 달성!</div>` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-11 gap-4 items-start">
+            <!-- A 영역 -->
+            <div class="md:col-span-5 neon-card rounded-3xl p-5 border-2 border-sideA glow-a min-h-[360px]">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-black text-sideA">왼쪽 (A)</span>
+                <span class="text-3xl font-black text-sideA tabular-nums">${aShown.length}명</span>
+              </div>
+              <div class="text-xl font-black text-white mb-4 pb-3 border-b border-white/10">${escapeHtml(q.a)}</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                ${aShown.map((id) => {
+                  const p = r.players[id];
+                  if (!p) return '';
+                  return `<div class="bg-slate-900/90 rounded-2xl p-2 border border-sideA/40 flex flex-col items-center animate-drop">
+                    <img src="${p.photo}" class="w-12 h-12 rounded-xl object-cover" />
+                    <div class="text-xs font-black mt-1 truncate w-full text-center">${escapeHtml(p.name)}</div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="md:col-span-1 flex flex-col items-center justify-center py-6">
+              <div class="text-4xl font-black text-gold italic">VS</div>
+              <div class="text-lg font-black text-slate-300 mt-2 tabular-nums">${aShown.length} : ${bShown.length}</div>
+            </div>
+
+            <!-- B 영역 -->
+            <div class="md:col-span-5 neon-card rounded-3xl p-5 border-2 border-sideB glow-b min-h-[360px]">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-black text-sideB">오른쪽 (B)</span>
+                <span class="text-3xl font-black text-sideB tabular-nums">${bShown.length}명</span>
+              </div>
+              <div class="text-xl font-black text-white mb-4 pb-3 border-b border-white/10">${escapeHtml(q.b)}</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                ${bShown.map((id) => {
+                  const p = r.players[id];
+                  if (!p) return '';
+                  return `<div class="bg-slate-900/90 rounded-2xl p-2 border border-sideB/40 flex flex-col items-center animate-drop">
+                    <img src="${p.photo}" class="w-12 h-12 rounded-xl object-cover" />
+                    <div class="text-xs font-black mt-1 truncate w-full text-center">${escapeHtml(p.name)}</div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-center pt-2">
+            <button onclick="window.__app.nextRound()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold to-amber-300 text-bgDark font-black text-lg shadow-xl hover:scale-105 transition">
+              ${rIdx < 9 ? '다음 문제로 넘어가기 ▶' : '최종 정산 레이스 시작! 🏆'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostResults(r) {
+      const statsObj = computeScoresUpTo(state.raceRound - 1);
+      const finalStats = computeScoresUpTo(9);
+      const awards = computeAwards(finalStats);
+
+      if (state.raceAwardsRevealed) {
+        awards.forEach((aw) => {
+          aw.winners.forEach((w) => {
+            if (statsObj[w.id]) {
+              statsObj[w.id].score += 3;
+              statsObj[w.id].awardBonus += 3;
+              statsObj[w.id].awards.push(aw.label);
+            }
+          });
+        });
+      }
+
+      const sorted = Object.values(statsObj).sort((a, b) => b.score - a.score);
+      const maxScore = Math.max(10, ...sorted.map((p) => p.score));
+      const rowHeight = 52;
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-3xl font-black text-white">최종 정산 추격 레이스</h1>
+              <p class="text-xs text-slate-400">현재 누적: <span class="text-gold font-bold">${state.raceRound} / 10 라운드</span> ${state.raceAwardsRevealed ? '· 어워드(+3점) 반영 완료!' : ''}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="window.__app.racePlay()" class="px-4 py-2 rounded-xl bg-emerald text-bgDark font-black text-xs">${state.racePlaying ? '⏸ 일시정지' : '▶ 자동 재생'}</button>
+              <button onclick="window.__app.raceStep()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-xs">한 라운드씩 보기</button>
+              <button onclick="window.__app.raceSkip()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-xs">건너뛰기</button>
+              ${!state.raceAwardsRevealed ? `<button onclick="window.__app.revealAwards()" class="px-4 py-2 rounded-xl bg-gold text-bgDark font-black text-xs glow-gold">🏆 어워드 발표 & +3점 반영</button>` : ''}
+            </div>
+          </div>
+
+          <!-- 레이스 막대그래프 -->
+          <div class="neon-card rounded-3xl p-5 overflow-x-auto">
+            <div class="relative min-w-[520px]" style="height: ${sorted.length * rowHeight + 12}px;">
+              ${sorted.map((p, idx) => {
+                const widthPct = Math.max(4, (p.score / maxScore) * 84);
+                const hl = p.roundHighlights?.[state.raceRound - 1];
+                return `
+                  <div class="race-bar absolute left-0 right-0 flex items-center gap-3" style="top: ${idx * rowHeight}px; height: 42px;">
+                    <div class="w-7 text-center font-black text-sm ${idx === 0 ? 'text-gold' : 'text-slate-400'}">${idx + 1}</div>
+                    <img src="${p.photo}" class="w-9 h-9 rounded-xl object-cover border border-white/20 shrink-0" />
+                    <div class="w-20 font-bold text-xs truncate">${escapeHtml(p.name)}</div>
+                    <div class="flex-1 h-8 bg-slate-900/90 rounded-xl overflow-hidden relative">
+                      <div class="race-bar h-full rounded-xl ${idx === 0 ? 'bg-gradient-to-r from-gold to-amber-300' : 'bg-gradient-to-r from-sideB to-emerald'}" style="width: ${widthPct}%"></div>
+                      <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-black text-white">${p.score}점</span>
+                    </div>
+                    <div class="w-24 flex gap-1">
+                      ${hl === 'jackpot' ? `<span class="px-2 py-0.5 rounded-full bg-gold text-bgDark text-[10px] font-black">5:5 +5!</span>` : ''}
+                      ${hl === 'double' ? `<span class="px-2 py-0.5 rounded-full bg-sideA text-white text-[10px] font-black">×2 성공</span>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- 어워드 카드 4종 -->
+          ${state.raceAwardsRevealed ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              ${awards.map((aw) => `
+                <div class="neon-card rounded-3xl p-5 border border-gold/40 glow-gold text-center animate-float-up">
+                  <div class="text-3xl mb-2">${aw.icon}</div>
+                  <div class="text-lg font-black text-gold">${aw.label}</div>
+                  <div class="text-xs text-slate-400 mb-3">${aw.desc} (+3점)</div>
+                  <div class="flex flex-wrap justify-center gap-2">
+                    ${aw.winners.length === 0 ? `<span class="text-xs text-slate-500">해당자 없음</span>` : aw.winners.map((w) => `
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-xs font-black">
+                        <img src="${w.photo}" class="w-5 h-5 rounded-full object-cover" /> ${escapeHtml(w.name)}
+                      </span>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <!-- 탭: 포디움 / 전체 기록 표 -->
+          <div class="flex gap-2">
+            <button onclick="window.__app.setRaceTab('podium')" class="px-4 py-2 rounded-xl text-xs font-black ${state.raceTab === 'podium' ? 'bg-gold text-bgDark' : 'bg-white/10 text-white'}">시상대 & 최종 순위</button>
+            <button onclick="window.__app.setRaceTab('table')" class="px-4 py-2 rounded-xl text-xs font-black ${state.raceTab === 'table' ? 'bg-gold text-bgDark' : 'bg-white/10 text-white'}">라운드별 전체 기록 보기</button>
+          </div>
+
+          ${state.raceTab === 'podium' ? `
+            <div class="grid grid-cols-3 gap-3 items-end max-w-2xl mx-auto pt-4">
+              ${[1, 0, 2].map((pos) => {
+                const p = sorted[pos];
+                if (!p) return '<div></div>';
+                const h = pos === 0 ? 'h-44 bg-gold/25 border-gold' : pos === 1 ? 'h-32 bg-slate-300/15 border-slate-300' : 'h-24 bg-amber-700/20 border-amber-600';
+                return `
+                  <div class="flex flex-col items-center">
+                    <img src="${p.photo}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-white/30 mb-2 shadow-xl" />
+                    <div class="text-sm font-black truncate max-w-full">${escapeHtml(p.name)}</div>
+                    <div class="text-xs font-black text-gold mb-2">${p.score}점</div>
+                    <div class="w-full rounded-t-2xl border-t-4 border-x ${h} flex items-center justify-center font-black text-2xl">${pos + 1}위</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="neon-card rounded-3xl p-4 overflow-x-auto">
+              <table class="w-full text-xs text-left min-w-[680px]">
+                <thead>
+                  <tr class="border-b border-white/10 text-slate-400">
+                    <th class="p-2">참가자</th>
+                    ${Array.from({ length: 10 }, (_, i) => `<th class="p-2 text-center">R${i + 1}</th>`).join('')}
+                    <th class="p-2 text-center text-gold">어워드</th>
+                    <th class="p-2 text-center text-white">총점</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${sorted.map((p) => `
+                    <tr class="border-b border-white/5">
+                      <td class="p-2 font-black">${escapeHtml(p.name)}</td>
+                      ${Array.from({ length: 10 }, (_, i) => {
+                        const s = r.rounds?.[i]?.submissions?.[p.id];
+                        if (!s) return '<td class="p-2 text-center text-slate-600">-</td>';
+                        const counts = getRoundCounts(i);
+                        const ev = evaluateSubmission(s, counts);
+                        return `<td class="p-2 text-center ${ev.hit ? 'text-emerald font-bold' : 'text-slate-500'}">
+                          ${s.choice}·${s.bet}번${s.doubleChance ? '×2' : ''}<br/>+${ev.finalScore}
+                        </td>`;
+                      }).join('')}
+                      <td class="p-2 text-center text-gold font-bold">+${p.awardBonus}</td>
+                      <td class="p-2 text-center font-black text-white">${p.score}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+
+          <div class="flex justify-center gap-3 pt-2">
+            <button onclick="window.__app.returnLobby()" class="px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/20 font-black text-sm">대기실로 돌아가기</button>
+            <button onclick="window.__app.startGame()" class="px-6 py-3 rounded-2xl bg-emerald text-bgDark font-black text-sm">새 게임 다시 시작</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------- PLAYER VIEWS ----------
+    function renderPlayer() {
+      const r = state.room;
+      const p = state.playerId && r?.players?.[state.playerId];
+      if (!p) return renderPlayerJoin();
+
+      let body = '';
+      if (r.phase === 'lobby') {
+        body = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center py-10">
+            <img src="${p.photo}" class="w-28 h-28 rounded-3xl object-cover border-4 border-emerald shadow-xl mb-4" />
+            <h2 class="text-2xl font-black text-white">${escapeHtml(p.name)}님 입장 완료!</h2>
+            <p class="text-sm text-slate-400 mt-2">방장이 게임을 시작할 때까지 빔프로젝터를 보며 잠시 기다려 주세요.</p>
+          </div>`;
+      } else if (r.phase === 'reading') {
+        const q = r.questions[r.currentRound];
+        body = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">ROUND ${r.currentRound + 1} / 10</span>
+              <span id="live-timer" class="text-xl font-black tabular-nums">01:00</span>
+            </div>
+            <div class="neon-card rounded-3xl p-5 text-center">
+              <div class="text-xs text-slate-400 mb-2">지문을 읽고 고민하세요 (아직 선택 잠김)</div>
+              <h2 class="text-xl font-black text-white mb-4">${escapeHtml(q.title)}</h2>
+              <div class="space-y-3">
+                <div class="p-4 rounded-2xl bg-sideA/15 border border-sideA/40 text-sideA font-black">A: ${escapeHtml(q.a)}</div>
+                <div class="text-gold font-black">VS</div>
+                <div class="p-4 rounded-2xl bg-sideB/15 border border-sideB/40 text-sideB font-black">B: ${escapeHtml(q.b)}</div>
+              </div>
+            </div>
+          </div>`;
+      } else if (r.phase === 'betting') {
+        const rIdx = r.currentRound;
+        const already = r.rounds?.[rIdx]?.submissions?.[state.playerId];
+        if (already) {
+          body = `
+            <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
+              <div class="w-20 h-20 rounded-full bg-emerald/20 text-emerald flex items-center justify-center text-4xl mb-4">✓</div>
+              <h2 class="text-2xl font-black text-white">배팅 제출 완료!</h2>
+              <p class="text-sm text-slate-400 mt-2">다른 참가자들이 선택을 마칠 때까지 기다려 주세요.</p>
+            </div>`;
+        } else {
+          const rules = getBetRuleLabels(Object.keys(r.players).length || r.maxPlayers);
+          const sel = state.playerSelection;
+          body = `
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-gold/20 text-gold text-xs font-black">배팅 시작! (R${rIdx + 1})</span>
+                <span id="live-timer" class="text-2xl font-black text-gold tabular-nums">03:00</span>
+              </div>
+
+              <div class="text-xs text-slate-400 text-center">지문은 가려졌습니다. 1) 왼쪽/오른쪽을 선택하세요.</div>
+              <div class="grid grid-cols-2 gap-3">
+                <button onclick="window.__app.pickChoice('A')" class="py-7 rounded-3xl font-black text-2xl border-2 transition ${sel.choice === 'A' ? 'bg-sideA border-white text-white glow-a scale-[1.02]' : 'bg-sideA/15 border-sideA/50 text-sideA'}">
+                  왼쪽 (A)
+                </button>
+                <button onclick="window.__app.pickChoice('B')" class="py-7 rounded-3xl font-black text-2xl border-2 transition ${sel.choice === 'B' ? 'bg-sideB border-white text-white glow-b scale-[1.02]' : 'bg-sideB/15 border-sideB/50 text-sideB'}">
+                  오른쪽 (B)
+                </button>
+              </div>
+
+              <div class="space-y-2">
+                <div class="text-xs font-bold text-slate-400">2) 배팅 선택 (택 1)</div>
+                <button onclick="window.__app.pickBet(1)" class="w-full p-4 rounded-2xl text-left border-2 transition ${sel.bet === 1 ? 'bg-emerald/25 border-emerald text-white' : 'bg-slate-900/70 border-white/10 text-slate-200'}">
+                  <div class="flex justify-between font-black"><span>1번 · ${rules.b1Title}</span><span class="text-emerald">1배</span></div>
+                  <div class="text-xs text-slate-400 mt-0.5">${rules.b1Sub}</div>
+                </button>
+                <button onclick="window.__app.pickBet(2)" class="w-full p-4 rounded-2xl text-left border-2 transition ${sel.bet === 2 ? 'bg-gold/25 border-gold text-white glow-gold' : 'bg-slate-900/70 border-white/10 text-slate-200'}">
+                  <div class="flex justify-between font-black"><span>2번 · ${rules.b2Title}</span><span class="text-gold">5배</span></div>
+                  <div class="text-xs text-slate-400 mt-0.5">${rules.b2Sub}</div>
+                </button>
+                <button onclick="window.__app.pickBet(3)" class="w-full p-4 rounded-2xl text-left border-2 transition ${sel.bet === 3 ? 'bg-sideB/25 border-sideB text-white' : 'bg-slate-900/70 border-white/10 text-slate-200'}">
+                  <div class="flex justify-between font-black"><span>3번 · ${rules.b3Title}</span><span class="text-sideB">2배</span></div>
+                  <div class="text-xs text-slate-400 mt-0.5">${rules.b3Sub}</div>
+                </button>
+              </div>
+
+              <button onclick="window.__app.toggleDouble()" ${p.doubleLeft <= 0 ? 'disabled' : ''} class="w-full py-3.5 rounded-2xl font-black text-sm border-2 transition ${sel.doubleChance ? 'bg-gold text-bgDark border-white glow-gold' : p.doubleLeft > 0 ? 'bg-gold/15 border-gold/50 text-gold' : 'bg-slate-800 border-white/5 text-slate-500 cursor-not-allowed'}">
+                🔥 더블 찬스 (점수 ×2) · 남음: ${p.doubleLeft}/2
+              </button>
+
+              <button onclick="window.__app.submitBet()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-sideA via-gold to-sideB text-bgDark font-black text-lg shadow-xl">
+                선택 및 배팅 확정
+              </button>
+            </div>`;
+        }
+      } else {
+        body = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center py-14">
+            <div class="text-5xl mb-4">👀</div>
+            <h2 class="text-2xl font-black text-white">빔프로젝터 화면을 보세요!</h2>
+            <p class="text-sm text-slate-400 mt-2">${r.phase === 'reveal' ? '결과가 공개되고 있습니다!' : '최종 정산 레이스가 진행 중입니다!'}</p>
+          </div>`;
+      }
+
+      return `${renderTopBar()}<main class="flex-1 w-full max-w-md mx-auto px-4 py-5 flex flex-col">${body}</main>`;
+    }
+
+    function renderPlayerJoin() {
+      const draft = state.playerJoinDraft;
+      return `
+        ${renderTopBar()}
+        <main class="flex-1 w-full max-w-md mx-auto px-4 py-6 flex flex-col justify-center">
+          <div class="neon-card rounded-3xl p-6 space-y-4">
+            <div class="text-center">
+              <h2 class="text-2xl font-black text-white">참가자 입장</h2>
+              <p class="text-xs text-slate-400 mt-1">방 코드, 이름, 사진을 입력해 주세요.</p>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-300">방 코드</label>
+              <input id="join-code-input" value="${escapeHtml(state.roomCode)}" maxlength="6" placeholder="예: A7K9"
+                class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-950 border border-white/15 text-white font-black text-center tracking-widest uppercase focus:outline-none focus:border-sideB" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-300">이름 (닉네임)</label>
+              <input id="join-name-input" value="${escapeHtml(draft.name)}" oninput="window.__app.setDraftName(this.value)" placeholder="이름 입력"
+                class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-950 border border-white/15 text-white font-bold focus:outline-none focus:border-sideB" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-300 block mb-1.5">내 사진 업로드 (자동 압축)</label>
+              <div class="flex items-center gap-4">
+                <div class="w-20 h-20 rounded-2xl bg-slate-950 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+                  ${draft.photo ? `<img src="${draft.photo}" class="w-full h-full object-cover" />` : `<span class="text-2xl text-slate-600">📷</span>`}
+                </div>
+                <label class="flex-1 py-3 px-4 rounded-2xl bg-sideB/20 border border-sideB/50 text-sideB font-black text-sm text-center cursor-pointer hover:bg-sideB/30 transition">
+                  사진 선택 / 촬영
+                  <input type="file" accept="image/*" capture="user" class="hidden" onchange="window.__app.handlePhoto(this)" />
+                </label>
+              </div>
+            </div>
+
+            <button onclick="window.__app.playerJoin()" class="w-full py-4 rounded-2xl bg-emerald text-bgDark font-black text-lg glow-emerald mt-2">
+              입장하기 ▶
+            </button>
+          </div>
+        </main>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.view === 'landing') app.innerHTML = renderLanding();
+      else if (state.view === 'host') app.innerHTML = renderHost();
+      else app.innerHTML = renderPlayer();
+    }
+
+    // =========================================================================
+    // 13. Expose Handlers & Boot
+    // =========================================================================
+    window.__app = {
+      goHome: () => { state.view = 'landing'; render(); },
+      toggleMute: () => { SFX.muted = !SFX.muted; render(); },
+      openEditor: openQuestionEditor,
+      startHostMode: hostCreateRoom,
+      startPlayerMode: () => { state.view = 'player'; render(); },
+      copyJoinLink: copyTextFallback,
+      updateMax: updateMaxPlayers,
+      toggleOpen: toggleRoomOpen,
+      fillBots,
+      kick: kickPlayer,
+      startGame,
+      startBetting: startBettingPhase,
+      revealNow: closeBettingAndReveal,
+      nextRound: nextRoundOrResults,
+      returnLobby: returnToLobby,
+      racePlay: toggleRacePlay,
+      raceStep: () => { clearRaceTimer(); if (state.raceRound < 10) { state.raceRound += 1; SFX.drop(); } render(); },
+      raceSkip: () => { clearRaceTimer(); state.raceRound = 10; SFX.fanfare(); render(); },
+      revealAwards: revealAwardsAndBonus,
+      setRaceTab: (t) => { state.raceTab = t; render(); },
+      setDraftName: (v) => { state.playerJoinDraft.name = v; },
+      handlePhoto: async (input) => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          state.playerJoinDraft.photo = await compressImageTo240(file);
+          render();
+          showToast('사진이 준비되었습니다!', 'success');
+        } catch (e) {
+          showToast('사진 처리에 실패했습니다.', 'error');
+        }
+      },
+      playerJoin,
+      pickChoice: (c) => { state.playerSelection.choice = c; SFX.tick(); render(); },
+      pickBet: (b) => { state.playerSelection.bet = b; SFX.tick(); render(); },
+      toggleDouble: () => { state.playerSelection.doubleChance = !state.playerSelection.doubleChance; SFX.tick(); render(); },
+      submitBet: playerSubmitBet,
+    };
+
+    (async () => {
+      bindEditorEvents();
+      await initFirebaseSafe();
+
+      // URL 쿼리 파라미터 자동 감지 (?room=XXXX&role=player)
+      const params = new URLSearchParams(window.location.search);
+      const qRoom = params.get('room');
+      const qRole = params.get('role');
+      if (qRoom) state.roomCode = qRoom.toUpperCase();
+      if (qRole === 'player') state.view = 'player';
+
+      // 세션 복구 시도
+      try {
+        const saved = JSON.parse(localStorage.getItem('party_player_session_v1') || 'null');
+        if (saved && saved.roomCode && saved.playerId && qRole !== 'host' && isFirebaseReady) {
+          const snap = await getDoc(getRoomRef(saved.roomCode));
+          if (snap.exists() && snap.data().players?.[saved.playerId]) {
+            state.roomCode = saved.roomCode;
+            state.playerId = saved.playerId;
+            state.room = snap.data();
+            state.view = 'player';
+            subscribeRoom(saved.roomCode);
+          }
+        }
+      } catch (e) {}
+
+      render();
+    })();
+  </script>
+</body>
+</html>
