@@ -1427,6 +1427,7 @@
       const initialRoom = {
         code,
         selectedGame: 1,
+        unlockedGames: 1,
         maxPlayers: 10,
         isOpen: false,
         isPractice: false,
@@ -1703,7 +1704,12 @@
       if (nextIdx >= totalRounds) {
         state.settleStep = 1;
         state.settleShowAwards = false;
-        await writeRoomMeta({ phase: 'settlement', phaseEndAt: 0, revealDone: false });
+        const patch = { phase: 'settlement', phaseEndAt: 0, revealDone: false };
+        // 1번 본 게임 완료 시 2번 게임 자동 해금
+        if (!state.room.isPractice) {
+          patch.unlockedGames = Math.max(Number(state.room.unlockedGames || 1), 2);
+        }
+        await writeRoomMeta(patch);
         sfx.fanfare();
       } else {
         await writeRoomMeta({
@@ -1729,11 +1735,14 @@
         const nextGameBonuses = { ...(p.gameBonuses || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g1: st.awardBonus };
         await writePlayerDoc(p.id, { gameScores: nextGameScores, gameBonuses: nextGameBonuses }, true);
       }
+      if (Number(state.room?.unlockedGames || 1) < 2) {
+        await writeRoomMeta({ unlockedGames: 2 });
+      }
       state.settleShowAwards = true;
       confetti.burst(160);
       sfx.fanfare();
       renderFull();
-      showToast('1번 게임 점수와 어워드 보너스(+3점)가 실시간 누적 순위표에 반영되었습니다!', 'success');
+      showToast('1번 게임 점수·어워드가 반영되었고 2번 게임이 공개되었습니다!', 'success');
     }
 
     async function adjustManualBonus(playerId, delta) {
@@ -1771,7 +1780,21 @@
     // -------------------------------------------------------------------------
     async function selectHubGame(gameNum) {
       if (!state.room) return;
-      await writeRoomMeta({ selectedGame: Number(gameNum) });
+      const num = Number(gameNum);
+      const unlocked = Number(state.room.unlockedGames || 1);
+      if (num > unlocked) {
+        // 테스트 또는 조기 진행 시 방장이 제목 스포일러 없이 수동 해금 가능
+        const ok = await showConfirm(
+          `${num}번 게임 미리 공개`,
+          `아직 이전 게임을 마치지 않았습니다.\n${num}번 게임을 지금 바로 공개할까요?`
+        );
+        if (!ok) return;
+        await writeRoomMeta({ unlockedGames: Math.max(unlocked, num), selectedGame: num });
+        sfx.success();
+        showToast(`🔓 ${num}번 게임이 공개되었습니다!`, 'success');
+        return;
+      }
+      await writeRoomMeta({ selectedGame: num });
       sfx.pop();
     }
 
@@ -2053,13 +2076,19 @@
         } else {
           state.g2CountupRaf = null;
           if (el) el.textContent = formatWon(target);
+          // 숫자가 최종 확정되는 순간 한글 금액도 함께 공개!
+          const korEl = document.getElementById('g2-countup-kor');
+          if (korEl) {
+            korEl.textContent = numberToKoreanWords(target);
+            korEl.className = 'text-sm font-black text-sideB animate-drop min-h-[20px]';
+          }
           sfx.fanfare();
           confetti.burst(130);
           setTimeout(async () => {
             if (state.role === 'host' && state.room?.phase === 'g2_reveal' && state.room.g2RevealStage === 2) {
               await writeRoomMeta({ g2RevealStage: 3 });
             }
-          }, 850);
+          }, 1050);
         }
       };
 
@@ -2081,7 +2110,12 @@
       if (nextIdx >= totalRounds) {
         state.g2SettleStep = 1;
         state.g2SettleShowAwards = false;
-        await writeRoomMeta({ phase: 'g2_settlement', phaseEndAt: 0, g2RevealStage: 0 });
+        const patch = { phase: 'g2_settlement', phaseEndAt: 0, g2RevealStage: 0 };
+        // 2번 본 게임 완료 시 3번 게임 슬롯 자동 해금 준비
+        if (!state.room.isPractice) {
+          patch.unlockedGames = Math.max(Number(state.room.unlockedGames || 1), 3);
+        }
+        await writeRoomMeta(patch);
         sfx.fanfare();
       } else {
         state.g2CountupKey = '';
@@ -2109,6 +2143,9 @@
         const nextGameScores = { ...(p.gameScores || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g2: st.purePoints };
         const nextGameBonuses = { ...(p.gameBonuses || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g2: st.awardBonus };
         await writePlayerDoc(p.id, { gameScores: nextGameScores, gameBonuses: nextGameBonuses }, true);
+      }
+      if (Number(state.room?.unlockedGames || 1) < 3) {
+        await writeRoomMeta({ unlockedGames: 3 });
       }
       state.g2SettleShowAwards = true;
       confetti.burst(160);
@@ -3111,7 +3148,8 @@
     function renderHostLobby(r) {
       const players = getPlayersList();
       const maxP = r.maxPlayers || 10;
-      const selectedGame = Number(r.selectedGame || 1);
+      const unlockedGames = Number(r.unlockedGames || 1);
+      const selectedGame = Number(r.selectedGame || 1) <= unlockedGames ? Number(r.selectedGame || 1) : 1;
       const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(state.roomCode)}`;
       const hostJoined = !!(state.hostPlayerId && state.players[state.hostPlayerId]);
 
@@ -3171,17 +3209,27 @@
                   </div>
                   <span class="px-2 py-0.5 rounded-full ${selectedGame === 1 ? 'bg-sideA text-white' : 'bg-white/10 text-slate-300'} text-[10px] font-black">${selectedGame === 1 ? '선택됨' : 'READY'}</span>
                 </button>
-                <button onclick="window.__app.selectGame(2)" class="w-full text-left p-3 rounded-2xl transition flex items-center justify-between ${selectedGame === 2 ? 'bg-sideB/20 border-2 border-sideB glow-b' : 'bg-slate-900/70 border border-white/10 hover:border-sideB/50'}">
-                  <div>
-                    <div class="text-sm font-black text-white">2. 🏷️ 물건 가격 맞히기</div>
-                    <div class="text-[11px] text-cyan-200">전원 비밀 출제 · 90초 가격 대결 + 연습 2R</div>
-                  </div>
-                  <span class="px-2 py-0.5 rounded-full ${selectedGame === 2 ? 'bg-sideB text-bgDark' : 'bg-white/10 text-slate-300'} text-[10px] font-black">${selectedGame === 2 ? '선택됨' : 'READY'}</span>
-                </button>
+                ${unlockedGames >= 2 ? `
+                  <button onclick="window.__app.selectGame(2)" class="w-full text-left p-3 rounded-2xl transition flex items-center justify-between ${selectedGame === 2 ? 'bg-sideB/20 border-2 border-sideB glow-b' : 'bg-slate-900/70 border border-white/10 hover:border-sideB/50'}">
+                    <div>
+                      <div class="text-sm font-black text-white">2. 🏷️ 물건 가격 맞히기</div>
+                      <div class="text-[11px] text-cyan-200">전원 비밀 출제 · 90초 가격 대결 + 연습 2R</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full ${selectedGame === 2 ? 'bg-sideB text-bgDark' : 'bg-white/10 text-slate-300'} text-[10px] font-black">${selectedGame === 2 ? '선택됨' : 'READY'}</span>
+                  </button>
+                ` : `
+                  <button onclick="window.__app.selectGame(2)" class="w-full text-left p-3 rounded-2xl bg-slate-900/50 border border-white/5 hover:border-white/20 flex items-center justify-between opacity-65 transition">
+                    <div>
+                      <div class="text-xs font-bold text-slate-400">2. 🔒 잠시 후 공개</div>
+                      <div class="text-[10px] text-slate-500">1번 게임을 완료하면 공개됩니다</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[10px] font-bold">SECRET</span>
+                  </button>
+                `}
                 ${[3, 4, 5].map((n) => `
                   <div class="p-2.5 rounded-2xl bg-slate-900/50 border border-white/5 flex items-center justify-between opacity-55">
-                    <span class="text-xs font-bold text-slate-400">${n}. 준비 중인 게임</span>
-                    <span class="text-[10px] text-slate-500">COMING SOON</span>
+                    <span class="text-xs font-bold text-slate-400">${n}. 🔒 잠시 후 공개</span>
+                    <span class="text-[10px] text-slate-500 font-bold">SECRET</span>
                   </div>
                 `).join('')}
               </div>
@@ -3891,7 +3939,7 @@
                   <div class="text-xs text-slate-400">먼저 참가자들의 예상 가격을 확인하세요!</div>
                 ` : `
                   <div id="g2-countup-price" class="text-4xl sm:text-5xl font-black text-gold tabular-nums">${stage === 2 ? '0원' : formatWon(item.price)}</div>
-                  <div class="text-sm font-bold text-sideB">${numberToKoreanWords(item.price)}</div>
+                  <div id="g2-countup-kor" class="${stage === 2 ? 'text-xs sm:text-sm font-bold text-slate-400 animate-pulse' : 'text-sm font-black text-sideB'} min-h-[20px]">${stage === 2 ? '두근두근... 실제 가격 공개 중! 🥁' : numberToKoreanWords(item.price)}</div>
                 `}
               </div>
               ${stage >= 2 ? `
