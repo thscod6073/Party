@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>2026 연말 파티 게임 허브 · 밸런스 배팅 게임</title>
+  <!-- Tailwind CSS & QRCode 라이브러리 -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -296,6 +297,7 @@
       roomCode: '',
       room: null,
       players: {},
+      playersLoaded: false,
       playerId: '',
       hostPlayerId: '',
       unsubRoom: null,
@@ -312,12 +314,12 @@
       hostPrivacyHidden: false,
 
       // Betting local draft (not locked until "결정하기")
-      draftRound: -1,
+      draftRoundKey: '',
       draftChoice: null,
       draftBet: null,
       draftDouble: false,
 
-      hostDraftRound: -1,
+      hostDraftRoundKey: '',
       hostDraftChoice: null,
       hostDraftBet: null,
       hostDraftDouble: false,
@@ -518,7 +520,7 @@
         document.execCommand('copy');
         document.body.removeChild(ta);
         showToast(successMsg, 'success');
-      } catch (e) {
+      } catch (_) {
         showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.', 'warn');
       }
     }
@@ -676,7 +678,7 @@
         const myCount = ans.choice === 'A' ? countA : countB;
         const bet = Number(ans.bet);
         let won = false;
-        let mult = BET_META[bet]?.mult || 1;
+        const mult = BET_META[bet]?.mult || 1;
         if (bet === 1) won = myCount >= 6;
         else if (bet === 2) won = isTie55;
         else if (bet === 3) won = myCount <= 4;
@@ -778,7 +780,6 @@
     }
 
     async function writeRoomMeta(patch) {
-      state.room = { ...(state.room || {}), ...patch };
       if (connectionMode === 'live' && db && state.roomCode) {
         try {
           await setDoc(doc(db, 'rooms', state.roomCode), patch, { merge: true });
@@ -787,25 +788,47 @@
           markLocalFallback(err);
         }
       }
-      handleRoomUpdated(state.room);
+      // 로컬 데모 모드 또는 오류 폴백 시에만 로컬 상태 직접 반영
+      const nextRoom = { ...(state.room || {}), ...patch };
+      handleRoomUpdated(nextRoom);
     }
 
     async function writePlayerDoc(playerId, data, merge = true) {
-      const prev = state.players[playerId] || {};
-      state.players[playerId] = merge ? { ...prev, ...data } : data;
       if (connectionMode === 'live' && db && state.roomCode) {
         try {
           await setDoc(doc(db, 'rooms', state.roomCode, 'players', playerId), data, { merge });
-          return;
+          return true;
         } catch (err) {
           markLocalFallback(err);
         }
       }
+      const existing = state.players[playerId] || {};
+      if (merge) {
+        const mergedAnswers = data.answers
+          ? { ...(existing.answers || {}), ...data.answers }
+          : existing.answers;
+        const mergedGameScores = data.gameScores
+          ? { ...(existing.gameScores || {}), ...data.gameScores }
+          : existing.gameScores;
+        const mergedGameBonuses = data.gameBonuses
+          ? { ...(existing.gameBonuses || {}), ...data.gameBonuses }
+          : existing.gameBonuses;
+        state.players[playerId] = {
+          ...existing,
+          ...data,
+          id: playerId,
+          ...(mergedAnswers !== undefined ? { answers: mergedAnswers } : {}),
+          ...(mergedGameScores !== undefined ? { gameScores: mergedGameScores } : {}),
+          ...(mergedGameBonuses !== undefined ? { gameBonuses: mergedGameBonuses } : {}),
+        };
+      } else {
+        state.players[playerId] = { ...data, id: playerId };
+      }
       handlePlayersUpdated();
+      return true;
     }
 
-    async function removePlayerDoc(playerId) {
-      delete state.players[playerId];
+    async function deletePlayerDoc(playerId) {
       if (connectionMode === 'live' && db && state.roomCode) {
         try {
           await deleteDoc(doc(db, 'rooms', state.roomCode, 'players', playerId));
@@ -814,72 +837,105 @@
           markLocalFallback(err);
         }
       }
+      delete state.players[playerId];
       handlePlayersUpdated();
     }
 
-    function subscribeRoom(code) {
+    function subscribeRoom(roomCode) {
       cleanupSubscriptions();
-      state.roomCode = code;
+      state.playersLoaded = false;
+
       if (connectionMode !== 'live' || !db) {
+        state.playersLoaded = true;
         renderFull();
         return;
       }
 
       try {
-        state.unsubRoom = onSnapshot(doc(db, 'rooms', code), (snap) => {
-          if (!snap.exists()) {
-            if (state.role === 'player') {
-              showToast('방이 종료되었거나 존재하지 않습니다.', 'error');
+        state.unsubRoom = onSnapshot(
+          doc(db, 'rooms', roomCode),
+          (snap) => {
+            if (!snap.exists()) {
+              showToast('방이 종료되었거나 존재하지 않습니다.', 'warn');
               leaveToLanding();
+              return;
             }
-            return;
-          }
-          handleRoomUpdated(snap.data());
-        }, (err) => markLocalFallback(err));
+            handleRoomUpdated(snap.data());
+          },
+          (err) => markLocalFallback(err)
+        );
 
-        state.unsubPlayers = onSnapshot(collection(db, 'rooms', code, 'players'), (snap) => {
-          const next = {};
-          snap.forEach((d) => { next[d.id] = { id: d.id, ...d.data() }; });
-          state.players = next;
-          handlePlayersUpdated();
-        }, (err) => markLocalFallback(err));
+        state.unsubPlayers = onSnapshot(
+          collection(db, 'rooms', roomCode, 'players'),
+          (qs) => {
+            const next = {};
+            qs.forEach((d) => {
+              next[d.id] = { id: d.id, ...d.data() };
+            });
+            state.players = next;
+            state.playersLoaded = true;
+            handlePlayersUpdated();
+          },
+          (err) => markLocalFallback(err)
+        );
       } catch (err) {
         markLocalFallback(err);
       }
     }
 
-    function handleRoomUpdated(newRoom) {
-      const prevPhase = state.room?.phase;
-      const prevRound = state.room?.roundIndex;
-      const prevRevealDone = state.room?.revealDone;
-      const prevPractice = state.room?.isPractice;
-      state.room = newRoom;
+    function handleRoomUpdated(nextRoom) {
+      if (!nextRoom) return;
+      const prevRoom = state.room;
+      const prevPhase = prevRoom?.phase;
+      const prevRound = prevRoom?.roundIndex;
+      const prevPractice = !!prevRoom?.isPractice;
+      const prevRevealDone = !!prevRoom?.revealDone;
 
-      // 라운드/단계/모드 변경 시 드래프트 초기화
-      if (state.room.phase === 'prompt' && (prevPhase !== 'prompt' || prevRound !== state.room.roundIndex || prevPractice !== state.room.isPractice)) {
-        state.draftRound = -1;
-        state.hostDraftRound = -1;
+      state.room = nextRoom;
+
+      // 배팅 단계 진입 시 라운드/모드별 초안 초기화
+      const draftKey = `${nextRoom.isPractice ? 'prac' : 'main'}_${nextRoom.roundIndex}`;
+      if (nextRoom.phase === 'betting') {
+        if (state.draftRoundKey !== draftKey) {
+          state.draftRoundKey = draftKey;
+          state.draftChoice = null;
+          state.draftBet = null;
+          state.draftDouble = false;
+        }
+        if (state.hostDraftRoundKey !== draftKey) {
+          state.hostDraftRoundKey = draftKey;
+          state.hostDraftChoice = null;
+          state.hostDraftBet = null;
+          state.hostDraftDouble = false;
+        }
       }
-      if (state.room.phase === 'betting' && (state.draftRound !== state.room.roundIndex || prevPractice !== state.room.isPractice)) {
-        state.draftRound = state.room.roundIndex;
-        state.draftChoice = null;
-        state.draftBet = null;
-        state.draftDouble = false;
+
+      // 최종 정산 진입 시 1라운드부터 시작
+      if (nextRoom.phase === 'settlement' && prevPhase !== 'settlement') {
+        if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
+        state.settleStep = 1;
+        state.settleShowAwards = false;
       }
-      if (state.room.phase === 'betting' && (state.hostDraftRound !== state.room.roundIndex || prevPractice !== state.room.isPractice)) {
-        state.hostDraftRound = state.room.roundIndex;
-        state.hostDraftChoice = null;
-        state.hostDraftBet = null;
-        state.hostDraftDouble = false;
+
+      // reveal 이외 단계로 전환되면 기존 공개 타이머 정리
+      if (nextRoom.phase !== 'reveal' && state.revealTimer) {
+        clearInterval(state.revealTimer);
+        state.revealTimer = null;
       }
 
       // 결과 공개 애니메이션 시작 (방장 화면)
-      if (state.role === 'host' && state.room.phase === 'reveal' && (prevPhase !== 'reveal' || prevRound !== state.room.roundIndex || prevPractice !== state.room.isPractice)) {
-        startHostRevealSequence();
+      if (state.role === 'host' && nextRoom.phase === 'reveal') {
+        const modeTag = nextRoom.isPractice ? 'prac' : 'main';
+        const expectedKey = `${state.roomCode}_${modeTag}_${nextRoom.roundIndex}`;
+        const enteredReveal = prevPhase !== 'reveal' || prevRound !== nextRoom.roundIndex || prevPractice !== !!nextRoom.isPractice;
+        const needStartReveal = (enteredReveal || (!nextRoom.revealDone && state.revealRoundKey !== expectedKey)) && !nextRoom.revealDone;
+        if (needStartReveal && getPlayersList().length > 0) {
+          startHostRevealSequence();
+        }
       }
 
-      // 참가자 결과 공개 완료 시 효과음
-      if (state.room.phase === 'reveal' && state.room.revealDone && !prevRevealDone) {
+      // 결과 공개 완료 시 개인 결과 효과음 (참가자 & 플레이어로 참여한 방장)
+      if (nextRoom.phase === 'reveal' && nextRoom.revealDone && !prevRevealDone) {
         playPersonalResultSoundIfNeeded();
       }
 
@@ -888,32 +944,42 @@
     }
 
     function handlePlayersUpdated() {
-      // 강퇴 여부 체크 (참가자)
-      if (state.role === 'player' && state.playerId && state.room && !state.players[state.playerId]) {
-        showToast('방장에 의해 퇴장되었거나 연결이 해제되었습니다.', 'warn');
+      // 강퇴된 참가자 세션 정리
+      if (state.role === 'player' && state.playersLoaded && state.playerId && !state.players[state.playerId]) {
         try { localStorage.removeItem(LS_PLAYER_SESSION); } catch (_) {}
+        showToast('방장에 의해 대기실에서 내보내졌습니다.', 'warn');
         leaveToLanding();
         return;
       }
-      // 방장 플레이어 강퇴/삭제 체크
-      if (state.role === 'host' && state.hostPlayerId && !state.players[state.hostPlayerId]) {
-        state.hostPlayerId = '';
-        try { localStorage.removeItem(LS_HOST_PLAYER); } catch (_) {}
+
+      // 방장 새로고침 시 rooms 스냅샷이 players 스냅샷보다 먼저 도착한 경우 공개 시퀀스 보완 실행
+      if (state.role === 'host' && state.room?.phase === 'reveal' && !state.room.revealDone) {
+        const modeTag = state.room.isPractice ? 'prac' : 'main';
+        const expectedKey = `${state.roomCode}_${modeTag}_${state.room.roundIndex}`;
+        if (state.revealRoundKey !== expectedKey && getPlayersList().length > 0) {
+          startHostRevealSequence();
+          renderFull();
+          updateOpenModals();
+          return;
+        }
+        // 이미 공개 타이머가 돌고 있으면 전체 DOM 덮어쓰기 방지
+        updateOpenModals();
+        return;
       }
 
-      // 배팅 단계에서는 전체 화면 재렌더링 금지 -> 타이머 깨짐 완벽 방지!
+      // 배팅 중에는 타이머 깨짐을 막기 위해 부분 DOM만 업데이트
       if (state.role === 'host' && state.room?.phase === 'betting') {
         updateHostBettingPartial();
         updateOpenModals();
         return;
       }
+
       if (state.role === 'player' && state.room?.phase === 'betting') {
         updatePlayerTopBadgePartial();
-        // 본인이 방금 결정 완료한 경우에만 카드 전환
         const me = state.players[state.playerId];
-        const lockedNow = !!me?.answers?.[state.room.roundIndex];
-        const showingLocked = !!document.getElementById('player-locked-card');
-        if (lockedNow !== showingLocked) {
+        const rIdx = state.room.roundIndex;
+        const lockedCardExists = !!document.getElementById('player-locked-card');
+        if (!!me?.answers?.[rIdx] !== lockedCardExists) {
           renderFull();
         }
         updateOpenModals();
@@ -925,28 +991,44 @@
     }
 
     // =========================================================================
-    // 8. Host Room & Game Control Actions
+    // 8. Room & Player Management Actions
     // =========================================================================
     async function hostCreateRoom() {
-      const code = generateRoomCode();
+      let code = generateRoomCode();
+      if (connectionMode === 'live' && db) {
+        try {
+          for (let tries = 0; tries < 5; tries++) {
+            const exists = await getDoc(doc(db, 'rooms', code));
+            if (!exists.exists()) break;
+            code = generateRoomCode();
+          }
+        } catch (err) {
+          markLocalFallback(err);
+        }
+      }
+
       const initialRoom = {
         code,
-        selectedGame: 1,
-        maxPlayers: 10,
         isOpen: false,
-        isPractice: false,
-        phase: 'lobby', // lobby | intro | prompt | betting | reveal | settlement
+        maxPlayers: 10,
+        phase: 'lobby',
         roundIndex: 0,
         phaseEndAt: 0,
         revealDone: false,
+        isPractice: false,
         questions: loadSavedQuestions(),
         createdAt: Date.now(),
       };
+
       state.role = 'host';
       state.roomCode = code;
       state.room = initialRoom;
       state.players = {};
       state.hostPlayerId = '';
+      state.revealRoundKey = '';
+      state.revealOrder = [];
+      state.revealShownCount = 0;
+
       try {
         localStorage.setItem(LS_HOST_ROOM, code);
         localStorage.removeItem(LS_HOST_PLAYER);
@@ -959,58 +1041,150 @@
           markLocalFallback(err);
         }
       }
+
       subscribeRoom(code);
-      sfx.pop();
-      showToast(`방 코드 [${code}] 개설 완료! '방 열기'를 누르면 참가자가 입장할 수 있습니다.`, 'success');
+      renderFull();
+      showToast(`파티 방 [${code}]이 개설되었습니다! 왼쪽에서 [방 열기]를 눌러주세요.`, 'success');
     }
 
     async function hostReconnectRoom(code) {
-      if (!code) return;
-      state.role = 'host';
-      state.roomCode = code;
+      const targetCode = (code || '').trim().toUpperCase();
+      if (!targetCode) return;
+
       if (connectionMode === 'live' && db) {
         try {
-          const snap = await getDoc(doc(db, 'rooms', code));
-          if (!snap.exists()) {
-            showToast('이전 방을 찾을 수 없어 새 방을 개설합니다.', 'warn');
-            await hostCreateRoom();
+          const rSnap = await getDoc(doc(db, 'rooms', targetCode));
+          if (!rSnap.exists()) {
+            showToast('저장된 이전 방을 찾을 수 없습니다. 새 방을 만들어 주세요.', 'warn');
+            try { localStorage.removeItem(LS_HOST_ROOM); } catch (_) {}
+            renderFull();
             return;
           }
-          state.room = snap.data();
+          state.role = 'host';
+          state.roomCode = targetCode;
+          state.room = rSnap.data();
           try {
-            const savedHp = JSON.parse(localStorage.getItem(LS_HOST_PLAYER) || 'null');
-            if (savedHp && savedHp.roomCode === code) state.hostPlayerId = savedHp.playerId;
-          } catch (_) {}
-          subscribeRoom(code);
-          showToast(`이전 방 [${code}]에 다시 연결되었습니다!`, 'success');
+            const hp = JSON.parse(localStorage.getItem(LS_HOST_PLAYER) || 'null');
+            state.hostPlayerId = (hp && hp.roomCode === targetCode) ? hp.playerId : '';
+          } catch (_) {
+            state.hostPlayerId = '';
+          }
+          subscribeRoom(targetCode);
+          showToast(`이전 방 [${targetCode}]에 다시 연결했습니다!`, 'success');
           return;
         } catch (err) {
           markLocalFallback(err);
         }
       }
-      await hostCreateRoom();
+      showToast('로컬 데모 모드에서는 이전 방을 복구할 수 없습니다. 새 방을 만들어 주세요.', 'warn');
     }
 
-    async function updateMaxPlayers(val) {
-      const n = Math.max(2, Math.min(20, Number(val) || 10));
-      await writeRoomMeta({ maxPlayers: n });
+    async function playerJoinRoom() {
+      const code = (state.joinCodeInput || '').trim().toUpperCase();
+      const name = (state.joinNameInput || '').trim();
+      const avatar = state.joinAvatarData;
+
+      if (code.length !== 4) {
+        showToast('4자리 방 코드를 정확히 입력해 주세요.', 'warn');
+        return;
+      }
+      if (!name) {
+        showToast('사용할 닉네임을 입력해 주세요.', 'warn');
+        return;
+      }
+      if (!avatar) {
+        showToast('내 사진을 업로드해야 입장할 수 있습니다!', 'warn');
+        return;
+      }
+
+      const playerId = 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const newPlayer = {
+        name,
+        avatar,
+        isBot: false,
+        isHost: false,
+        joinedAt: Date.now(),
+        gameScores: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+        gameBonuses: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+        bonusScore: 0,
+        answers: {},
+      };
+
+      if (connectionMode === 'live' && db) {
+        try {
+          const [rSnap, pSnap] = await Promise.all([
+            getDoc(doc(db, 'rooms', code)),
+            getDocs(collection(db, 'rooms', code, 'players')),
+          ]);
+          if (!rSnap.exists()) {
+            showToast(`방 코드 [${code}]를 찾을 수 없습니다.`, 'error');
+            return;
+          }
+          const rData = rSnap.data();
+          if (!rData.isOpen) {
+            showToast('아직 방장이 방을 열지 않았습니다. 잠시 후 다시 시도해 주세요.', 'warn');
+            return;
+          }
+          const maxP = rData.maxPlayers || 10;
+          if (pSnap.size >= maxP) {
+            showToast(`정원(${maxP}명)이 가득 차서 입장할 수 없습니다.`, 'error');
+            return;
+          }
+
+          await setDoc(doc(db, 'rooms', code, 'players', playerId), newPlayer);
+          state.role = 'player';
+          state.roomCode = code;
+          state.playerId = playerId;
+          state.room = rData;
+          state.players[playerId] = { id: playerId, ...newPlayer };
+
+          try {
+            localStorage.setItem(LS_PLAYER_SESSION, JSON.stringify({ roomCode: code, playerId }));
+          } catch (_) {}
+
+          subscribeRoom(code);
+          sfx.success();
+          showToast(`${name}님, 방 [${code}]에 입장했습니다!`, 'success');
+          return;
+        } catch (err) {
+          markLocalFallback(err);
+        }
+      }
+
+      // 로컬 데모 모드 폴백
+      if (!state.room || state.roomCode !== code) {
+        showToast('실시간 서버 연결이 꺼져 있어 다른 기기의 방에 접속할 수 없습니다.', 'error');
+        return;
+      }
+      state.role = 'player';
+      state.playerId = playerId;
+      await writePlayerDoc(playerId, newPlayer, false);
+      renderFull();
+    }
+
+    async function updateMaxPlayers(nextMax) {
+      const clamped = Math.max(2, Math.min(30, Number(nextMax) || 10));
+      await writeRoomMeta({ maxPlayers: clamped });
     }
 
     async function toggleRoomOpen() {
       if (!state.room) return;
       const next = !state.room.isOpen;
       await writeRoomMeta({ isOpen: next });
-      sfx.pop();
-      showToast(next ? '방이 열렸습니다! 참가자 입장이 가능합니다.' : '방을 닫았습니다. 신규 입장이 차단됩니다.', next ? 'success' : 'info');
+      showToast(next ? '방이 열렸습니다! 이제 참가자가 입장할 수 있습니다.' : '입장이 잠겼습니다.', next ? 'success' : 'info');
     }
 
     async function kickPlayer(playerId) {
       const p = state.players[playerId];
       if (!p) return;
-      const ok = await showConfirm('참가자 강퇴', `'${p.name}' 님을 방에서 내보낼까요?`);
+      const ok = await showConfirm('참가자 내보내기', `[${p.name}]님을 대기실에서 내보내시겠습니까?`);
       if (!ok) return;
-      await removePlayerDoc(playerId);
-      showToast(`'${p.name}' 님을 내보냈습니다.`, 'info');
+      await deletePlayerDoc(playerId);
+      if (playerId === state.hostPlayerId) {
+        state.hostPlayerId = '';
+        try { localStorage.removeItem(LS_HOST_PLAYER); } catch (_) {}
+      }
+      showToast(`[${p.name}]님을 내보냈습니다.`, 'info');
     }
 
     async function fillBots() {
@@ -1019,24 +1193,23 @@
       const current = getPlayersList();
       const needed = maxP - current.length;
       if (needed <= 0) {
-        showToast(`이미 정원(${maxP}명)이 가득 찼습니다!`, 'warn');
+        showToast(`이미 정원(${maxP}명)이 가득 찼습니다.`, 'info');
         return;
       }
-      const usedNames = new Set(current.map((p) => p.name));
+      const existingNames = new Set(current.map((p) => p.name));
       let added = 0;
-      for (let i = 0; i < 30 && added < needed; i++) {
-        const baseName = BOT_NAMES[i % BOT_NAMES.length];
-        const name = usedNames.has(baseName) ? `${baseName}${i + 1}` : baseName;
-        usedNames.add(name);
-        const id = 'bot_' + Math.random().toString(36).slice(2, 9);
-        const color = BOT_COLORS[(current.length + added) % BOT_COLORS.length];
-        await writePlayerDoc(id, {
-          id,
-          name,
-          avatar: createDefaultAvatar(name, color),
+      for (let i = 0; i < needed; i++) {
+        let bName = BOT_NAMES.find((n) => !existingNames.has(n));
+        if (!bName) bName = `봇${current.length + i + 1}`;
+        existingNames.add(bName);
+        const color = BOT_COLORS[(current.length + i) % BOT_COLORS.length];
+        const botId = 'bot_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5);
+        await writePlayerDoc(botId, {
+          name: bName,
+          avatar: createDefaultAvatar(bName, color),
           isBot: true,
           isHost: false,
-          joinedAt: Date.now() + added * 10,
+          joinedAt: Date.now() + i,
           gameScores: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
           gameBonuses: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
           bonusScore: 0,
@@ -1045,13 +1218,49 @@
         added++;
       }
       sfx.pop();
-      showToast(`가상 참가자 ${added}명이 입장했습니다!`, 'success');
+      showToast(`가상 참가자(봇) ${added}명이 입장했습니다!`, 'success');
     }
 
+    async function adjustManualBonus(playerId, delta) {
+      const p = state.players[playerId];
+      if (!p) return;
+      const nextBonus = Number(p.bonusScore || 0) + delta;
+      await writePlayerDoc(playerId, { bonusScore: nextBonus }, true);
+      sfx.pop();
+    }
+
+    async function backToLobby() {
+      if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
+      if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
+      state.revealRoundKey = '';
+      state.revealOrder = [];
+      state.revealShownCount = 0;
+      await writeRoomMeta({ isPractice: false, phase: 'lobby', phaseEndAt: 0, revealDone: false });
+    }
+
+    function leaveToLanding() {
+      cleanupSubscriptions();
+      if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
+      if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
+      state.revealRoundKey = '';
+      state.revealOrder = [];
+      state.revealShownCount = 0;
+      state.role = 'landing';
+      state.roomCode = '';
+      state.room = null;
+      state.players = {};
+      state.playersLoaded = false;
+      state.playerId = '';
+      state.hostPlayerId = '';
+      renderFull();
+    }
+
+    // =========================================================================
+    // 9. Game Flow, Sequential Reveal & Settlement Sync
+    // =========================================================================
     async function startGame1Intro() {
-      const players = getPlayersList();
-      if (players.length < 2) {
-        showToast('최소 2명 이상 입장해야 게임을 시작할 수 있습니다.', 'warn');
+      if (getPlayersList().length === 0) {
+        showToast('먼저 참가자가 입장하거나 [🤖 봇 채우기]로 인원을 추가해 주세요.', 'warn');
         return;
       }
       await writeRoomMeta({ phase: 'intro', isPractice: false, phaseEndAt: 0, revealDone: false });
@@ -1060,28 +1269,34 @@
 
     async function startRoundOne(isPractice = false) {
       const players = getPlayersList();
-      if (players.length < 2) {
-        showToast('최소 2명 이상 입장해야 게임을 시작할 수 있습니다.', 'warn');
+      if (players.length === 0) {
+        showToast('참가자가 최소 1명 이상 있어야 시작할 수 있습니다.', 'warn');
         return;
       }
       if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
       if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
-
-      // 모든 플레이어의 이번 게임 answers 초기화 (연습 기록 포함 깨끗하게 리셋)
-      for (const p of players) {
-        await writePlayerDoc(p.id, { answers: {} }, true);
-      }
-      state.draftRound = -1;
-      state.draftChoice = null;
-      state.draftBet = null;
-      state.draftDouble = false;
-      state.hostDraftRound = -1;
-      state.hostDraftChoice = null;
-      state.hostDraftBet = null;
-      state.hostDraftDouble = false;
-      state.lastPersonalSoundKey = '';
+      state.revealRoundKey = '';
+      state.revealOrder = [];
+      state.revealShownCount = 0;
       state.settleStep = 1;
       state.settleShowAwards = false;
+      state.draftRoundKey = '';
+      state.hostDraftRoundKey = '';
+
+      // 모든 플레이어의 answers를 merge:false로 깔끔하게 초기화 (연습 기록 완전 제거)
+      for (const p of players) {
+        await writePlayerDoc(p.id, {
+          name: p.name,
+          avatar: p.avatar,
+          isBot: !!p.isBot,
+          isHost: !!p.isHost,
+          joinedAt: p.joinedAt || Date.now(),
+          gameScores: p.gameScores,
+          gameBonuses: p.gameBonuses,
+          bonusScore: Number(p.bonusScore || 0),
+          answers: {},
+        }, false);
+      }
 
       await writeRoomMeta({
         isPractice: !!isPractice,
@@ -1090,8 +1305,8 @@
         phaseEndAt: Date.now() + PROMPT_DURATION_SEC * 1000,
         revealDone: false,
       });
-      sfx.pop();
-      showToast(isPractice ? '🎯 연습게임 3라운드를 시작합니다! (점수 미반영)' : '🚀 본 게임 10라운드를 시작합니다!', 'success');
+      sfx.lock();
+      showToast(isPractice ? '🎯 연습게임 (3라운드 · 점수 미반영) 시작!' : '🚀 본 게임 10라운드가 시작됩니다!', 'success');
     }
 
     async function startBettingPhase() {
@@ -1102,43 +1317,50 @@
         phaseEndAt: Date.now() + BETTING_DURATION_SEC * 1000,
         revealDone: false,
       });
-      sfx.pop();
-      scheduleBotSubmissions(rIdx);
-    }
 
-    function scheduleBotSubmissions(rIdx) {
+      // 가상 참가자(봇)들은 배팅 중 자연스럽게 랜덤 제출
       const bots = getPlayersList().filter((p) => p.isBot);
-      bots.forEach((bot) => {
-        const delay = 1400 + Math.random() * 4800;
+      bots.forEach((bot, idx) => {
+        const delay = 1400 + idx * 550 + Math.random() * 1400;
         setTimeout(async () => {
-          if (state.role !== 'host' || !state.room || state.room.phase !== 'betting' || state.room.roundIndex !== rIdx) return;
-          const liveBot = state.players[bot.id];
-          if (!liveBot || liveBot.answers?.[rIdx]) return;
+          if (!state.room || state.room.phase !== 'betting' || state.room.roundIndex !== rIdx) return;
+          const curBot = state.players[bot.id];
+          if (!curBot || curBot.answers?.[rIdx]) return;
           const choice = Math.random() < 0.5 ? 'A' : 'B';
           const roll = Math.random();
-          const bet = roll < 0.52 ? 1 : (roll < 0.85 ? 3 : 2);
-          const usedDouble = getDoubleUsedCount(liveBot, rIdx);
+          const bet = roll < 0.52 ? 1 : (roll < 0.8 ? 3 : 2);
+          const usedDouble = getDoubleUsedCount(curBot, rIdx);
           const doubleChance = usedDouble < 2 && Math.random() < 0.22;
           await writePlayerDoc(bot.id, {
-            answers: { ...(liveBot.answers || {}), [rIdx]: { choice, bet, doubleChance, lockedAt: Date.now() } },
+            answers: {
+              [rIdx]: { choice, bet, doubleChance, lockedAt: Date.now() },
+            },
           }, true);
+          if (state.role === 'host') sfx.pop();
         }, delay);
       });
     }
 
     async function forceRevealPhase() {
-      if (!state.room || state.room.phase !== 'betting') return;
+      if (!state.room) return;
       const rIdx = state.room.roundIndex;
       const list = getPlayersList();
-      // 미제출자 자동 랜덤 처리 (10명 기준 5:5가 깨지지 않도록 보장)
+
+      // 미제출자 자동 랜덤 처리 (10명 기준 5:5 확률 유지)
       for (const p of list) {
         if (!p.answers?.[rIdx]) {
           const choice = Math.random() < 0.5 ? 'A' : 'B';
           await writePlayerDoc(p.id, {
-            answers: { ...(p.answers || {}), [rIdx]: { choice, bet: 1, doubleChance: false, autoFilled: true, lockedAt: Date.now() } },
+            answers: {
+              [rIdx]: { choice, bet: 1, doubleChance: false, autoFilled: true, lockedAt: Date.now() },
+            },
           }, true);
         }
       }
+
+      state.revealRoundKey = '';
+      state.revealOrder = [];
+      state.revealShownCount = 0;
       await writeRoomMeta({ phase: 'reveal', phaseEndAt: 0, revealDone: false });
     }
 
@@ -1150,13 +1372,17 @@
       state.revealRoundKey = key;
 
       const ids = getPlayersList().map((p) => p.id);
-      // 셔플해서 긴장감 있는 드롭 순서 구성
       for (let i = ids.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [ids[i], ids[j]] = [ids[j], ids[i]];
       }
       state.revealOrder = ids;
       state.revealShownCount = 0;
+
+      if (ids.length === 0) {
+        finishRevealBroadcast();
+        return;
+      }
 
       state.revealTimer = setInterval(async () => {
         if (!state.room || state.room.phase !== 'reveal' || state.revealRoundKey !== key) {
@@ -1178,6 +1404,9 @@
 
     async function skipRevealSequence() {
       if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
+      if (state.revealOrder.length === 0) {
+        state.revealOrder = getPlayersList().map((p) => p.id);
+      }
       state.revealShownCount = state.revealOrder.length;
       await finishRevealBroadcast();
       renderFull();
@@ -1187,19 +1416,21 @@
       if (!state.room) return;
       const ev = evaluateRound(state.room.roundIndex);
       if (ev.isTie55) {
-        confetti.burst(150);
         sfx.fanfare();
+        confetti.burst(140);
       }
-      if (!state.room.revealDone) {
-        await writeRoomMeta({ revealDone: true });
-      }
+      await writeRoomMeta({ revealDone: true });
     }
 
     async function nextRoundOrSettlement() {
       if (!state.room) return;
       if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
+      state.revealRoundKey = '';
+      state.revealOrder = [];
+      state.revealShownCount = 0;
       const totalRounds = getActiveQuestions().length;
       const nextIdx = state.room.roundIndex + 1;
+
       if (nextIdx >= totalRounds) {
         state.settleStep = 1;
         state.settleShowAwards = false;
@@ -1216,253 +1447,203 @@
       }
     }
 
-    async function syncGame1ScoresToCumulative() {
-      if (state.room?.isPractice) {
-        showToast('연습게임 점수는 실제 누적 순위에 반영되지 않습니다.', 'info');
-        return;
-      }
-      const { stats } = computeFullGame1Summary();
-      for (const p of getPlayersList()) {
-        const st = stats[p.id];
-        if (!st) continue;
-        const nextGameScores = { ...(p.gameScores || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g1: st.purePoints };
-        const nextGameBonuses = { ...(p.gameBonuses || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g1: st.awardBonus };
-        await writePlayerDoc(p.id, { gameScores: nextGameScores, gameBonuses: nextGameBonuses }, true);
-      }
-      state.settleShowAwards = true;
-      confetti.burst(160);
-      sfx.fanfare();
-      renderFull();
-      showToast('1번 게임 점수와 어워드 보너스(+3점)가 실시간 누적 순위표에 반영되었습니다!', 'success');
-    }
-
-    async function adjustManualBonus(playerId, delta) {
-      const p = state.players[playerId];
-      if (!p) return;
-      const next = Number(p.bonusScore || 0) + delta;
-      await writePlayerDoc(playerId, { bonusScore: next }, true);
-      sfx.pop();
-    }
-
-    async function backToLobby() {
-      if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
-      if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
-      await writeRoomMeta({ isPractice: false, phase: 'lobby', phaseEndAt: 0, revealDone: false });
-    }
-
-    function leaveToLanding() {
-      cleanupSubscriptions();
-      if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
-      if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
-      state.role = 'landing';
-      state.roomCode = '';
-      state.room = null;
-      state.players = {};
-      state.playerId = '';
-      renderFull();
-    }
-
-    // =========================================================================
-    // 9. Player Join & Betting Actions
-    // =========================================================================
-    async function playerJoinRoom() {
-      const code = (state.joinCodeInput || '').trim().toUpperCase();
-      const name = (state.joinNameInput || '').trim();
-      if (code.length < 4) { showToast('방 코드 4자리를 정확히 입력해 주세요.', 'warn'); return; }
-      if (!name) { showToast('닉네임을 입력해 주세요.', 'warn'); return; }
-      if (!state.joinAvatarData) { showToast('본인 사진을 업로드(또는 촬영)해야 입장할 수 있습니다!', 'warn'); return; }
-
-      if (connectionMode !== 'live' || !db) {
-        showToast('실시간 서버 연결 상태에서만 다른 기기 입장이 가능합니다.', 'error');
-        return;
-      }
-
-      try {
-        const roomSnap = await getDoc(doc(db, 'rooms', code));
-        if (!roomSnap.exists()) { showToast(`방 코드 [${code}]를 찾을 수 없습니다.`, 'error'); return; }
-        const roomData = roomSnap.data();
-        if (!roomData.isOpen) { showToast('방장이 아직 방을 열지 않았습니다. 잠시 후 다시 시도해 주세요!', 'warn'); return; }
-
-        const playersSnap = await getDocs(collection(db, 'rooms', code, 'players'));
-        const maxP = roomData.maxPlayers || 10;
-        if (playersSnap.size >= maxP) { showToast(`정원(${maxP}명)이 가득 차서 입장할 수 없습니다.`, 'error'); return; }
-
-        const pid = 'p_' + Math.random().toString(36).slice(2, 10);
-        const newPlayer = {
-          id: pid,
-          name,
-          avatar: state.joinAvatarData,
-          isBot: false,
-          isHost: false,
-          joinedAt: Date.now(),
-          gameScores: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
-          gameBonuses: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
-          bonusScore: 0,
-          answers: {},
-        };
-        await setDoc(doc(db, 'rooms', code, 'players', pid), newPlayer);
-
-        state.role = 'player';
-        state.playerId = pid;
-        state.roomCode = code;
-        state.room = roomData;
-        try {
-          localStorage.setItem(LS_PLAYER_SESSION, JSON.stringify({ roomCode: code, playerId: pid }));
-        } catch (_) {}
-        subscribeRoom(code);
-        sfx.success();
-        showToast(`${name}님 환영합니다! 방 [${code}] 입장 완료!`, 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('입장 중 오류가 발생했습니다. 네트워크를 확인해 주세요.', 'error');
-      }
-    }
-
     async function lockPlayerBet() {
-      if (!state.room || state.room.phase !== 'betting') return;
+      if (!state.room || state.room.phase !== 'betting' || !state.playerId) return;
       const rIdx = state.room.roundIndex;
       const me = state.players[state.playerId];
       if (!me || me.answers?.[rIdx]) return;
       if (!state.draftChoice || !state.draftBet) {
-        showToast('지문(A/B)과 배팅(1~3번)을 모두 선택해 주세요.', 'warn');
+        showToast('지문(A/B)과 배팅 항목을 모두 선택해 주세요.', 'warn');
         return;
       }
-      const nextAns = {
-        ...(me.answers || {}),
-        [rIdx]: {
-          choice: state.draftChoice,
-          bet: Number(state.draftBet),
-          doubleChance: !!state.draftDouble,
-          lockedAt: Date.now(),
+      await writePlayerDoc(state.playerId, {
+        answers: {
+          [rIdx]: {
+            choice: state.draftChoice,
+            bet: Number(state.draftBet),
+            doubleChance: !!state.draftDouble,
+            lockedAt: Date.now(),
+          },
         },
-      };
-      await writePlayerDoc(state.playerId, { answers: nextAns }, true);
+      }, true);
       sfx.lock();
       renderFull();
-      showToast('결정이 완료되었습니다! (수정 불가)', 'success');
+      showToast('🔒 결정 완료! (수정할 수 없습니다)', 'success');
+    }
+
+    async function syncGame1ScoresToCumulative() {
+      if (!state.room) return;
+      if (state.room.isPractice) {
+        showToast('연습 모드 점수는 실제 누적 순위표에 반영되지 않습니다.', 'info');
+        return;
+      }
+      const summary = computeFullGame1Summary();
+      const players = getPlayersList();
+      for (const p of players) {
+        const st = summary.stats[p.id];
+        if (!st) continue;
+        await writePlayerDoc(p.id, {
+          gameScores: { ...p.gameScores, g1: st.purePoints },
+          gameBonuses: { ...p.gameBonuses, g1: st.awardBonus },
+        }, true);
+      }
+      state.settleStep = getActiveQuestions().length;
+      state.settleShowAwards = true;
+      sfx.fanfare();
+      confetti.burst(150);
+      renderFull();
+      showToast('🏆 순수 점수(G1)와 어워드(+3점 보너스)가 누적 순위표에 반영되었습니다!', 'success');
+    }
+
+    function playPersonalResultSoundIfNeeded() {
+      const targetId = state.role === 'player' ? state.playerId : state.hostPlayerId;
+      if (!targetId || !state.room) return;
+      const rIdx = state.room.roundIndex;
+      const modeTag = state.room.isPractice ? 'prac' : 'main';
+      const key = `${state.roomCode}_${modeTag}_${rIdx}_${targetId}`;
+      if (state.lastPersonalSoundKey === key) return;
+      state.lastPersonalSoundKey = key;
+      const ev = evaluateRound(rIdx);
+      const res = ev.byPlayer[targetId];
+      if (!res || !res.submitted) return;
+      if (res.won) {
+        sfx.success();
+        confetti.burst(65);
+      } else {
+        sfx.fail();
+      }
     }
 
     // =========================================================================
-    // 10. Host-as-Player Actions & Modals
+    // 10. Host-as-Player Participation & Overlay Controls
     // =========================================================================
     function openHostJoinModal() {
-      const modal = document.getElementById('host-join-modal');
       const existing = state.hostPlayerId ? state.players[state.hostPlayerId] : null;
-      state.hostJoinNameInput = existing?.name || '방장';
-      state.hostJoinAvatarData = existing?.avatar || '';
+      state.hostJoinNameInput = existing ? existing.name : '';
+      state.hostJoinAvatarData = existing ? existing.avatar : '';
       renderHostJoinModalBody();
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      openModal('host-join-modal');
     }
 
     function renderHostJoinModalBody() {
       const body = document.getElementById('host-join-modal-body');
+      if (!body) return;
       const existing = state.hostPlayerId ? state.players[state.hostPlayerId] : null;
-      const preview = state.hostJoinAvatarData || createDefaultAvatar(state.hostJoinNameInput || '방장', '#ffd166');
+      const preview = state.hostJoinAvatarData || '';
       body.innerHTML = `
-        <div class="text-xs text-slate-300 bg-slate-900/70 rounded-2xl p-3 border border-white/10">
-          노트북에서 바로 방장도 플레이어로 참여할 수 있습니다.<br/>
-          <span class="text-gold">💡 팁:</span> 빔프로젝터에 선택이 노출되는 걸 피하려면 배팅창의 <b>[👁️ 숨기기]</b>를 쓰거나 본인 스마트폰으로 QR 입장하셔도 됩니다!
-        </div>
-        <div class="flex flex-col items-center gap-3">
-          <img id="host-join-preview" src="${preview}" class="w-24 h-24 rounded-full object-cover border-2 border-gold shadow-lg" />
-          <label class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer transition">
-            📷 사진 업로드 (선택)
-            <input type="file" accept="image/*" class="hidden" onchange="window.__app.onHostJoinPhoto(event)" />
-          </label>
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1.5">방장 닉네임</label>
-          <input id="host-join-name" type="text" maxlength="10" value="${escapeHtml(state.hostJoinNameInput)}"
-            oninput="window.__app.onHostJoinName(this.value)"
-            class="w-full rounded-2xl bg-slate-900 border border-white/15 px-4 py-3 text-sm font-bold text-white focus:outline-none focus:border-gold" placeholder="닉네임 입력" />
-        </div>
-        <div class="flex gap-2 pt-2">
-          ${existing ? `<button onclick="window.__app.hostLeaveAsPlayer()" class="px-4 py-3 rounded-2xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-sideA font-black text-xs transition">참여 해제</button>` : ''}
-          <button onclick="window.__app.hostSaveAsPlayer()" class="flex-1 py-3 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm transition glow-gold">
-            ${existing ? '프로필 저장' : '👑 플레이어로 입장하기'}
-          </button>
+        <div class="space-y-4">
+          <div class="bg-gold/10 border border-gold/30 rounded-2xl p-3 text-xs text-amber-200 leading-relaxed">
+            💡 <b>현장 팁:</b> 빔프로젝터 연결 중 노트북에서 배팅할 때는 <b>[👁️ 숨기기]</b> 토글을 활용하거나, 방장 본인 스마트폰으로 QR을 스캔해 입장하시면 더 비밀스럽게 즐길 수 있습니다!
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1.5">방장 닉네임</label>
+            <input type="text" maxlength="10" value="${escapeHtml(state.hostJoinNameInput)}"
+              oninput="window.__app.onHostJoinName(this.value)"
+              class="w-full rounded-2xl bg-slate-900 border border-white/15 px-4 py-3 text-sm font-bold text-white focus:outline-none focus:border-gold" placeholder="예: 방장 민균" />
+          </div>
+          <div class="flex items-center gap-3 bg-slate-900/75 p-3 rounded-2xl border border-white/10">
+            <div class="w-14 h-14 rounded-full bg-slate-800 border-2 border-gold/60 overflow-hidden flex items-center justify-center shrink-0">
+              ${preview ? `<img src="${preview}" class="w-full h-full object-cover" />` : `<span class="text-2xl">👑</span>`}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-xs font-bold text-white">${preview ? '프로필 사진 등록됨' : '사진 업로드 (선택)'}</div>
+              <div class="text-[11px] text-slate-400">미업로드 시 기본 왕관 아바타 생성</div>
+            </div>
+            <label class="px-3 py-2 rounded-xl bg-gold text-bgDark font-black text-xs cursor-pointer hover:brightness-110 shrink-0">
+              사진 선택
+              <input type="file" accept="image/*" class="hidden" onchange="window.__app.onHostJoinPhoto(event)" />
+            </label>
+          </div>
+          <div class="flex gap-2.5 pt-1">
+            ${existing ? `<button onclick="window.__app.hostLeaveAsPlayer()" class="px-4 py-3 rounded-2xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-sideA font-black text-xs">참여 해제</button>` : ''}
+            <button onclick="window.__app.hostSaveAsPlayer()" class="flex-1 py-3 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm glow-gold transition">
+              ${existing ? '👑 프로필 수정 저장' : '🙋 플레이어로 참여하기'}
+            </button>
+          </div>
         </div>
       `;
     }
 
     async function hostSaveAsPlayer() {
+      if (!state.room) return;
       const name = (state.hostJoinNameInput || '').trim();
-      if (!name) { showToast('닉네임을 입력해 주세요.', 'warn'); return; }
-      const existing = state.hostPlayerId ? state.players[state.hostPlayerId] : null;
-      const maxP = state.room?.maxPlayers || 10;
-      if (!existing && getPlayersList().length >= maxP) {
-        showToast(`정원(${maxP}명)이 가득 찼습니다! 봇이나 참가자를 1명 강퇴한 뒤 입장해 주세요.`, 'warn');
+      if (!name) {
+        showToast('방장 닉네임을 입력해 주세요.', 'warn');
         return;
       }
-      const pid = existing ? existing.id : ('host_' + Math.random().toString(36).slice(2, 8));
-      const avatar = state.hostJoinAvatarData || existing?.avatar || createDefaultAvatar(name, '#ffd166');
-      const docData = existing
-        ? { name, avatar, isHost: true }
-        : {
-            id: pid,
-            name,
-            avatar,
-            isBot: false,
-            isHost: true,
-            joinedAt: Date.now(),
-            gameScores: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
-            gameBonuses: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
-            bonusScore: 0,
-            answers: {},
-          };
-      await writePlayerDoc(pid, docData, !!existing);
-      state.hostPlayerId = pid;
+      const existingId = state.hostPlayerId && state.players[state.hostPlayerId] ? state.hostPlayerId : '';
+      const maxP = state.room.maxPlayers || 10;
+      if (!existingId && getPlayersList().length >= maxP) {
+        showToast(`정원(${maxP}명)이 가득 찼습니다. 대기실에서 1명을 내보내거나 정원을 늘려주세요.`, 'error');
+        return;
+      }
+
+      const id = existingId || ('host_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+      const avatar = state.hostJoinAvatarData || createDefaultAvatar(name, '#ffd166');
+      const existingDoc = existingId ? normalizePlayer(state.players[existingId]) : null;
+
+      await writePlayerDoc(id, {
+        name,
+        avatar,
+        isBot: false,
+        isHost: true,
+        joinedAt: existingDoc?.joinedAt || Date.now(),
+        gameScores: existingDoc?.gameScores || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+        gameBonuses: existingDoc?.gameBonuses || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+        bonusScore: existingDoc?.manualBonus || 0,
+        answers: existingDoc?.answers || {},
+      }, false);
+
+      state.hostPlayerId = id;
       try {
-        localStorage.setItem(LS_HOST_PLAYER, JSON.stringify({ roomCode: state.roomCode, playerId: pid }));
+        localStorage.setItem(LS_HOST_PLAYER, JSON.stringify({ roomCode: state.roomCode, playerId: id }));
       } catch (_) {}
       closeModal('host-join-modal');
       sfx.success();
-      showToast(`👑 방장 '${name}' 님이 플레이어로 참여했습니다!`, 'success');
+      showToast(existingId ? '👑 방장 프로필이 수정되었습니다!' : `👑 [${name}]님으로 게임에 참여했습니다!`, 'success');
       renderFull();
     }
 
     async function hostLeaveAsPlayer() {
       if (!state.hostPlayerId) return;
-      await removePlayerDoc(state.hostPlayerId);
+      const ok = await showConfirm('방장 참여 해제', '방장 플레이어 등록을 해제하고 진행만 맡으시겠습니까?');
+      if (!ok) return;
+      await deletePlayerDoc(state.hostPlayerId);
       state.hostPlayerId = '';
       try { localStorage.removeItem(LS_HOST_PLAYER); } catch (_) {}
       closeModal('host-join-modal');
-      showToast('방장 플레이어 참여를 해제했습니다.', 'info');
+      showToast('방장 플레이어 참여가 해제되었습니다.', 'info');
       renderFull();
     }
 
     function openHostBetModal() {
-      if (!state.hostPlayerId || !state.players[state.hostPlayerId]) return;
       state.hostPrivacyHidden = false;
       renderHostBetModalBody();
-      const modal = document.getElementById('host-bet-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      openModal('host-bet-modal');
     }
 
     function renderHostBetModalBody() {
       const body = document.getElementById('host-bet-modal-body');
       const titleEl = document.getElementById('host-bet-modal-title');
       const privBtn = document.getElementById('host-bet-privacy-btn');
-      if (!body || !state.room || !state.hostPlayerId || !state.players[state.hostPlayerId]) return;
-
+      if (!body || !state.room || !state.hostPlayerId) return;
       const me = normalizePlayer(state.players[state.hostPlayerId]);
+      if (!me) return;
+
+      if (privBtn) privBtn.textContent = state.hostPrivacyHidden ? '👀 보이기' : '👁️ 숨기기';
+
       const rIdx = state.room.roundIndex;
-      const activeQs = getActiveQuestions(state.room);
-      const q = activeQs[rIdx];
+      const q = getActiveQuestions(state.room)[rIdx];
       const isPractice = !!state.room.isPractice;
 
-      if (privBtn) {
-        privBtn.textContent = state.hostPrivacyHidden ? '👁️ 다시 보기' : '👁️ 화면 숨기기';
-      }
-
       if (state.hostPrivacyHidden) {
+        if (titleEl) titleEl.textContent = '👑 방장 화면 보호 중';
         body.innerHTML = `
-          <div class="py-12 text-center space-y-3">
+          <div class="text-center py-12 space-y-4">
             <div class="text-5xl">🙈</div>
-            <div class="text-lg font-black text-white">빔프로젝터 노출 보호 중</div>
-            <p class="text-xs text-slate-400">상단의 [👁️ 다시 보기] 버튼을 누르면 입력/결과 화면이 나타납니다.</p>
+            <div class="text-lg font-black text-white">내 선택 화면이 숨겨졌습니다</div>
+            <p class="text-xs text-slate-400">빔프로젝터에 노출되지 않도록 가렸습니다.</p>
+            <button onclick="window.__app.hostTogglePrivacy()" class="px-6 py-3 rounded-2xl bg-gold text-bgDark font-black text-sm">👀 다시 보기</button>
           </div>
         `;
         return;
@@ -1503,12 +1684,12 @@
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <button onclick="window.__app.hostSelectChoice('A')" class="p-3 rounded-2xl border-2 text-left transition flex flex-col gap-2 ${state.hostDraftChoice === 'A' ? 'border-sideA bg-sideA/20 glow-a' : 'border-white/10 bg-slate-900/80 hover:border-sideA/50'}">
-              ${renderOptionArtwork(q, 'A', rIdx, 'aspect-[16/10]')}
+              ${renderOptionArtwork(q, 'A', rIdx, 'w-full')}
               <div class="text-[11px] font-black text-sideA">왼쪽 (A)</div>
               <div class="text-xs font-bold text-white leading-snug break-keep">${escapeHtml(q.a)}</div>
             </button>
             <button onclick="window.__app.hostSelectChoice('B')" class="p-3 rounded-2xl border-2 text-left transition flex flex-col gap-2 ${state.hostDraftChoice === 'B' ? 'border-sideB bg-sideB/20 glow-b' : 'border-white/10 bg-slate-900/80 hover:border-sideB/50'}">
-              ${renderOptionArtwork(q, 'B', rIdx, 'aspect-[16/10]')}
+              ${renderOptionArtwork(q, 'B', rIdx, 'w-full')}
               <div class="text-[11px] font-black text-sideB">오른쪽 (B)</div>
               <div class="text-xs font-bold text-white leading-snug break-keep">${escapeHtml(q.b)}</div>
             </button>
@@ -1547,86 +1728,68 @@
         showToast('지문과 배팅을 모두 선택해 주세요.', 'warn');
         return;
       }
-      const nextAns = {
-        ...(me.answers || {}),
-        [rIdx]: {
-          choice: state.hostDraftChoice,
-          bet: Number(state.hostDraftBet),
-          doubleChance: !!state.hostDraftDouble,
-          lockedAt: Date.now(),
+      await writePlayerDoc(state.hostPlayerId, {
+        answers: {
+          [rIdx]: {
+            choice: state.hostDraftChoice,
+            bet: Number(state.hostDraftBet),
+            doubleChance: !!state.hostDraftDouble,
+            lockedAt: Date.now(),
+          },
         },
-      };
-      await writePlayerDoc(state.hostPlayerId, { answers: nextAns }, true);
+      }, true);
       sfx.lock();
       closeModal('host-bet-modal');
       updateHostBettingPartial();
       showToast('👑 방장 배팅이 결정되었습니다! (수정 불가)', 'success');
     }
 
-    function playPersonalResultSoundIfNeeded() {
-      const targetId = state.role === 'player' ? state.playerId : state.hostPlayerId;
-      if (!targetId || !state.room) return;
-      const rIdx = state.room.roundIndex;
-      const modeTag = state.room.isPractice ? 'prac' : 'main';
-      const key = `${state.roomCode}_${modeTag}_${rIdx}_${targetId}`;
-      if (state.lastPersonalSoundKey === key) return;
-      state.lastPersonalSoundKey = key;
-      const ev = evaluateRound(rIdx);
-      const res = ev.byPlayer[targetId];
-      if (!res || !res.submitted) return;
-      if (res.won) {
-        sfx.success();
-        confetti.burst(65);
-      } else {
-        sfx.fail();
-      }
-    }
-
     // =========================================================================
     // 11. Custom Dark-Neon SVG Artworks (20 Main + 6 Practice + Hero)
     // =========================================================================
     const ARTWORKS = {
-      r1_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#220f29"/><circle cx="104" cy="110" r="54" fill="#3b1847" stroke="#ff2e93" stroke-width="3"/><path d="M126 112 C142 94, 162 98, 158 118 C162 134, 142 138, 126 122 Z" fill="#ff2e93"/><path d="M168 116 C188 80, 246 72, 266 106 C276 124, 262 150, 236 148 C216 146, 206 130, 214 116" fill="none" stroke="#ff7a45" stroke-width="22" stroke-linecap="round"/><path d="M266 106 L296 86 M266 106 L298 112" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><circle cx="248" cy="100" r="4" fill="#0b0e1d"/><circle cx="176" cy="146" r="5" fill="#7dd3fc" opacity="0.85"/><circle cx="190" cy="160" r="3.5" fill="#7dd3fc" opacity="0.7"/><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#ff9ed0" text-anchor="middle">입으로 쪽~ 까주는 새우 👄🦐</text></svg>`,
-      r1_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0d1e2f"/><rect x="64" y="66" width="26" height="92" rx="13" fill="#eab38f" stroke="#00f0ff" stroke-width="2"/><rect x="96" y="48" width="28" height="106" rx="14" fill="#eab38f" stroke="#00f0ff" stroke-width="2"/><rect x="130" y="60" width="26" height="96" rx="13" fill="#eab38f" stroke="#00f0ff" stroke-width="2"/><path d="M68 74 Q77 62 86 74 L86 80 L68 80 Z" fill="#1e293b"/><path d="M100 56 Q110 44 120 56 L120 63 L100 63 Z" fill="#1e293b"/><path d="M134 68 Q143 56 152 68 L152 75 L134 75 Z" fill="#1e293b"/><path d="M196 116 C214 82, 268 78, 286 110 C294 128, 280 150, 256 146" fill="none" stroke="#ff7a45" stroke-width="20" stroke-linecap="round"/><text x="110" y="38" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#ffd166" text-anchor="middle">검은 손톱 때 🤢</text><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#00f0ff" text-anchor="middle">때 낀 손톱으로 까주는 새우 ✋🦐</text></svg>`,
-      r2_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21102a"/><circle cx="118" cy="96" r="34" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><circle cx="242" cy="96" r="34" fill="#1e1b4b" stroke="#ffd166" stroke-width="3"/><text x="118" y="106" font-size="30" text-anchor="middle">💑</text><text x="242" y="106" font-size="30" text-anchor="middle">👤</text><path d="M158 96 L202 96" stroke="#ff2e93" stroke-width="4" stroke-dasharray="6 5"/><rect x="148" y="138" width="64" height="26" rx="8" fill="#ff2e93"/><text x="180" y="156" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">EX 전애인</text><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">사귀었던 전 애인과 친구 💔</text></svg>`,
-      r2_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1c32"/><circle cx="118" cy="96" r="34" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><circle cx="242" cy="96" r="34" fill="#1e293b" stroke="#ff2e93" stroke-width="3"/><text x="118" y="106" font-size="28" text-anchor="middle">😉</text><text x="242" y="106" font-size="28" text-anchor="middle">😳</text><text x="180" y="104" font-size="32" text-anchor="middle">💋</text><rect x="132" y="138" width="96" height="26" rx="8" fill="#00f0ff"/><text x="180" y="156" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#0b0e1d" text-anchor="middle">KISS 이성친구</text><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">키스했던 이성친구와 친구 💋</text></svg>`,
-      r3_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#23122c"/><rect x="96" y="24" width="168" height="150" rx="20" fill="#0f172a" stroke="#ff2e93" stroke-width="3"/><rect x="112" y="42" width="136" height="24" rx="6" fill="#ffd166"/><text x="180" y="59" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#0b0e1d" text-anchor="middle">🏠 우리 가족 단톡방 (5)</text><rect x="122" y="76" width="116" height="62" rx="10" fill="#ff2e93" opacity="0.25" stroke="#ff2e93" stroke-width="2"/><text x="180" y="114" font-size="28" text-anchor="middle">📸😱</text><text x="180" y="158" font-family="Noto Sans KR,sans-serif" font-size="11" font-weight="900" fill="#ff9ed0" text-anchor="middle">엄마: "이게 뭐니...?"</text><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">가족 단톡방에 흑역사 사진 투척 💥</text></svg>`,
-      r3_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1c30"/><rect x="64" y="34" width="232" height="128" rx="16" fill="#0f172a" stroke="#00f0ff" stroke-width="3"/><rect x="82" y="52" width="196" height="28" rx="14" fill="#1e293b" stroke="#ff2e93" stroke-width="2"/><text x="180" y="71" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#ff2e93" text-anchor="middle">🔍 🔞 최근 검색 기록 전체</text><text x="180" y="116" font-size="28" text-anchor="middle">👀👀👀👀👀</text><text x="180" y="144" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#ffd166" text-anchor="middle">친구 10명 실시간 열람 중...</text><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">19금 검색 기록 친구 10명 공개 🔞</text></svg>`,
-      r4_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21102a"/><rect x="56" y="48" width="106" height="104" rx="14" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><rect x="56" y="48" width="106" height="28" rx="10" fill="#ff2e93"/><text x="109" y="67" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">📅 100% 기억</text><text x="109" y="124" font-size="34" text-anchor="middle">✅</text><rect x="200" y="68" width="96" height="84" rx="12" fill="#334155" stroke="#ffd166" stroke-width="2.5"/><text x="248" y="118" font-size="36" text-anchor="middle">🎁💩</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">기념일 완벽 기억 · 선물은 최악 🎁</text></svg>`,
-      r4_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0d1e32"/><rect x="56" y="48" width="106" height="104" rx="14" fill="#1e293b" stroke="#64748b" stroke-width="3" stroke-dasharray="6 4"/><text x="109" y="88" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#94a3b8" text-anchor="middle">오늘 무슨 날?</text><text x="109" y="132" font-size="34" text-anchor="middle">❓</text><rect x="198" y="54" width="104" height="98" rx="16" fill="#0f172a" stroke="#ffd166" stroke-width="3"/><text x="250" y="114" font-size="40" text-anchor="middle">💎✨</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">기념일 망각 · 선물은 매번 완벽 💎</text></svg>`,
-      r5_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21102b"/><circle cx="116" cy="96" r="46" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3.5"/><text x="116" y="92" font-family="Noto Sans KR,sans-serif" font-size="22" font-weight="900" fill="#fff" text-anchor="middle">10분</text><text x="116" y="114" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#ff9ed0" text-anchor="middle">초근접 출근 🏃</text><rect x="192" y="62" width="114" height="68" rx="16" fill="#3f1d2e" stroke="#ff2e93" stroke-width="2.5"/><text x="249" y="94" font-family="Noto Sans KR,sans-serif" font-size="20" font-weight="900" fill="#ff2e93" text-anchor="middle">-15% 📉</text><text x="249" y="116" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#e2e8f0" text-anchor="middle">월급 삭감</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">편도 10분 출퇴근 · 월급 -15%</text></svg>`,
-      r5_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0b1d30"/><rect x="54" y="62" width="114" height="68" rx="16" fill="#102a2e" stroke="#10b981" stroke-width="2.5"/><text x="111" y="94" font-family="Noto Sans KR,sans-serif" font-size="20" font-weight="900" fill="#10b981" text-anchor="middle">+15% 📈</text><text x="111" y="116" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#ffd166" text-anchor="middle">월급 인상 💵</text><circle cx="244" cy="96" r="46" fill="#1e293b" stroke="#00f0ff" stroke-width="3.5"/><text x="244" y="92" font-family="Noto Sans KR,sans-serif" font-size="20" font-weight="900" fill="#fff" text-anchor="middle">2시간</text><text x="244" y="114" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#00f0ff" text-anchor="middle">지옥철 왕복4h 🚇</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">월급 +15% · 편도 2시간 출퇴근</text></svg>`,
-      r6_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#22102a"/><rect x="52" y="42" width="256" height="92" rx="26" fill="#ff2e93" opacity="0.22" stroke="#ff2e93" stroke-width="3.5"/><polygon points="150,134 180,158 196,134" fill="#ff2e93"/><text x="180" y="100" font-family="Noto Sans KR,sans-serif" font-size="38" font-weight="900" fill="#ffffff" text-anchor="middle">"그래서?"</text><text x="180" y="198" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">무슨 말을 해도 "그래서?" 😑</text></svg>`,
-      r6_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0b1e32"/><rect x="44" y="42" width="272" height="92" rx="26" fill="#00f0ff" opacity="0.18" stroke="#00f0ff" stroke-width="3.5"/><polygon points="150,134 180,158 196,134" fill="#00f0ff"/><text x="180" y="98" font-family="Noto Sans KR,sans-serif" font-size="30" font-weight="900" fill="#ffffff" text-anchor="middle">"그거 나도 알아"</text><text x="180" y="198" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">무슨 말을 해도 "그거 나도 알아" 🙄</text></svg>`,
-      r7_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#23122a"/><rect x="48" y="34" width="224" height="44" rx="18" fill="#ffd166"/><text x="160" y="62" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#0b0e1d" text-anchor="middle">나 오늘 혼났어 ㅋㅋ</text><rect x="86" y="94" width="226" height="44" rx="18" fill="#ff2e93"/><text x="199" y="122" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffffff" text-anchor="middle">정말 미안해 ㅋㅋ</text><text x="180" y="196" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#ff9ed0" text-anchor="middle">모든 카톡 말끝마다 'ㅋㅋ' 😏</text></svg>`,
-      r7_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0b1c30"/><rect x="48" y="34" width="224" height="44" rx="18" fill="#ffd166"/><text x="160" y="62" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#0b0e1d" text-anchor="middle">오늘 승진했어 ㅜㅜ</text><rect x="86" y="94" width="226" height="44" rx="18" fill="#00f0ff"/><text x="199" y="122" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#0b0e1d" text-anchor="middle">밥 맛있게 먹어 ㅜㅜ</text><text x="180" y="196" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#00f0ff" text-anchor="middle">모든 카톡 말끝마다 'ㅜㅜ' 🥺</text></svg>`,
-      r8_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21102a"/><rect x="64" y="48" width="232" height="106" rx="18" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><text x="180" y="94" font-size="38" text-anchor="middle">🧳🌙🏨</text><text x="180" y="134" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffd166" text-anchor="middle">단둘이 1박 2일 여행</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">이성 친구와 단둘이 1박2일 ✈️</text></svg>`,
-      r8_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1d30"/><rect x="64" y="48" width="232" height="106" rx="18" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><text x="180" y="94" font-size="38" text-anchor="middle">🍶🍻💔</text><text x="180" y="134" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffd166" text-anchor="middle">전 애인과 단둘이 술자리</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">전 애인과 단둘이 밤 술자리 🥂</text></svg>`,
-      r9_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#221028"/><path d="M120 62 C78 62, 74 148, 114 156 C136 160, 146 140, 134 126" fill="none" stroke="#ff9ed0" stroke-width="8" stroke-linecap="round"/><text x="218" y="102" font-size="42" text-anchor="middle">🦟</text><path d="M158 84 Q170 96 158 108 M174 74 Q192 96 174 118" fill="none" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><text x="220" y="142" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffd166" text-anchor="middle">윙~~~~~~ 24시간</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">하루 종일 귓가 모기 윙윙 🦟</text></svg>`,
-      r9_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1d30"/><path d="M96 122 L212 122 C248 122, 266 138, 264 156 L92 156 C86 142, 88 128, 96 122 Z" fill="#1e293b" stroke="#00f0ff" stroke-width="3.5"/><polygon points="174,148 184,132 196,148" fill="#ffd166" stroke="#ff2e93" stroke-width="2.5"/><text x="184" y="98" font-family="Noto Sans KR,sans-serif" font-size="18" font-weight="900" fill="#ff2e93" text-anchor="middle">⚡ 콕! 콕! ⚡</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">하루 종일 신발 속 돌멩이 느낌 🪨</text></svg>`,
-      r10_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#1e0f29"/><ellipse cx="180" cy="112" rx="64" ry="78" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3.5"/><ellipse cx="112" cy="112" rx="12" ry="24" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><ellipse cx="248" cy="112" rx="12" ry="24" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><path d="M142 84 Q156 76 170 84 M190 84 Q204 76 218 84" stroke="#f8fafc" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="156" cy="100" r="5" fill="#f8fafc"/><circle cx="204" cy="100" r="5" fill="#f8fafc"/><path d="M168 148 C168 176, 192 176, 192 148 Z" fill="#ff2e93"/><circle cx="144" cy="76" r="4" fill="#ffd166"/><circle cx="216" cy="76" r="4" fill="#ffd166"/><circle cx="180" cy="126" r="9" fill="none" stroke="#ffd166" stroke-width="4"/><circle cx="180" cy="160" r="5.5" fill="#00f0ff" stroke="#fff" stroke-width="2"/><circle cx="102" cy="98" r="5" fill="none" stroke="#ffd166" stroke-width="3"/><circle cx="100" cy="116" r="5" fill="none" stroke="#00f0ff" stroke-width="3"/><circle cx="258" cy="98" r="5" fill="none" stroke="#ffd166" stroke-width="3"/><circle cx="260" cy="116" r="5" fill="none" stroke="#00f0ff" stroke-width="3"/><text x="60" y="54" font-size="22">✨</text><text x="296" y="62" font-size="22">✨</text></svg>`,
-      r10_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1d30"/><circle cx="180" cy="46" r="24" fill="#f3c6a5" stroke="#00f0ff" stroke-width="2.5"/><rect x="168" y="68" width="24" height="16" fill="#f3c6a5"/><path d="M112 94 C132 82, 228 82, 248 94 L276 204 L236 204 L224 136 L224 210 L136 210 L136 136 L124 204 L84 204 Z" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><path d="M144 96 Q180 116 216 96" fill="none" stroke="#ffd166" stroke-width="3.5"/><path d="M146 118 C166 106, 194 134, 214 118" fill="none" stroke="#00f0ff" stroke-width="3.5"/><path d="M150 144 C172 132, 188 164, 210 144" fill="none" stroke="#ff2e93" stroke-width="3.5"/><circle cx="180" cy="176" r="18" fill="none" stroke="#ffd166" stroke-width="3"/><path d="M108 118 L126 130 L102 148 L122 164 L96 184 M252 118 L234 130 L258 148 L238 164 L264 184" fill="none" stroke="#00f0ff" stroke-width="3.5" stroke-linecap="round"/><text x="64" y="64" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#ffd166" text-anchor="middle">전신 타투 🐉</text><text x="296" y="64" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#00f0ff" text-anchor="middle">목 아래 FULL</text></svg>`,
+      r1_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#220f29"/><circle cx="104" cy="110" r="54" fill="#3b1847" stroke="#ff2e93" stroke-width="3"/><path d="M126 112 C142 94, 162 98, 158 118 C162 134, 142 138, 126 122 Z" fill="#ff2e93"/><path d="M168 116 C188 80, 246 72, 266 106 C276 124, 262 150, 236 148 C216 146, 206 130, 214 116" fill="none" stroke="#ff7a45" stroke-width="22" stroke-linecap="round"/><path d="M266 106 L296 86 M266 106 L298 112" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><circle cx="248" cy="100" r="4" fill="#0b0e1d"/><circle cx="176" cy="146" r="5" fill="#7dd3fc" opacity="0.85"/><circle cx="190" cy="160" r="3.5" fill="#7dd3fc" opacity="0.7"/><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#ff9ed0" text-anchor="middle">입으로 쪽~ 까주는 새우 👄🦐</text></svg>`,
+      r1_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0d1e2f"/><rect x="64" y="66" width="26" height="92" rx="13" fill="#eab38f" stroke="#00f0ff" stroke-width="2"/><rect x="96" y="48" width="28" height="106" rx="14" fill="#eab38f" stroke="#00f0ff" stroke-width="2"/><rect x="130" y="60" width="26" height="96" rx="13" fill="#eab38f" stroke="#00f0ff" stroke-width="2"/><path d="M68 74 Q77 62 86 74 L86 80 L68 80 Z" fill="#1e293b"/><path d="M100 56 Q110 44 120 56 L120 63 L100 63 Z" fill="#1e293b"/><path d="M134 68 Q143 56 152 68 L152 75 L134 75 Z" fill="#1e293b"/><path d="M196 116 C214 82, 268 78, 286 110 C294 128, 280 150, 256 146" fill="none" stroke="#ff7a45" stroke-width="20" stroke-linecap="round"/><text x="110" y="38" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#ffd166" text-anchor="middle">검은 손톱 때 🤢</text><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#00f0ff" text-anchor="middle">때 낀 손톱으로 까주는 새우 ✋🦐</text></svg>`,
+      r2_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21102a"/><circle cx="118" cy="96" r="34" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><circle cx="242" cy="96" r="34" fill="#1e1b4b" stroke="#ffd166" stroke-width="3"/><text x="118" y="106" font-size="30" text-anchor="middle">💑</text><text x="242" y="106" font-size="30" text-anchor="middle">👤</text><path d="M158 96 L202 96" stroke="#ff2e93" stroke-width="4" stroke-dasharray="6 5"/><rect x="148" y="138" width="64" height="26" rx="8" fill="#ff2e93"/><text x="180" y="156" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">EX 전애인</text><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">사귀었던 전 애인과 친구 💔</text></svg>`,
+      r2_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1c32"/><circle cx="118" cy="96" r="34" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><circle cx="242" cy="96" r="34" fill="#1e293b" stroke="#ff2e93" stroke-width="3"/><text x="118" y="106" font-size="28" text-anchor="middle">😉</text><text x="242" y="106" font-size="28" text-anchor="middle">😳</text><text x="180" y="104" font-size="32" text-anchor="middle">💋</text><rect x="132" y="138" width="96" height="26" rx="8" fill="#00f0ff"/><text x="180" y="156" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#0b0e1d" text-anchor="middle">KISS 이성친구</text><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">키스했던 이성친구와 친구 💋</text></svg>`,
+      r3_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#23122c"/><rect x="96" y="24" width="168" height="150" rx="20" fill="#0f172a" stroke="#ff2e93" stroke-width="3"/><rect x="112" y="42" width="136" height="24" rx="6" fill="#ffd166"/><text x="180" y="59" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#0b0e1d" text-anchor="middle">🏠 우리 가족 단톡방 (5)</text><rect x="122" y="76" width="116" height="62" rx="10" fill="#ff2e93" opacity="0.25" stroke="#ff2e93" stroke-width="2"/><text x="180" y="114" font-size="28" text-anchor="middle">📸😱</text><text x="180" y="158" font-family="Noto Sans KR,sans-serif" font-size="11" font-weight="900" fill="#ff9ed0" text-anchor="middle">엄마: "이게 뭐니...?"</text><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">가족 단톡방에 흑역사 사진 투척 💥</text></svg>`,
+      r3_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1c30"/><rect x="64" y="34" width="232" height="128" rx="16" fill="#0f172a" stroke="#00f0ff" stroke-width="3"/><rect x="82" y="52" width="196" height="28" rx="14" fill="#1e293b" stroke="#ff2e93" stroke-width="2"/><text x="180" y="71" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#ff2e93" text-anchor="middle">🔍 🔞 최근 검색 기록 전체</text><text x="180" y="116" font-size="28" text-anchor="middle">👀👀👀👀👀</text><text x="180" y="144" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#ffd166" text-anchor="middle">친구 10명 실시간 열람 중...</text><text x="180" y="202" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">19금 검색 기록 친구 10명 공개 🔞</text></svg>`,
+      r4_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21102a"/><rect x="56" y="48" width="106" height="104" rx="14" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><rect x="56" y="48" width="106" height="28" rx="10" fill="#ff2e93"/><text x="109" y="67" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">📅 100% 기억</text><text x="109" y="124" font-size="34" text-anchor="middle">✅</text><rect x="200" y="68" width="96" height="84" rx="12" fill="#334155" stroke="#ffd166" stroke-width="2.5"/><text x="248" y="118" font-size="36" text-anchor="middle">🎁💩</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">기념일 완벽 기억 · 선물은 최악 🎁</text></svg>`,
+      r4_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0d1e32"/><rect x="56" y="48" width="106" height="104" rx="14" fill="#1e293b" stroke="#64748b" stroke-width="3" stroke-dasharray="6 4"/><text x="109" y="88" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#94a3b8" text-anchor="middle">오늘 무슨 날?</text><text x="109" y="132" font-size="34" text-anchor="middle">❓</text><rect x="198" y="54" width="104" height="98" rx="16" fill="#0f172a" stroke="#ffd166" stroke-width="3"/><text x="250" y="114" font-size="40" text-anchor="middle">💎✨</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">기념일 망각 · 선물은 매번 완벽 💎</text></svg>`,
+      r5_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21102b"/><circle cx="116" cy="96" r="46" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3.5"/><text x="116" y="92" font-family="Noto Sans KR,sans-serif" font-size="22" font-weight="900" fill="#fff" text-anchor="middle">10분</text><text x="116" y="114" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#ff9ed0" text-anchor="middle">초근접 출근 🏃</text><rect x="192" y="62" width="114" height="68" rx="16" fill="#3f1d2e" stroke="#ff2e93" stroke-width="2.5"/><text x="249" y="94" font-family="Noto Sans KR,sans-serif" font-size="20" font-weight="900" fill="#ff2e93" text-anchor="middle">-15% 📉</text><text x="249" y="116" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#e2e8f0" text-anchor="middle">월급 삭감</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">편도 10분 출퇴근 · 월급 -15%</text></svg>`,
+      r5_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0b1d30"/><rect x="54" y="62" width="114" height="68" rx="16" fill="#102a2e" stroke="#10b981" stroke-width="2.5"/><text x="111" y="94" font-family="Noto Sans KR,sans-serif" font-size="20" font-weight="900" fill="#10b981" text-anchor="middle">+15% 📈</text><text x="111" y="116" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#ffd166" text-anchor="middle">월급 인상 💵</text><circle cx="244" cy="96" r="46" fill="#1e293b" stroke="#00f0ff" stroke-width="3.5"/><text x="244" y="92" font-family="Noto Sans KR,sans-serif" font-size="20" font-weight="900" fill="#fff" text-anchor="middle">2시간</text><text x="244" y="114" font-family="Noto Sans KR,sans-serif" font-size="12" font-weight="700" fill="#00f0ff" text-anchor="middle">지옥철 왕복4h 🚇</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">월급 +15% · 편도 2시간 출퇴근</text></svg>`,
+      r6_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#22102a"/><rect x="52" y="42" width="256" height="92" rx="26" fill="#ff2e93" opacity="0.22" stroke="#ff2e93" stroke-width="3.5"/><polygon points="150,134 180,158 196,134" fill="#ff2e93"/><text x="180" y="100" font-family="Noto Sans KR,sans-serif" font-size="38" font-weight="900" fill="#ffffff" text-anchor="middle">"그래서?"</text><text x="180" y="198" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">무슨 말을 해도 "그래서?" 😑</text></svg>`,
+      r6_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0b1e32"/><rect x="44" y="42" width="272" height="92" rx="26" fill="#00f0ff" opacity="0.18" stroke="#00f0ff" stroke-width="3.5"/><polygon points="150,134 180,158 196,134" fill="#00f0ff"/><text x="180" y="98" font-family="Noto Sans KR,sans-serif" font-size="30" font-weight="900" fill="#ffffff" text-anchor="middle">"그거 나도 알아"</text><text x="180" y="198" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">무슨 말을 해도 "그거 나도 알아" 🙄</text></svg>`,
+      r7_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#23122a"/><rect x="48" y="34" width="224" height="44" rx="18" fill="#ffd166"/><text x="160" y="62" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#0b0e1d" text-anchor="middle">나 오늘 혼났어 ㅋㅋ</text><rect x="86" y="94" width="226" height="44" rx="18" fill="#ff2e93"/><text x="199" y="122" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffffff" text-anchor="middle">정말 미안해 ㅋㅋ</text><text x="180" y="196" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#ff9ed0" text-anchor="middle">모든 카톡 말끝마다 'ㅋㅋ' 😏</text></svg>`,
+      r7_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0b1c30"/><rect x="48" y="34" width="224" height="44" rx="18" fill="#ffd166"/><text x="160" y="62" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#0b0e1d" text-anchor="middle">오늘 승진했어 ㅜㅜ</text><rect x="86" y="94" width="226" height="44" rx="18" fill="#00f0ff"/><text x="199" y="122" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#0b0e1d" text-anchor="middle">밥 맛있게 먹어 ㅜㅜ</text><text x="180" y="196" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#00f0ff" text-anchor="middle">모든 카톡 말끝마다 'ㅜㅜ' 🥺</text></svg>`,
+      r8_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21102a"/><rect x="64" y="48" width="232" height="106" rx="18" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><text x="180" y="94" font-size="38" text-anchor="middle">🧳🌙🏨</text><text x="180" y="134" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffd166" text-anchor="middle">단둘이 1박 2일 여행</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">이성 친구와 단둘이 1박2일 ✈️</text></svg>`,
+      r8_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1d30"/><rect x="64" y="48" width="232" height="106" rx="18" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><text x="180" y="94" font-size="38" text-anchor="middle">🍶🍻💔</text><text x="180" y="134" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffd166" text-anchor="middle">전 애인과 단둘이 술자리</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">전 애인과 단둘이 밤 술자리 🥂</text></svg>`,
+      r9_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#221028"/><path d="M120 62 C78 62, 74 148, 114 156 C136 160, 146 140, 134 126" fill="none" stroke="#ff9ed0" stroke-width="8" stroke-linecap="round"/><text x="218" y="102" font-size="42" text-anchor="middle">🦟</text><path d="M158 84 Q170 96 158 108 M174 74 Q192 96 174 118" fill="none" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><text x="220" y="142" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffd166" text-anchor="middle">윙~~~~~~ 24시간</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#ff9ed0" text-anchor="middle">하루 종일 귓가 모기 윙윙 🦟</text></svg>`,
+      r9_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1d30"/><path d="M96 122 L212 122 C248 122, 266 138, 264 156 L92 156 C86 142, 88 128, 96 122 Z" fill="#1e293b" stroke="#00f0ff" stroke-width="3.5"/><polygon points="174,148 184,132 196,148" fill="#ffd166" stroke="#ff2e93" stroke-width="2.5"/><text x="184" y="98" font-family="Noto Sans KR,sans-serif" font-size="18" font-weight="900" fill="#ff2e93" text-anchor="middle">⚡ 콕! 콕! ⚡</text><text x="180" y="200" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="900" fill="#00f0ff" text-anchor="middle">하루 종일 신발 속 돌멩이 느낌 🪨</text></svg>`,
+      r10_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#1e0f29"/><ellipse cx="180" cy="112" rx="64" ry="78" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3.5"/><ellipse cx="112" cy="112" rx="12" ry="24" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><ellipse cx="248" cy="112" rx="12" ry="24" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><path d="M142 84 Q156 76 170 84 M190 84 Q204 76 218 84" stroke="#f8fafc" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="156" cy="100" r="5" fill="#f8fafc"/><circle cx="204" cy="100" r="5" fill="#f8fafc"/><path d="M168 148 C168 176, 192 176, 192 148 Z" fill="#ff2e93"/><circle cx="144" cy="76" r="4" fill="#ffd166"/><circle cx="216" cy="76" r="4" fill="#ffd166"/><circle cx="180" cy="126" r="9" fill="none" stroke="#ffd166" stroke-width="4"/><circle cx="180" cy="160" r="5.5" fill="#00f0ff" stroke="#fff" stroke-width="2"/><circle cx="102" cy="98" r="5" fill="none" stroke="#ffd166" stroke-width="3"/><circle cx="100" cy="116" r="5" fill="none" stroke="#00f0ff" stroke-width="3"/><circle cx="258" cy="98" r="5" fill="none" stroke="#ffd166" stroke-width="3"/><circle cx="260" cy="116" r="5" fill="none" stroke="#00f0ff" stroke-width="3"/><text x="60" y="54" font-size="22">✨</text><text x="296" y="62" font-size="22">✨</text></svg>`,
+      r10_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0c1d30"/><circle cx="180" cy="46" r="24" fill="#f3c6a5" stroke="#00f0ff" stroke-width="2.5"/><rect x="168" y="68" width="24" height="16" fill="#f3c6a5"/><path d="M112 94 C132 82, 228 82, 248 94 L276 204 L236 204 L224 136 L224 210 L136 210 L136 136 L124 204 L84 204 Z" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><path d="M144 96 Q180 116 216 96" fill="none" stroke="#ffd166" stroke-width="3.5"/><path d="M146 118 C166 106, 194 134, 214 118" fill="none" stroke="#00f0ff" stroke-width="3.5"/><path d="M150 144 C172 132, 188 164, 210 144" fill="none" stroke="#ff2e93" stroke-width="3.5"/><circle cx="180" cy="176" r="18" fill="none" stroke="#ffd166" stroke-width="3"/><path d="M108 118 L126 130 L102 148 L122 164 L96 184 M252 118 L234 130 L258 148 L238 164 L264 184" fill="none" stroke="#00f0ff" stroke-width="3.5" stroke-linecap="round"/><text x="64" y="64" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#ffd166" text-anchor="middle">전신 타투 🐉</text><text x="296" y="64" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#00f0ff" text-anchor="middle">목 아래 FULL</text></svg>`,
       // 연습게임 3라운드 전용 일러스트 6종
-      p1_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21122a"/><ellipse cx="180" cy="158" rx="112" ry="30" fill="#1e293b" stroke="#ff2e93" stroke-width="3"/><ellipse cx="145" cy="142" rx="34" ry="18" fill="#f59e0b" stroke="#ffd166" stroke-width="2.5"/><ellipse cx="205" cy="146" rx="36" ry="18" fill="#ea580c" stroke="#ffd166" stroke-width="2.5"/><ellipse cx="176" cy="128" rx="32" ry="16" fill="#fbbf24" stroke="#fff" stroke-width="2"/><path d="M174 36 C174 72, 168 106, 178 134" stroke="#ff6b35" stroke-width="18" stroke-linecap="round" opacity="0.88"/><path d="M126 144 Q180 176 234 144 Q212 126 180 132 Q148 126 126 144 Z" fill="#ff6b35" opacity="0.72"/><rect x="136" y="18" width="76" height="32" rx="10" transform="rotate(-18 174 34)" fill="#334155" stroke="#ffd166" stroke-width="2.5"/><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ff9ed0" text-anchor="middle">소스 콸콸! 촉촉 부먹 🍲</text></svg>`,
-      p1_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0d1f35"/><ellipse cx="118" cy="148" rx="74" ry="26" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><ellipse cx="98" cy="134" rx="28" ry="15" fill="#fbbf24" stroke="#fff" stroke-width="2"/><ellipse cx="138" cy="136" rx="28" ry="15" fill="#f59e0b" stroke="#ffd166" stroke-width="2"/><ellipse cx="264" cy="148" rx="52" ry="22" fill="#1e293b" stroke="#ffd166" stroke-width="3"/><ellipse cx="264" cy="146" rx="38" ry="14" fill="#ff6b35"/><line x1="184" y1="30" x2="254" y2="112" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/><line x1="202" y1="26" x2="262" y2="108" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><ellipse cx="260" cy="116" rx="22" ry="13" fill="#fbbf24" stroke="#fff" stroke-width="2.5"/><text x="118" y="88" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#ffd166" text-anchor="middle">바삭바삭 ✨</text><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#00f0ff" text-anchor="middle">소스 살짝! 바삭 찍먹 🥢</text></svg>`,
-      p2_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#121c38"/><text x="64" y="64" font-size="28">❄️</text><text x="292" y="72" font-size="26">❄️</text><text x="86" y="168" font-size="22">☃️</text><path d="M138 66 L222 66 L208 176 L152 176 Z" fill="#3b1d14" stroke="#ff2e93" stroke-width="3.5"/><rect x="132" y="56" width="96" height="14" rx="7" fill="#f8fafc"/><line x1="194" y1="22" x2="180" y2="96" stroke="#00f0ff" stroke-width="7" stroke-linecap="round"/><rect x="154" y="82" width="22" height="22" rx="5" fill="#bae6fd" opacity="0.85" transform="rotate(-12 165 93)"/><rect x="184" y="88" width="22" height="22" rx="5" fill="#7dd3fc" opacity="0.85" transform="rotate(14 195 99)"/><rect x="166" y="114" width="24" height="24" rx="5" fill="#e0f2fe" opacity="0.75" transform="rotate(8 178 126)"/><text x="180" y="206" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ff9ed0" text-anchor="middle">영하 15도에도 얼죽아 🧊</text></svg>`,
-      p2_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#2a1414"/><circle cx="72" cy="56" r="28" fill="#ffd166" opacity="0.9"/><text x="296" y="68" font-size="28">🔥</text><path d="M134 90 L226 90 L216 172 C214 182, 146 182, 144 172 Z" fill="#1e293b" stroke="#00f0ff" stroke-width="3.5"/><path d="M222 104 C252 104, 252 152, 218 152" fill="none" stroke="#00f0ff" stroke-width="8" stroke-linecap="round"/><ellipse cx="180" cy="90" rx="44" ry="10" fill="#451a03"/><path d="M158 74 Q150 56 162 40 M180 72 Q172 52 184 34 M202 74 Q194 56 206 40" fill="none" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><text x="180" y="206" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffd166" text-anchor="middle">38도 폭염에도 뜨아 ☕</text></svg>`,
-      p3_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#1d0f28"/><polygon points="180,32 276,94 84,94" fill="#ff2e93" opacity="0.85"/><rect x="104" y="94" width="152" height="84" rx="12" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><circle cx="144" cy="128" r="14" fill="#ffd166"/><circle cx="180" cy="122" r="16" fill="#ff9ed0"/><circle cx="216" cy="128" r="14" fill="#7dd3fc"/><rect x="136" y="48" width="88" height="28" rx="8" fill="#0b0e1d" stroke="#ffd166" stroke-width="2.5"/><text x="180" y="67" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#ffd166" text-anchor="middle">🎰 1등 당첨!</text><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#ff9ed0" text-anchor="middle">가족에게만 비밀 공유 🏠</text></svg>`,
-      p3_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0d1e33"/><circle cx="122" cy="96" r="32" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><circle cx="238" cy="96" r="32" fill="#1e293b" stroke="#ffd166" stroke-width="3"/><text x="122" y="105" font-size="28" text-anchor="middle">😎</text><text x="238" y="105" font-size="28" text-anchor="middle">🤫</text><rect x="138" y="140" width="84" height="32" rx="10" fill="#ffd166"/><text x="180" y="161" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#0b0e1d" text-anchor="middle">1등 비밀 💸</text><path d="M156 96 L204 96" stroke="#00f0ff" stroke-width="4" stroke-dasharray="6 4"/><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#00f0ff" text-anchor="middle">찐친에게만 비밀 공유 🤝</text></svg>`,
+      p1_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#21122a"/><ellipse cx="180" cy="158" rx="112" ry="30" fill="#1e293b" stroke="#ff2e93" stroke-width="3"/><ellipse cx="145" cy="142" rx="34" ry="18" fill="#f59e0b" stroke="#ffd166" stroke-width="2.5"/><ellipse cx="205" cy="146" rx="36" ry="18" fill="#ea580c" stroke="#ffd166" stroke-width="2.5"/><ellipse cx="176" cy="128" rx="32" ry="16" fill="#fbbf24" stroke="#fff" stroke-width="2"/><path d="M174 36 C174 72, 168 106, 178 134" stroke="#ff6b35" stroke-width="18" stroke-linecap="round" opacity="0.88"/><path d="M126 144 Q180 176 234 144 Q212 126 180 132 Q148 126 126 144 Z" fill="#ff6b35" opacity="0.72"/><rect x="136" y="18" width="76" height="32" rx="10" transform="rotate(-18 174 34)" fill="#334155" stroke="#ffd166" stroke-width="2.5"/><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ff9ed0" text-anchor="middle">소스 콸콸! 촉촉 부먹 🍲</text></svg>`,
+      p1_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0d1f35"/><ellipse cx="118" cy="148" rx="74" ry="26" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><ellipse cx="98" cy="134" rx="28" ry="15" fill="#fbbf24" stroke="#fff" stroke-width="2"/><ellipse cx="138" cy="136" rx="28" ry="15" fill="#f59e0b" stroke="#ffd166" stroke-width="2"/><ellipse cx="264" cy="148" rx="52" ry="22" fill="#1e293b" stroke="#ffd166" stroke-width="3"/><ellipse cx="264" cy="146" rx="38" ry="14" fill="#ff6b35"/><line x1="184" y1="30" x2="254" y2="112" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/><line x1="202" y1="26" x2="262" y2="108" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><ellipse cx="260" cy="116" rx="22" ry="13" fill="#fbbf24" stroke="#fff" stroke-width="2.5"/><text x="118" y="88" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#ffd166" text-anchor="middle">바삭바삭 ✨</text><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#00f0ff" text-anchor="middle">소스 살짝! 바삭 찍먹 🥢</text></svg>`,
+      p2_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#121c38"/><text x="64" y="64" font-size="28">❄️</text><text x="292" y="72" font-size="26">❄️</text><text x="86" y="168" font-size="22">☃️</text><path d="M138 66 L222 66 L208 176 L152 176 Z" fill="#3b1d14" stroke="#ff2e93" stroke-width="3.5"/><rect x="132" y="56" width="96" height="14" rx="7" fill="#f8fafc"/><line x1="194" y1="22" x2="180" y2="96" stroke="#00f0ff" stroke-width="7" stroke-linecap="round"/><rect x="154" y="82" width="22" height="22" rx="5" fill="#bae6fd" opacity="0.85" transform="rotate(-12 165 93)"/><rect x="184" y="88" width="22" height="22" rx="5" fill="#7dd3fc" opacity="0.85" transform="rotate(14 195 99)"/><rect x="166" y="114" width="24" height="24" rx="5" fill="#e0f2fe" opacity="0.75" transform="rotate(8 178 126)"/><text x="180" y="206" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ff9ed0" text-anchor="middle">영하 15도에도 얼죽아 🧊</text></svg>`,
+      p2_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#2a1414"/><circle cx="72" cy="56" r="28" fill="#ffd166" opacity="0.9"/><text x="296" y="68" font-size="28">🔥</text><path d="M134 90 L226 90 L216 172 C214 182, 146 182, 144 172 Z" fill="#1e293b" stroke="#00f0ff" stroke-width="3.5"/><path d="M222 104 C252 104, 252 152, 218 152" fill="none" stroke="#00f0ff" stroke-width="8" stroke-linecap="round"/><ellipse cx="180" cy="90" rx="44" ry="10" fill="#451a03"/><path d="M158 74 Q150 56 162 40 M180 72 Q172 52 184 34 M202 74 Q194 56 206 40" fill="none" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><text x="180" y="206" font-family="Noto Sans KR,sans-serif" font-size="16" font-weight="900" fill="#ffd166" text-anchor="middle">38도 폭염에도 뜨아 ☕</text></svg>`,
+      p3_a: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#1d0f28"/><polygon points="180,32 276,94 84,94" fill="#ff2e93" opacity="0.85"/><rect x="104" y="94" width="152" height="84" rx="12" fill="#1e1b4b" stroke="#ff2e93" stroke-width="3"/><circle cx="144" cy="128" r="14" fill="#ffd166"/><circle cx="180" cy="122" r="16" fill="#ff9ed0"/><circle cx="216" cy="128" r="14" fill="#7dd3fc"/><rect x="136" y="48" width="88" height="28" rx="8" fill="#0b0e1d" stroke="#ffd166" stroke-width="2.5"/><text x="180" y="67" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#ffd166" text-anchor="middle">🎰 1등 당첨!</text><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#ff9ed0" text-anchor="middle">가족에게만 비밀 공유 🏠</text></svg>`,
+      p3_b: () => `<svg viewBox="0 0 360 220" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="220" fill="#0d1e33"/><circle cx="122" cy="96" r="32" fill="#1e293b" stroke="#00f0ff" stroke-width="3"/><circle cx="238" cy="96" r="32" fill="#1e293b" stroke="#ffd166" stroke-width="3"/><text x="122" y="105" font-size="28" text-anchor="middle">😎</text><text x="238" y="105" font-size="28" text-anchor="middle">🤫</text><rect x="138" y="140" width="84" height="32" rx="10" fill="#ffd166"/><text x="180" y="161" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="900" fill="#0b0e1d" text-anchor="middle">1등 비밀 💸</text><path d="M156 96 L204 96" stroke="#00f0ff" stroke-width="4" stroke-dasharray="6 4"/><text x="180" y="204" font-family="Noto Sans KR,sans-serif" font-size="15" font-weight="900" fill="#00f0ff" text-anchor="middle">찐친에게만 비밀 공유 🤝</text></svg>`,
     };
 
-    function renderOptionArtwork(q, side, rIdx = 0, extraClass = 'aspect-[16/10]') {
+    function renderOptionArtwork(q, side, rIdx = 0, widthClass = 'w-full') {
       const customImg = side === 'A' ? q?.imgA : q?.imgB;
+      const boxClass = `${widthClass} mx-auto rounded-2xl overflow-hidden border border-white/10 bg-slate-950`;
       if (customImg) {
-        return `<div class="w-full ${extraClass} rounded-2xl overflow-hidden border border-white/10 bg-slate-950"><img src="${customImg}" class="w-full h-full object-cover" alt="지문 이미지" /></div>`;
+        return `<div class="${boxClass}" style="aspect-ratio: 360 / 220;"><img src="${customImg}" class="w-full h-full object-cover" alt="지문 이미지" /></div>`;
       }
       const artKey = side === 'A' ? (q?.artA || `r${rIdx + 1}_a`) : (q?.artB || `r${rIdx + 1}_b`);
       const svgFn = ARTWORKS[artKey];
       if (svgFn) {
-        return `<div class="w-full ${extraClass} rounded-2xl overflow-hidden border border-white/10 bg-slate-950">${svgFn()}</div>`;
+        return `<div class="${boxClass}" style="aspect-ratio: 360 / 220;">${svgFn()}</div>`;
       }
       const color = side === 'A' ? '#ff2e93' : '#00f0ff';
-      return `<div class="w-full ${extraClass} rounded-2xl overflow-hidden border border-white/10 bg-slate-950 flex items-center justify-center"><span style="color:${color}" class="text-4xl font-black">${side}</span></div>`;
+      return `<div class="${boxClass} flex items-center justify-center" style="aspect-ratio: 360 / 220;"><span style="color:${color}" class="text-4xl font-black">${side}</span></div>`;
     }
 
     function renderGame1HeroSvg() {
@@ -2099,13 +2262,13 @@
           <div class="grid grid-cols-1 md:grid-cols-11 gap-4 w-full items-stretch mt-2">
             <div class="md:col-span-5 neon-card rounded-3xl p-5 sm:p-7 border-2 border-sideA glow-a flex flex-col justify-between gap-4">
               <div class="text-xs font-black text-sideA tracking-widest">왼쪽 (A)</div>
-              ${renderOptionArtwork(q, 'A', r.roundIndex, 'aspect-[16/10] max-h-[240px]')}
+              ${renderOptionArtwork(q, 'A', r.roundIndex, 'w-full max-w-[390px]')}
               <div class="text-xl sm:text-3xl font-black text-white leading-snug break-keep">${escapeHtml(q.a)}</div>
             </div>
             <div class="md:col-span-1 flex items-center justify-center text-4xl sm:text-5xl font-black text-gold italic">VS</div>
             <div class="md:col-span-5 neon-card rounded-3xl p-5 sm:p-7 border-2 border-sideB glow-b flex flex-col justify-between gap-4">
               <div class="text-xs font-black text-sideB tracking-widest">오른쪽 (B)</div>
-              ${renderOptionArtwork(q, 'B', r.roundIndex, 'aspect-[16/10] max-h-[240px]')}
+              ${renderOptionArtwork(q, 'B', r.roundIndex, 'w-full max-w-[390px]')}
               <div class="text-xl sm:text-3xl font-black text-white leading-snug break-keep">${escapeHtml(q.b)}</div>
             </div>
           </div>
@@ -2197,10 +2360,15 @@
       const totalRounds = activeQs.length;
       const q = activeQs[rIdx];
       const isPractice = !!r.isPractice;
-      const shownIds = state.revealOrder.slice(0, state.revealShownCount);
+      const effectiveOrder = (state.revealOrder.length > 0)
+        ? state.revealOrder
+        : (r.revealDone ? getPlayersList().map((p) => p.id) : []);
+      const shownIds = r.revealDone
+        ? effectiveOrder
+        : effectiveOrder.slice(0, state.revealShownCount);
       const aShown = shownIds.filter((id) => state.players[id]?.answers?.[rIdx]?.choice === 'A');
       const bShown = shownIds.filter((id) => state.players[id]?.answers?.[rIdx]?.choice === 'B');
-      const allDone = r.revealDone || state.revealShownCount >= state.revealOrder.length;
+      const allDone = !!r.revealDone || (effectiveOrder.length > 0 && state.revealShownCount >= effectiveOrder.length);
       const isTie55 = allDone && aShown.length === 5 && bShown.length === 5;
 
       return `
@@ -2212,7 +2380,9 @@
               ${isTie55 ? `<span class="px-4 py-1 rounded-full bg-gold text-bgDark font-black text-xs animate-bounce">🎰 5:5 잭팟 (5배 적중!)</span>` : ''}
             </div>
             <h1 class="text-2xl sm:text-4xl font-black text-white break-keep">${escapeHtml(q.title)}</h1>
-            ${allDone ? `<p class="text-xs sm:text-sm text-emerald font-bold">📱 모든 참가자의 스마트폰에 개인 배팅 결과${isPractice ? '(연습)' : '와 누적 점수'}가 전송되었습니다!</p>` : `<p class="text-xs text-slate-400">한 명씩 공개 중입니다...</p>`}
+            ${allDone
+              ? `<p class="text-xs sm:text-sm text-emerald font-bold">📱 모든 참가자의 스마트폰에 개인 배팅 결과${isPractice ? '(연습)' : '와 누적 점수'}가 전송되었습니다!</p>`
+              : `<p class="text-xs text-slate-400">${effectiveOrder.length > 0 ? `한 명씩 공개 중입니다... (${Math.min(state.revealShownCount, effectiveOrder.length)} / ${effectiveOrder.length})` : '공개 순서를 준비 중입니다...'}</p>`}
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-11 gap-4 items-stretch">
@@ -2222,7 +2392,7 @@
                 <span class="text-xs font-black text-sideA">왼쪽 (A)</span>
                 <span class="px-3.5 py-1 rounded-full bg-sideA text-white font-black text-lg tabular-nums">${aShown.length}명</span>
               </div>
-              ${renderOptionArtwork(q, 'A', rIdx, 'aspect-[16/9] max-h-[155px]')}
+              ${renderOptionArtwork(q, 'A', rIdx, 'w-full max-w-[260px]')}
               <div class="text-lg sm:text-xl font-black text-white text-center break-keep">${escapeHtml(q.a)}</div>
               <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-2 border-t border-white/10 min-h-[100px] content-start">
                 ${aShown.map((id) => {
@@ -2252,7 +2422,7 @@
                 <span class="text-xs font-black text-sideB">오른쪽 (B)</span>
                 <span class="px-3.5 py-1 rounded-full bg-sideB text-bgDark font-black text-lg tabular-nums">${bShown.length}명</span>
               </div>
-              ${renderOptionArtwork(q, 'B', rIdx, 'aspect-[16/9] max-h-[155px]')}
+              ${renderOptionArtwork(q, 'B', rIdx, 'w-full max-w-[260px]')}
               <div class="text-lg sm:text-xl font-black text-white text-center break-keep">${escapeHtml(q.b)}</div>
               <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-2 border-t border-white/10 min-h-[100px] content-start">
                 ${bShown.map((id) => {
@@ -2270,7 +2440,7 @@
           </div>
 
           <div class="flex justify-center gap-3 pt-2">
-            ${!allDone ? `<button onclick="window.__app.skipReveal()" class="px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">한 번에 모두 공개</button>` : ''}
+            ${(!allDone && effectiveOrder.length > 0) ? `<button onclick="window.__app.skipReveal()" class="px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">한 번에 모두 공개</button>` : ''}
             ${allDone ? `
               <button onclick="window.__app.nextRound()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
                 ${rIdx < totalRounds - 1 ? `${isPractice ? '연습 ' : ''}ROUND ${rIdx + 2} 다음 문제로 →` : (isPractice ? '🎯 연습 결과 요약 보기 →' : '🏁 최종 정산 & 추격 레이스로 →')}
@@ -2564,12 +2734,12 @@
               <h2 class="text-lg sm:text-xl font-black text-white mb-4 break-keep">${escapeHtml(q.title)}</h2>
               <div class="space-y-3">
                 <div class="p-3.5 rounded-2xl bg-sideA/15 border border-sideA/40 space-y-2.5">
-                  ${renderOptionArtwork(q, 'A', r.roundIndex, 'aspect-[16/10] max-h-[150px]')}
+                  ${renderOptionArtwork(q, 'A', r.roundIndex, 'w-full max-w-[260px]')}
                   <div class="text-sm sm:text-base font-black text-white break-keep">A: ${escapeHtml(q.a)}</div>
                 </div>
                 <div class="text-gold font-black">VS</div>
                 <div class="p-3.5 rounded-2xl bg-sideB/15 border border-sideB/40 space-y-2.5">
-                  ${renderOptionArtwork(q, 'B', r.roundIndex, 'aspect-[16/10] max-h-[150px]')}
+                  ${renderOptionArtwork(q, 'B', r.roundIndex, 'w-full max-w-[260px]')}
                   <div class="text-sm sm:text-base font-black text-white break-keep">B: ${escapeHtml(q.b)}</div>
                 </div>
               </div>
@@ -2618,12 +2788,12 @@
 
                 <div class="grid grid-cols-2 gap-2.5">
                   <button onclick="window.__app.selectChoice('A')" class="p-3 rounded-2xl border-2 text-left transition flex flex-col gap-2 ${state.draftChoice === 'A' ? 'border-sideA bg-sideA/20 glow-a' : 'border-white/10 bg-slate-900/80'}">
-                    ${renderOptionArtwork(q, 'A', rIdx, 'aspect-[16/10]')}
+                    ${renderOptionArtwork(q, 'A', rIdx, 'w-full')}
                     <div class="text-[11px] font-black text-sideA">왼쪽 (A)</div>
                     <div class="text-xs font-bold text-white leading-snug break-keep">${escapeHtml(q.a)}</div>
                   </button>
                   <button onclick="window.__app.selectChoice('B')" class="p-3 rounded-2xl border-2 text-left transition flex flex-col gap-2 ${state.draftChoice === 'B' ? 'border-sideB bg-sideB/20 glow-b' : 'border-white/10 bg-slate-900/80'}">
-                    ${renderOptionArtwork(q, 'B', rIdx, 'aspect-[16/10]')}
+                    ${renderOptionArtwork(q, 'B', rIdx, 'w-full')}
                     <div class="text-[11px] font-black text-sideB">오른쪽 (B)</div>
                     <div class="text-xs font-bold text-white leading-snug break-keep">${escapeHtml(q.b)}</div>
                   </button>
@@ -2772,7 +2942,7 @@
                   ${q.imgA ? `<button onclick="window.__app.edClearPhoto(${i}, 'imgA')" class="px-2 py-1 rounded-lg bg-slate-700 text-[10px] font-bold text-slate-200">기본 일러스트</button>` : ''}
                 </div>
               </div>
-              ${renderOptionArtwork(q, 'A', i, 'aspect-[16/9] max-h-[110px]')}
+              ${renderOptionArtwork(q, 'A', i, 'w-full max-w-[200px]')}
               <input type="text" value="${escapeHtml(q.a)}" oninput="window.__app.edField(${i}, 'a', this.value)"
                 class="w-full rounded-xl bg-slate-950 border border-sideA/30 px-3 py-2 text-xs text-white focus:outline-none focus:border-sideA" placeholder="왼쪽 선택지 A" />
             </div>
@@ -2787,7 +2957,7 @@
                   ${q.imgB ? `<button onclick="window.__app.edClearPhoto(${i}, 'imgB')" class="px-2 py-1 rounded-lg bg-slate-700 text-[10px] font-bold text-slate-200">기본 일러스트</button>` : ''}
                 </div>
               </div>
-              ${renderOptionArtwork(q, 'B', i, 'aspect-[16/9] max-h-[110px]')}
+              ${renderOptionArtwork(q, 'B', i, 'w-full max-w-[200px]')}
               <input type="text" value="${escapeHtml(q.b)}" oninput="window.__app.edField(${i}, 'b', this.value)"
                 class="w-full rounded-xl bg-slate-950 border border-sideB/30 px-3 py-2 text-xs text-white focus:outline-none focus:border-sideB" placeholder="오른쪽 선택지 B" />
             </div>
