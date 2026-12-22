@@ -180,6 +180,33 @@
     </div>
   </div>
 
+  <!-- 🙋 방장 플레이어 참여 / 프로필 설정 모달 -->
+  <div id="host-join-modal" class="hidden fixed inset-0 z-[72] bg-black/80 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-gold/40 overflow-hidden">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+        <h2 class="text-lg font-black text-gold flex items-center gap-2">👑 방장도 플레이어로 참여</h2>
+        <button id="close-host-join-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="host-join-modal-body" class="p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 👑 방장 전용 인게임 배팅 오버레이 모달 -->
+  <div id="host-bet-modal" class="hidden fixed inset-0 z-[72] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-gold/50 overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div class="flex items-center gap-2">
+          <span class="text-base font-black text-gold">👑 방장 내 배팅 입력</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="host-bet-privacy-btn" onclick="window.__app.hostTogglePrivacy()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-200 transition">👁️ 내 선택 화면 숨기기</button>
+          <button id="close-host-bet-btn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold text-sm">✕</button>
+        </div>
+      </div>
+      <div id="host-bet-modal-body" class="p-5 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
   <!-- 메인 앱 컨테이너 -->
   <div id="app" class="min-h-screen flex flex-col"></div>
 
@@ -237,6 +264,7 @@
     const BETTING_DURATION_SEC = 120; // 선택 및 배팅 2분 (120초)
 
     const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_HOST_PLAYER = 'party2026_host_player_session';
     const LS_PLAYER_SESSION = 'party2026_player_session';
     const LS_SAVED_QUESTIONS = 'party2026_balance_questions';
 
@@ -515,6 +543,11 @@
       view: 'landing', // 'landing' | 'host' | 'player'
       roomCode: '',
       hostId: `host_${Date.now().toString(36)}`,
+      hostPlayerId: '',
+      hostJoinDraft: { name: '방장', avatar: '' },
+      hostBetDraft: { choice: null, bet: null, double: false },
+      hostBetModalOpen: false,
+      hostBetPrivacyHidden: false,
       playerId: '',
       playerJoinDraft: { name: '', avatar: '' },
       // 모바일 2분 배팅 로컬 임시 선택 상태 (결정 버튼 누르기 전까지 자유 변경)
@@ -666,6 +699,9 @@
       clearRevealTimer();
       clearRaceTimer();
       state.hostPeekPrompt = false;
+      state.hostBetDraft = { choice: null, bet: null, double: false };
+      state.hostBetPrivacyHidden = false;
+      closeHostBetModal();
       state.lastTickSec = -1;
       if (newPhase === 'betting') {
         state.draftChoice = null;
@@ -728,10 +764,12 @@
     async function hostCreateNewRoom() {
       const code = generateRoomCode();
       state.roomCode = code;
+      state.hostPlayerId = '';
       state.players = {};
       state.room = createEmptyRoomMeta(code);
       state.view = 'host';
       localStorage.setItem(LS_HOST_ROOM, code);
+      localStorage.removeItem(LS_HOST_PLAYER);
       await writeRoomMeta(state.room);
       subscribeToRoom(code);
       showToast(`새 방이 생성되었습니다! 코드: ${code}`, 'success');
@@ -749,6 +787,12 @@
           state.roomCode = code;
           state.room = snap.data();
           state.view = 'host';
+          try {
+            const savedHostPlayer = JSON.parse(localStorage.getItem(LS_HOST_PLAYER) || 'null');
+            if (savedHostPlayer && savedHostPlayer.roomCode === code && savedHostPlayer.hostPlayerId) {
+              state.hostPlayerId = savedHostPlayer.hostPlayerId;
+            }
+          } catch (e) {}
           subscribeToRoom(code);
           showToast(`이전 방(${code})에 재연결되었습니다!`, 'success');
           renderFull();
@@ -779,6 +823,10 @@
       const ok = await showConfirm('참가자 내보내기', `"${p.name}"님을 방에서 내보낼까요?`);
       if (!ok) return;
       delete state.players[pid];
+      if (pid === state.hostPlayerId) {
+        state.hostPlayerId = '';
+        localStorage.removeItem(LS_HOST_PLAYER);
+      }
       if (connectionMode === 'live' && db) {
         try { await deleteDoc(playerDocRef(state.room.code, pid)); } catch (err) { markLocalFallback(err); }
       }
@@ -1031,6 +1079,264 @@
       clearRevealTimer();
       clearRaceTimer();
       await writeRoomMeta({ status: 'lobby', phase: 'lobby', roundIndex: 0, phaseEndTime: null, isOpen: true });
+    }
+
+    // =========================================================================
+    // 7-B. Host-as-Player Actions (Join, Profile, Leave, In-Game Betting)
+    // =========================================================================
+    function isHostJoined() {
+      return !!(state.hostPlayerId && state.players[state.hostPlayerId]);
+    }
+
+    function openHostJoinModal() {
+      if (!state.room) return;
+      const joined = isHostJoined();
+      if (!joined && Object.keys(state.players).length >= state.room.maxPlayers) {
+        return showToast('정원이 가득 찼습니다! 참가자 1명을 강퇴하거나 정원을 늘린 뒤 참여해 주세요.', 'warn');
+      }
+      if (joined) {
+        const me = state.players[state.hostPlayerId];
+        state.hostJoinDraft = { name: me.name || '방장', avatar: me.avatar || '' };
+      } else {
+        state.hostJoinDraft = {
+          name: state.hostJoinDraft.name || '방장',
+          avatar: state.hostJoinDraft.avatar || '',
+        };
+      }
+      renderHostJoinModalBody();
+      const modal = document.getElementById('host-join-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHostJoinModal() {
+      const modal = document.getElementById('host-join-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderHostJoinModalBody() {
+      const body = document.getElementById('host-join-modal-body');
+      if (!body) return;
+      const joined = isHostJoined();
+      const draft = state.hostJoinDraft;
+      body.innerHTML = `
+        <div class="bg-sideB/10 border border-sideB/30 rounded-2xl p-3 text-xs text-slate-200 leading-relaxed">
+          💡 빔프로젝터 현장에서는 화면에 내 선택이 보이지 않도록 스마트폰으로 QR을 스캔해 일반 참가자로 입장하셔도 됩니다. 노트북에서 바로 테스트하거나 참여하려면 아래에서 등록하세요!
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-300">방장 닉네임</label>
+          <input id="host-join-name-input" value="${escapeHtml(draft.name)}" oninput="window.__app.setHostDraftName(this.value)" placeholder="예: 방장"
+            class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-950 border border-white/15 text-white font-bold focus:outline-none focus:border-gold" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1.5">프로필 사진 (선택 · 미등록 시 기본 아바타)</label>
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-full bg-slate-950 border-2 border-gold/40 overflow-hidden flex items-center justify-center shrink-0">
+              ${draft.avatar ? `<img src="${draft.avatar}" class="w-full h-full object-cover" />` : `<span class="text-2xl">👑</span>`}
+            </div>
+            <label class="flex-1 py-2.5 px-4 rounded-2xl bg-gold/20 border border-gold/50 text-gold font-black text-xs text-center cursor-pointer hover:bg-gold/30 transition">
+              사진 선택 / 변경
+              <input type="file" accept="image/*" class="hidden" onchange="window.__app.handleHostPhoto(this)" />
+            </label>
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          ${joined ? `<button onclick="window.__app.leaveHostPlayer()" class="px-4 py-3 rounded-2xl bg-sideA/20 border border-sideA text-sideA font-black text-xs hover:bg-sideA/30 transition">참여 해제</button>` : ''}
+          <button onclick="window.__app.saveHostPlayer()" class="flex-1 py-3 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm glow-gold transition">
+            ${joined ? '프로필 저장하기' : '👑 방장으로 참여하기'}
+          </button>
+        </div>
+      `;
+    }
+
+    async function saveHostPlayer() {
+      if (!state.room) return;
+      const joined = isHostJoined();
+      if (!joined && Object.keys(state.players).length >= state.room.maxPlayers) {
+        return showToast('정원이 가득 찼습니다! 참가자 1명을 강퇴하거나 정원을 늘린 뒤 참여해 주세요.', 'warn');
+      }
+      const name = (state.hostJoinDraft.name || '').trim() || '방장';
+      const avatar = state.hostJoinDraft.avatar || createAvatarSvg(name, '#ffd166');
+      const pid = joined ? state.hostPlayerId : `hostp_${Date.now().toString(36)}`;
+      const existing = joined ? state.players[pid] : null;
+
+      const hostPlayerDoc = normalizePlayer({
+        id: pid,
+        name,
+        avatar,
+        isBot: false,
+        isHostPlayer: true,
+        joinedAt: existing?.joinedAt || Date.now(),
+        doubleUsed: existing?.doubleUsed || 0,
+        votes: existing?.votes || {},
+        gameScores: existing?.gameScores || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+        bonusScore: existing?.bonusScore || 0,
+      });
+
+      state.hostPlayerId = pid;
+      localStorage.setItem(LS_HOST_PLAYER, JSON.stringify({ roomCode: state.room.code, hostPlayerId: pid }));
+      await writePlayerDoc(state.room.code, pid, hostPlayerDoc);
+      closeHostJoinModal();
+      SFX.submit();
+      showToast(joined ? '방장 프로필이 수정되었습니다!' : '👑 방장도 플레이어로 참여했습니다!', 'success');
+    }
+
+    async function leaveHostPlayer() {
+      if (!isHostJoined() || !state.room) return;
+      const pid = state.hostPlayerId;
+      delete state.players[pid];
+      state.hostPlayerId = '';
+      localStorage.removeItem(LS_HOST_PLAYER);
+      if (connectionMode === 'live' && db) {
+        try { await deleteDoc(playerDocRef(state.room.code, pid)); } catch (err) { markLocalFallback(err); }
+      }
+      closeHostJoinModal();
+      showToast('방장 플레이어 참여가 해제되었습니다.', 'info');
+      updatePlayersPartialDOM();
+    }
+
+    function openHostBetModal() {
+      if (!isHostJoined() || !state.room || state.room.phase !== 'betting') return;
+      state.hostBetModalOpen = true;
+      state.hostBetPrivacyHidden = false;
+      renderHostBetModalBody();
+      const modal = document.getElementById('host-bet-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHostBetModal() {
+      state.hostBetModalOpen = false;
+      const modal = document.getElementById('host-bet-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function renderHostBetModalBody() {
+      const body = document.getElementById('host-bet-modal-body');
+      const privBtn = document.getElementById('host-bet-privacy-btn');
+      if (!body || !state.room || !isHostJoined()) return;
+
+      if (privBtn) {
+        privBtn.textContent = state.hostBetPrivacyHidden ? '👀 선택 화면 다시 보기' : '👁️ 내 선택 화면 숨기기';
+      }
+
+      if (state.hostBetPrivacyHidden) {
+        body.innerHTML = `
+          <div class="py-12 text-center space-y-3">
+            <div class="text-5xl">🙈</div>
+            <div class="text-lg font-black text-white">방장 선택 화면 숨김 중</div>
+            <p class="text-xs text-slate-400">빔프로젝터에 선택이 노출되지 않도록 가려져 있습니다.</p>
+            <button onclick="window.__app.hostTogglePrivacy()" class="px-5 py-2.5 rounded-2xl bg-gold text-bgDark font-black text-xs">다시 보기</button>
+          </div>
+        `;
+        return;
+      }
+
+      const r = state.room;
+      const rIdx = r.roundIndex;
+      const q = r.questions[rIdx];
+      const me = state.players[state.hostPlayerId];
+      const lockedVote = me?.votes?.[rIdx]?.locked ? me.votes[rIdx] : null;
+
+      if (lockedVote) {
+        body.innerHTML = `
+          <div class="py-8 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-full bg-emerald/20 text-emerald flex items-center justify-center text-3xl">🔒</div>
+            <h3 class="text-xl font-black text-white">내 배팅 완료 (수정 불가)</h3>
+            <div class="bg-slate-900/80 rounded-2xl p-4 text-sm space-y-1 border border-emerald/30">
+              <div class="font-black text-white">선택: ${lockedVote.choice === 'A' ? `왼쪽(A) · ${escapeHtml(q.a)}` : `오른쪽(B) · ${escapeHtml(q.b)}`}</div>
+              <div class="text-gold font-bold">배팅: ${lockedVote.bet}번 ${lockedVote.double ? '· ⚡더블 찬스 적용' : ''}</div>
+            </div>
+            <button onclick="window.__app.closeHostBetModal()" class="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm">창 닫기</button>
+          </div>
+        `;
+        return;
+      }
+
+      const rules = getBetRuleLabels(Object.keys(state.players).length || r.maxPlayers);
+      const doubleLeft = Math.max(0, 2 - (me.doubleUsed || 0));
+      const d = state.hostBetDraft;
+      const ready = !!(d.choice && d.bet);
+
+      body.innerHTML = `
+        <div class="space-y-3.5">
+          <div class="text-xs text-center text-slate-300 font-bold bg-slate-900/70 rounded-xl py-2 px-3">
+            ROUND ${rIdx + 1} · ${escapeHtml(q.title)}
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="window.__app.hostPickChoice('A')" class="p-3.5 rounded-2xl font-black text-left border-2 transition ${d.choice === 'A' ? 'bg-sideA border-white text-white glow-a' : 'bg-sideA/15 border-sideA/50 text-sideA'}">
+              <div class="text-[11px] opacity-80">왼쪽 (A)</div>
+              <div class="text-sm mt-1 leading-snug line-clamp-2">${escapeHtml(q.a)}</div>
+            </button>
+            <button onclick="window.__app.hostPickChoice('B')" class="p-3.5 rounded-2xl font-black text-left border-2 transition ${d.choice === 'B' ? 'bg-sideB border-white text-bgDark glow-b' : 'bg-sideB/15 border-sideB/50 text-sideB'}">
+              <div class="text-[11px] opacity-80">오른쪽 (B)</div>
+              <div class="text-sm mt-1 leading-snug line-clamp-2">${escapeHtml(q.b)}</div>
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            <button onclick="window.__app.hostPickBet(1)" class="w-full p-3 rounded-2xl text-left border-2 transition ${d.bet === 1 ? 'bg-emerald/25 border-emerald text-white' : 'bg-slate-900/75 border-white/10 text-slate-200'}">
+              <div class="flex justify-between font-black text-sm"><span>1번 · ${rules.b1Title}</span><span class="text-emerald">1배 (1점)</span></div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${rules.b1Sub}</div>
+            </button>
+            <button onclick="window.__app.hostPickBet(2)" class="w-full p-3 rounded-2xl text-left border-2 transition ${d.bet === 2 ? 'bg-gold/25 border-gold text-white glow-gold' : 'bg-slate-900/75 border-white/10 text-slate-200'}">
+              <div class="flex justify-between font-black text-sm"><span>2번 · ${rules.b2Title}</span><span class="text-gold">5배 (5점)</span></div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${rules.b2Sub}</div>
+            </button>
+            <button onclick="window.__app.hostPickBet(3)" class="w-full p-3 rounded-2xl text-left border-2 transition ${d.bet === 3 ? 'bg-sideB/25 border-sideB text-white' : 'bg-slate-900/75 border-white/10 text-slate-200'}">
+              <div class="flex justify-between font-black text-sm"><span>3번 · ${rules.b3Title}</span><span class="text-sideB">2배 (2점)</span></div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${rules.b3Sub}</div>
+            </button>
+          </div>
+
+          <button onclick="window.__app.hostToggleDouble()" ${doubleLeft <= 0 ? 'disabled' : ''} class="w-full py-2.5 rounded-2xl font-black text-xs border-2 transition ${doubleLeft <= 0 ? 'bg-slate-800 border-white/5 text-slate-500 cursor-not-allowed' : d.double ? 'bg-gold text-bgDark border-white glow-gold' : 'bg-gold/15 border-gold/50 text-gold'}">
+            ⚡ 더블 찬스 (점수 ×2) · 남은 횟수: ${doubleLeft}/2
+          </button>
+
+          <div class="space-y-2 pt-1">
+            <div class="text-center text-xs font-black text-sideA bg-sideA/10 border border-sideA/30 rounded-xl py-2 px-3">
+              ⚠️ 결정 버튼을 누르면 수정할 수 없습니다.
+            </div>
+            <button onclick="window.__app.hostConfirmLock()" ${!ready ? 'disabled' : ''} class="w-full py-3.5 rounded-2xl font-black text-base transition ${ready ? 'bg-gradient-to-r from-sideA via-gold to-sideB text-bgDark shadow-xl' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
+              결정하기
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function hostConfirmLock() {
+      const d = state.hostBetDraft;
+      if (!d.choice || !d.bet) return showToast('지문(A/B)과 배팅 항목(1~3번)을 모두 선택해 주세요.', 'warn');
+      if (!state.room || state.room.phase !== 'betting' || !isHostJoined()) return;
+
+      const rIdx = state.room.roundIndex;
+      const me = state.players[state.hostPlayerId];
+      if (!me || me.votes?.[rIdx]?.locked) return;
+
+      const doubleLeft = Math.max(0, 2 - (me.doubleUsed || 0));
+      const actualDouble = d.double && doubleLeft > 0;
+      me.doubleUsed = (me.doubleUsed || 0) + (actualDouble ? 1 : 0);
+      me.votes = {
+        ...(me.votes || {}),
+        [rIdx]: {
+          choice: d.choice,
+          bet: d.bet,
+          double: actualDouble,
+          locked: true,
+          submittedAt: Date.now(),
+          autoAssigned: false,
+        },
+      };
+
+      SFX.submit();
+      closeHostBetModal();
+      showToast('👑 방장 배팅 결정 완료! (수정 불가)', 'success');
+      await writePlayerDoc(state.room.code, me.id, me, false);
     }
 
     // =========================================================================
@@ -1404,6 +1710,7 @@
                     <div class="flex items-center gap-2">
                       <img src="${p.avatar}" class="w-8 h-8 rounded-lg object-cover border border-white/20 shrink-0" />
                       <span class="font-black text-white truncate max-w-[110px]">${escapeHtml(p.name)}</span>
+                      ${p.isHostPlayer ? `<span class="px-1.5 py-0.5 rounded-md bg-gold/20 text-gold text-[10px] font-black shrink-0">👑 방장</span>` : ''}
                     </div>
                   </td>
                   <td class="py-2.5 px-2 text-center font-bold text-emerald">${p.gameScores.g1}</td>
@@ -1438,6 +1745,7 @@
                 <span class="w-5 text-xs font-black ${idx === 0 ? 'text-gold' : 'text-slate-400'}">${idx + 1}</span>
                 <img src="${p.avatar}" class="w-7 h-7 rounded-lg object-cover shrink-0" />
                 <span class="text-xs font-bold text-white truncate">${escapeHtml(p.name)}</span>
+                ${p.isHostPlayer ? `<span class="text-[10px] text-gold font-black shrink-0">👑</span>` : ''}
               </div>
               <span class="text-xs font-black text-gold shrink-0 ml-2">${p.totalScore}점</span>
             </div>
@@ -1472,16 +1780,25 @@
           <div class="col-span-full flex flex-col items-center justify-center py-12 text-slate-400">
             <div class="text-4xl mb-2">🎉</div>
             <p class="font-bold text-sm">QR 코드나 링크를 공유해 참가자를 초대하세요!</p>
-            <p class="text-xs mt-1 text-slate-500">혼자 테스트하려면 왼쪽의 [🤖 가상 참가자 채우기]를 눌러보세요.</p>
+            <p class="text-xs mt-1 text-slate-500">혼자 테스트하려면 왼쪽의 [🤖 봇 채우기] 또는 [🙋 방장도 플레이어로 참여]를 눌러보세요.</p>
           </div>
         ` : players.map((p) => `
-          <div class="relative bg-slate-900/80 rounded-2xl p-3 border border-white/10 flex flex-col items-center group">
+          <div class="relative bg-slate-900/80 rounded-2xl p-3 border ${p.isHostPlayer ? 'border-gold/60' : 'border-white/10'} flex flex-col items-center group">
             <button onclick="window.__app.kick('${p.id}')" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-sideA/90 text-white text-[10px] font-black opacity-0 group-hover:opacity-100 transition" title="강퇴">✕</button>
-            <img src="${p.avatar}" class="w-14 h-14 rounded-2xl object-cover border-2 border-white/20 mb-2" />
+            <img src="${p.avatar}" class="w-14 h-14 rounded-2xl object-cover border-2 ${p.isHostPlayer ? 'border-gold' : 'border-white/20'} mb-2" />
             <div class="text-xs font-black truncate w-full text-center">${escapeHtml(p.name)}</div>
-            ${p.isBot ? `<span class="text-[10px] text-sideB font-bold">BOT</span>` : ''}
+            ${p.isHostPlayer ? `<span class="text-[10px] text-gold font-black">👑 방장</span>` : p.isBot ? `<span class="text-[10px] text-sideB font-bold">BOT</span>` : ''}
           </div>
         `).join('');
+
+        const hostJoinBtn = document.getElementById('host-join-player-btn');
+        if (hostJoinBtn) {
+          const joined = isHostJoined();
+          hostJoinBtn.textContent = joined ? '👑 방장 참여 중 (프로필 수정/해제)' : '🙋 방장도 플레이어로 참여';
+          hostJoinBtn.className = joined
+            ? 'w-full mt-2 py-2.5 rounded-xl bg-gold/25 border-2 border-gold text-gold font-black text-xs transition hover:bg-gold/35'
+            : 'w-full mt-2 py-2.5 rounded-xl bg-emerald/20 border border-emerald/60 text-emerald font-black text-xs transition hover:bg-emerald/30';
+        }
 
         const sidebar = document.getElementById('host-lobby-ranking');
         if (sidebar) sidebar.innerHTML = renderLobbySidebarRankingHtml();
@@ -1507,13 +1824,27 @@
         betGrid.innerHTML = players.map((p) => {
           const done = !!p.votes?.[rIdx]?.locked;
           return `
-            <div class="relative rounded-2xl p-3 bg-slate-900/80 border ${done ? 'border-emerald/70' : 'border-white/10'} flex flex-col items-center">
+            <div class="relative rounded-2xl p-3 bg-slate-900/80 border ${done ? 'border-emerald/70' : p.isHostPlayer ? 'border-gold/50' : 'border-white/10'} flex flex-col items-center">
               <img src="${p.avatar}" class="w-16 h-16 rounded-2xl object-cover ${done ? 'opacity-100' : 'opacity-45 grayscale'}" />
-              <div class="text-sm font-black mt-2 truncate w-full text-center">${escapeHtml(p.name)}</div>
+              <div class="text-sm font-black mt-2 truncate w-full text-center">${escapeHtml(p.name)}${p.isHostPlayer ? ' 👑' : ''}</div>
               ${done ? `<div class="absolute inset-0 flex items-center justify-center pointer-events-none"><span class="px-2.5 py-1 rounded-xl border-4 border-emerald bg-bgDark/90 text-emerald font-black text-sm animate-stamp">결정 완료!</span></div>` : ''}
             </div>
           `;
         }).join('');
+
+        // 방장 플레이어 플로팅 배팅 버튼 상태만 부분 업데이트
+        const fabWrap = document.getElementById('host-bet-fab-wrap');
+        if (fabWrap) {
+          if (isHostJoined()) {
+            const myLocked = !!state.players[state.hostPlayerId]?.votes?.[rIdx]?.locked;
+            fabWrap.classList.remove('hidden');
+            fabWrap.innerHTML = myLocked
+              ? `<button onclick="window.__app.openHostBetModal()" class="px-6 py-3.5 rounded-full bg-slate-900/95 border-2 border-emerald text-emerald font-black text-sm shadow-2xl">🔒 내 배팅 완료 (수정 불가)</button>`
+              : `<button onclick="window.__app.openHostBetModal()" class="px-7 py-4 rounded-full bg-gradient-to-r from-sideA via-gold to-sideB text-bgDark font-black text-base shadow-2xl glow-gold animate-bounce">👑 내 배팅 입력하기</button>`;
+          } else {
+            fabWrap.classList.add('hidden');
+          }
+        }
       }
     }
 
@@ -1615,8 +1946,10 @@
       document.getElementById('close-rules-btn').onclick = closeRulesModal;
       document.getElementById('close-editor-btn').onclick = closeQuestionEditor;
       document.getElementById('editor-cancel-btn').onclick = closeQuestionEditor;
+      document.getElementById('close-host-join-btn').onclick = closeHostJoinModal;
+      document.getElementById('close-host-bet-btn').onclick = closeHostBetModal;
       document.getElementById('editor-reset-default').onclick = async () => {
-        const ok = await showConfirm('기본 질문으로 초기화', '작성한 질문이 기본 10개 질문으로 교체됩니다.');
+        const ok = await showConfirm('기본 질문으로 초기화', '현재 입력된 10개 질문을 기본 질문으로 되돌릴까요?');
         if (!ok) return;
         if (state.room) state.room.questions = DEFAULT_QUESTIONS.map((q) => ({ ...q }));
         localStorage.setItem(LS_SAVED_QUESTIONS, JSON.stringify(DEFAULT_QUESTIONS));
@@ -1797,6 +2130,9 @@
                 <button onclick="window.__app.toggleOpen()" class="py-2.5 rounded-xl font-black text-xs transition ${r.isOpen ? 'bg-sideA/20 border border-sideA text-sideA' : 'bg-emerald text-bgDark'}">${r.isOpen ? '방 닫기' : '방 열기'}</button>
                 <button onclick="window.__app.fillBots()" class="py-2.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB font-black text-[11px] transition">🤖 봇 채우기</button>
               </div>
+              <button id="host-join-player-btn" onclick="window.__app.openHostJoinModal()" class="w-full mt-2 py-2.5 rounded-xl bg-emerald/20 border border-emerald/60 text-emerald font-black text-xs transition hover:bg-emerald/30">
+                🙋 방장도 플레이어로 참여
+              </button>
             </div>
             <button onclick="window.__app.openEditor()" class="w-full neon-card rounded-2xl py-3 font-black text-xs text-gold hover:bg-gold/10 border border-gold/30 transition">✎ 질문 10개 미리 입력 · 수정</button>
           </div>
@@ -1930,6 +2266,9 @@
             </div>
             <div id="host-betting-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
           </div>
+
+          <!-- 방장 플레이어 전용 플로팅 배팅 버튼 -->
+          <div id="host-bet-fab-wrap" class="hidden fixed bottom-6 right-6 z-50"></div>
         </div>
       `;
     }
@@ -1940,18 +2279,18 @@
       const visibleIds = state.revealOrder.slice(0, state.revealCount);
       const aShown = visibleIds.filter((id) => state.players[id]?.votes?.[rIdx]?.choice === 'A');
       const bShown = visibleIds.filter((id) => state.players[id]?.votes?.[rIdx]?.choice === 'B');
-      const finished = state.revealCount >= state.revealOrder.length;
+      const done = state.revealCount >= state.revealOrder.length;
       const counts = getRoundCounts(rIdx);
 
       return `
         <div class="space-y-5">
-          <div class="text-center">
-            <span class="px-4 py-1 rounded-full bg-white/10 text-gold font-black text-xs tracking-widest">ROUND ${rIdx + 1} / 10 VS 결과 공개</span>
-            <h1 class="text-2xl sm:text-4xl font-black text-white mt-2">${escapeHtml(q.title)}</h1>
-            ${finished && counts.isJackpot ? `<div class="mt-2 inline-block px-5 py-1.5 rounded-full bg-gold text-bgDark font-black text-lg glow-gold animate-bounce">🎰 5:5 황금밸런스 잭팟 달성!</div>` : ''}
+          <div class="text-center space-y-2">
+            <span class="px-4 py-1 rounded-full bg-white/10 text-gold font-black text-xs">ROUND ${rIdx + 1} / 10 · VS 결과 공개</span>
+            <h1 class="text-2xl sm:text-4xl font-black text-white">${escapeHtml(q.title)}</h1>
+            ${done && counts.isJackpot ? `<div class="inline-block px-5 py-1.5 rounded-full bg-gold text-bgDark font-black text-sm sm:text-base glow-gold animate-bounce">🎯 황금밸런스 달성! 5배 잭팟!</div>` : ''}
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-11 gap-4 items-start">
+          <div class="grid grid-cols-1 md:grid-cols-11 gap-4 items-stretch">
             <div class="md:col-span-5 neon-card rounded-3xl p-5 border-2 border-sideA glow-a min-h-[360px]">
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-black text-sideA">왼쪽 (A)</span>
@@ -1962,9 +2301,9 @@
                 ${aShown.map((id) => {
                   const p = state.players[id];
                   if (!p) return '';
-                  return `<div class="bg-slate-900/90 rounded-2xl p-2 border border-sideA/40 flex flex-col items-center animate-drop">
+                  return `<div class="bg-slate-900/90 rounded-2xl p-2 border ${p.isHostPlayer ? 'border-gold' : 'border-sideA/40'} flex flex-col items-center animate-drop">
                     <img src="${p.avatar}" class="w-12 h-12 rounded-xl object-cover" />
-                    <div class="text-xs font-black mt-1 truncate w-full text-center">${escapeHtml(p.name)}</div>
+                    <div class="text-xs font-black mt-1 truncate w-full text-center">${escapeHtml(p.name)}${p.isHostPlayer ? ' 👑' : ''}</div>
                   </div>`;
                 }).join('')}
               </div>
@@ -1985,9 +2324,9 @@
                 ${bShown.map((id) => {
                   const p = state.players[id];
                   if (!p) return '';
-                  return `<div class="bg-slate-900/90 rounded-2xl p-2 border border-sideB/40 flex flex-col items-center animate-drop">
+                  return `<div class="bg-slate-900/90 rounded-2xl p-2 border ${p.isHostPlayer ? 'border-gold' : 'border-sideB/40'} flex flex-col items-center animate-drop">
                     <img src="${p.avatar}" class="w-12 h-12 rounded-xl object-cover" />
-                    <div class="text-xs font-black mt-1 truncate w-full text-center">${escapeHtml(p.name)}</div>
+                    <div class="text-xs font-black mt-1 truncate w-full text-center">${escapeHtml(p.name)}${p.isHostPlayer ? ' 👑' : ''}</div>
                   </div>`;
                 }).join('')}
               </div>
@@ -2303,6 +2642,28 @@
       toggleOpen: toggleRoomOpen,
       fillBots,
       kick: kickPlayer,
+      openHostJoinModal,
+      setHostDraftName: (v) => { state.hostJoinDraft.name = v; },
+      handleHostPhoto: async (input) => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          state.hostJoinDraft.avatar = await compressImageTo240(file);
+          renderHostJoinModalBody();
+          showToast('방장 사진이 준비되었습니다!', 'success');
+        } catch (e) {
+          showToast('사진 처리에 실패했습니다.', 'error');
+        }
+      },
+      saveHostPlayer,
+      leaveHostPlayer,
+      openHostBetModal,
+      closeHostBetModal,
+      hostPickChoice: (c) => { state.hostBetDraft.choice = c; SFX.tick(); renderHostBetModalBody(); },
+      hostPickBet: (b) => { state.hostBetDraft.bet = b; SFX.tick(); renderHostBetModalBody(); },
+      hostToggleDouble: () => { state.hostBetDraft.double = !state.hostBetDraft.double; SFX.tick(); renderHostBetModalBody(); },
+      hostTogglePrivacy: () => { state.hostBetPrivacyHidden = !state.hostBetPrivacyHidden; renderHostBetModalBody(); },
+      hostConfirmLock,
       startGameIntro,
       startRoundOne,
       startBetting: startBettingPhase,
