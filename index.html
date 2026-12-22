@@ -1527,8 +1527,8 @@
       const stats = {};
       players.forEach((p) => {
         stats[p.id] = {
-          id: p.id, name: p.name, avatar: p.avatar,
-          score: 0, roundHighlights: [],
+          id: p.id, name: p.name, avatar: p.avatar, isHostPlayer: !!p.isHostPlayer,
+          score: 0, roundHighlights: [], roundDetails: [],
           minorityHits: 0, jackpotHits: 0, fails: 0, majorityPicks: 0,
           awards: [], awardBonus: 0,
         };
@@ -1536,15 +1536,35 @@
 
       for (let r = 0; r <= Math.min(maxRoundInclusive, 9); r++) {
         const counts = getRoundCounts(r);
+        const betShortMap = {
+          1: '1번 다수파',
+          2: counts.total > 0 && counts.total % 2 === 0 ? `2번 ${counts.total / 2}:${counts.total / 2}` : '2번 접전',
+          3: '3번 소수파',
+        };
         players.forEach((p) => {
           const v = p.votes?.[r];
-          if (!v) { stats[p.id].roundHighlights.push(null); return; }
+          if (!v) {
+            stats[p.id].roundHighlights.push(null);
+            stats[p.id].roundDetails.push(null);
+            return;
+          }
           const ev = evaluateVote(v, counts);
+          const useDouble = !!(v.double || v.useDouble);
           stats[p.id].score += ev.finalScore;
+          stats[p.id].roundDetails.push({
+            choice: v.choice,
+            bet: v.bet,
+            betShort: betShortMap[v.bet] || `${v.bet}번 배팅`,
+            mult: ev.mult,
+            useDouble,
+            hit: ev.hit,
+            earned: ev.finalScore,
+            autoAssigned: !!v.autoAssigned,
+          });
           if (ev.hit) {
             if (v.bet === 3) stats[p.id].minorityHits += 1;
             if (v.bet === 2) stats[p.id].jackpotHits += 1;
-            stats[p.id].roundHighlights.push(v.bet === 2 ? 'jackpot' : v.double ? 'double' : null);
+            stats[p.id].roundHighlights.push(v.bet === 2 ? 'jackpot' : useDouble ? 'double' : null);
           } else {
             stats[p.id].fails += 1;
             stats[p.id].roundHighlights.push(null);
@@ -2514,7 +2534,7 @@
       const finalStats = computeScoresUpTo(9);
       const awards = computeAwards(finalStats);
 
-      if (state.raceAwardsRevealed) {
+      if (state.raceAwardsRevealed && state.raceRound === 10) {
         awards.forEach((aw) => {
           aw.winners.forEach((w) => {
             if (statsObj[w.id]) {
@@ -2528,10 +2548,13 @@
 
       const sorted = Object.values(statsObj).sort((a, b) => b.score - a.score);
       const maxScore = Math.max(10, ...sorted.map((p) => p.score));
-      const rowHeight = 52;
+      const rowHeight = 56;
+      const activeRoundIdx = state.raceRound - 1;
+      const activeQuestion = activeRoundIdx >= 0 ? state.room?.questions?.[activeRoundIdx] : null;
+      const activeCounts = activeRoundIdx >= 0 ? getRoundCounts(activeRoundIdx) : null;
 
       return `
-        <div class="space-y-6">
+        <div class="space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 class="text-3xl font-black text-white">1번 게임 최종 정산 추격 레이스</h1>
@@ -2545,23 +2568,83 @@
             </div>
           </div>
 
+          <!-- 라운드 직접 선택 버튼 (1R ~ 10R) -->
+          <div class="neon-card rounded-2xl p-3 flex flex-wrap items-center gap-2 border border-white/10">
+            <span class="text-xs font-black text-slate-400 px-1">라운드별 상세 보기:</span>
+            <div class="flex flex-wrap gap-1.5 flex-1">
+              ${Array.from({ length: 10 }, (_, i) => {
+                const rNum = i + 1;
+                const isSelected = state.raceRound === rNum;
+                const isPassed = state.raceRound > rNum;
+                return `
+                  <button onclick="window.__app.raceJump(${rNum})" class="px-3 py-1.5 rounded-xl text-xs font-black transition ${
+                    isSelected
+                      ? 'bg-gold text-bgDark glow-gold scale-105'
+                      : isPassed
+                        ? 'bg-emerald/20 border border-emerald/40 text-emerald hover:bg-emerald/30'
+                        : 'bg-slate-900/80 border border-white/10 text-slate-300 hover:bg-white/15'
+                  }">
+                    ${rNum}R
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          ${activeQuestion && activeCounts ? `
+            <div class="neon-card rounded-2xl px-4 py-3 border border-gold/25 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2.5 py-0.5 rounded-lg bg-gold text-bgDark font-black text-xs shrink-0">ROUND ${state.raceRound}</span>
+                <span class="font-black text-white truncate">${escapeHtml(activeQuestion.title)}</span>
+              </div>
+              <div class="flex items-center gap-2 font-black shrink-0">
+                <span class="text-sideA">A ${activeCounts.aCount}명</span>
+                <span class="text-slate-500">VS</span>
+                <span class="text-sideB">B ${activeCounts.bCount}명</span>
+                ${activeCounts.isJackpot ? `<span class="px-2 py-0.5 rounded-full bg-gold/20 border border-gold/60 text-gold text-[11px]">🎯 황금밸런스!</span>` : ''}
+              </div>
+            </div>
+          ` : ''}
+
           <div class="neon-card rounded-3xl p-5 overflow-x-auto">
-            <div class="relative min-w-[520px]" style="height: ${sorted.length * rowHeight + 12}px;">
+            <div class="relative min-w-[780px]" style="height: ${sorted.length * rowHeight + 12}px;">
               ${sorted.map((p, idx) => {
                 const widthPct = Math.max(4, (p.score / maxScore) * 82);
-                const hl = p.roundHighlights?.[state.raceRound - 1];
+                const detail = activeRoundIdx >= 0 ? p.roundDetails?.[activeRoundIdx] : null;
                 return `
-                  <div class="race-bar absolute left-0 right-0 flex items-center gap-3" style="top: ${idx * rowHeight}px; height: 42px;">
+                  <div class="race-bar absolute left-0 right-0 flex items-center gap-3" style="top: ${idx * rowHeight}px; height: 46px;">
                     <div class="w-7 text-center font-black text-sm ${idx === 0 ? 'text-gold' : 'text-slate-400'}">${idx + 1}</div>
                     <img src="${p.avatar}" class="w-9 h-9 rounded-xl object-cover border border-white/20 shrink-0" />
-                    <div class="w-20 font-bold text-xs truncate">${escapeHtml(p.name)}</div>
-                    <div class="flex-1 h-8 bg-slate-900/90 rounded-xl overflow-hidden relative">
+                    <div class="w-24 font-bold text-xs truncate">${escapeHtml(p.name)}${p.isHostPlayer ? ' 👑' : ''}</div>
+                    <div class="flex-1 h-9 bg-slate-900/90 rounded-xl overflow-hidden relative">
                       <div class="race-bar h-full rounded-xl ${idx === 0 ? 'bg-gradient-to-r from-gold to-amber-300' : 'bg-gradient-to-r from-sideB to-emerald'}" style="width: ${widthPct}%"></div>
-                      <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-black text-white">${p.score}점</span>
+                      <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-black text-white drop-shadow">
+                        ${p.score}점${p.awardBonus > 0 ? ` <span class="text-gold">(어워드 +${p.awardBonus})</span>` : ''}
+                      </span>
                     </div>
-                    <div class="w-28 flex gap-1">
-                      ${hl === 'jackpot' ? `<span class="px-2 py-0.5 rounded-full bg-gold text-bgDark text-[10px] font-black">🎯 5:5 5배!</span>` : ''}
-                      ${hl === 'double' ? `<span class="px-2 py-0.5 rounded-full bg-sideA text-white text-[10px] font-black">⚡ 더블 적중!</span>` : ''}
+                    <!-- 점수 오른쪽: 해당 라운드 배팅 · 배율 · 더블찬스(사용 시) · 획득 점수 -->
+                    <div class="w-[330px] shrink-0 flex items-center justify-end gap-1.5">
+                      ${state.raceRound === 0 ? `
+                        <span class="text-[11px] text-slate-500 font-semibold">라운드 버튼(1R~10R)을 눌러 확인</span>
+                      ` : !detail ? `
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-800/80 text-slate-500 text-[11px] font-bold">미참여</span>
+                      ` : `
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-900/95 border border-white/15 text-[11px] font-bold text-slate-200 whitespace-nowrap">
+                          <span class="${detail.choice === 'A' ? 'text-sideA' : 'text-sideB'} font-black">${detail.choice}</span>
+                          · ${detail.betShort}
+                          <span class="text-gold font-black">(${detail.mult}배)</span>
+                        </span>
+                        ${detail.useDouble ? `
+                          <span class="px-2 py-1 rounded-lg bg-gold/20 border border-gold/60 text-gold text-[11px] font-black whitespace-nowrap">⚡더블 ×2</span>
+                        ` : ''}
+                        <span class="min-w-[58px] text-center px-2.5 py-1 rounded-lg text-xs font-black whitespace-nowrap ${
+                          detail.hit
+                            ? 'bg-emerald/20 border border-emerald/60 text-emerald'
+                            : 'bg-sideA/15 border border-sideA/40 text-sideA'
+                        }">
+                          ${detail.hit ? `+${detail.earned}점` : '0점'}
+                        </span>
+                      `}
                     </div>
                   </div>
                 `;
@@ -2870,6 +2953,7 @@
       adjBonus: adjustPlayerBonus,
       racePlay: toggleRacePlay,
       raceStep: () => { clearRaceTimer(); if (state.raceRound < 10) { state.raceRound += 1; SFX.drop(); } renderFull(); },
+      raceJump: (n) => { clearRaceTimer(); state.raceRound = Math.max(0, Math.min(10, Number(n))); SFX.drop(); renderFull(); },
       raceSkip: () => { clearRaceTimer(); state.raceRound = 10; SFX.fanfare(); renderFull(); },
       revealAwards: revealAwardsAndBonus,
       setDraftName: (v) => { state.playerJoinDraft.name = v; },
