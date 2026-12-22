@@ -327,6 +327,7 @@
       tick() { this.tone(880, 0.05, 'triangle', 0.08); },
       submit() { this.tone(523.25, 0.08, 'sine', 0.14); this.tone(783.99, 0.14, 'sine', 0.14, 0.07); },
       drop() { this.tone(330, 0.09, 'triangle', 0.18); this.tone(520, 0.09, 'sine', 0.12, 0.04); },
+      fail() { this.tone(311.13, 0.16, 'sawtooth', 0.1); this.tone(233.08, 0.28, 'sawtooth', 0.1, 0.14); },
       jackpot() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.18, i * 0.09)); },
       fanfare() { [392, 523.25, 659.25, 783.99, 659.25, 1046.5].forEach((f, i) => this.tone(f, i === 5 ? 0.55 : 0.18, 'triangle', 0.18, i * 0.12)); },
       award() { [587.33, 739.99, 880, 1174.66].forEach((f, i) => this.tone(f, 0.24, 'sine', 0.16, i * 0.08)); }
@@ -516,6 +517,14 @@
       };
     }
 
+    function getBetDisplayInfo(betNum, capacity) {
+      const rules = getBetRuleLabels(capacity);
+      if (betNum === 1) return { title: `1번 · ${rules.b1Title}`, mult: 1 };
+      if (betNum === 2) return { title: `2번 · ${rules.b2Title}`, mult: 5 };
+      if (betNum === 3) return { title: `3번 · ${rules.b3Title}`, mult: 2 };
+      return { title: `${betNum}번 배팅`, mult: 1 };
+    }
+
     function normalizePlayer(p) {
       const gs = { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0, ...(p.gameScores || {}) };
       const bonus = Number(p.bonusScore || 0);
@@ -598,6 +607,7 @@
         phase: 'lobby', // 'lobby' | 'intro' | 'prompt' | 'betting' | 'reveal' | 'settlement'
         roundIndex: 0,
         phaseEndTime: null,
+        revealDone: false,
         questions: loadSavedQuestions(),
         game1History: [],
         createdAt: Date.now(),
@@ -652,11 +662,27 @@
           const prevRound = state.room?.roundIndex;
           const prevOpen = state.room?.isOpen;
           const prevMax = state.room?.maxPlayers;
+          const prevRevealDone = !!state.room?.revealDone;
           state.room = snap.data();
 
           const phaseOrRoundChanged = state.room.phase !== prevPhase || state.room.roundIndex !== prevRound;
+          const revealDoneChanged = !!state.room.revealDone !== prevRevealDone;
+
           if (phaseOrRoundChanged) {
             onPhaseTransition(prevPhase, state.room.phase);
+            renderFull();
+          } else if (revealDoneChanged) {
+            // 빔프로젝터 전체 공개가 완료되면 각 참가자 폰에 개인 배팅 결과 카드 표시 및 효과음 재생
+            if (state.room.phase === 'reveal' && state.room.revealDone && state.view === 'player' && state.playerId) {
+              const rIdx = state.room.roundIndex;
+              const me = state.players[state.playerId];
+              const v = me?.votes?.[rIdx];
+              if (v) {
+                const ev = evaluateVote(v, getRoundCounts(rIdx));
+                if (ev.hit) SFX.jackpot();
+                else SFX.fail();
+              }
+            }
             renderFull();
           } else if (state.room.phase === 'lobby' && (state.room.isOpen !== prevOpen || state.room.maxPlayers !== prevMax)) {
             renderFull();
@@ -708,7 +734,7 @@
         state.draftBet = null;
         state.draftDouble = false;
       } else if (newPhase === 'reveal') {
-        startRevealAnimation();
+        if (state.view === 'host') startRevealAnimation();
       } else if (newPhase === 'settlement') {
         state.raceRound = 0;
         state.raceAwardsRevealed = false;
@@ -889,6 +915,7 @@
         phase: 'intro',
         roundIndex: 0,
         phaseEndTime: null,
+        revealDone: false,
       });
       SFX.submit();
     }
@@ -900,6 +927,7 @@
         phase: 'prompt',
         roundIndex: 0,
         phaseEndTime: Date.now() + PROMPT_DURATION_SEC * 1000,
+        revealDone: false,
       });
       SFX.submit();
     }
@@ -915,6 +943,7 @@
       await writeRoomMeta({
         phase: 'betting',
         phaseEndTime: Date.now() + BETTING_DURATION_SEC * 1000,
+        revealDone: false,
       });
 
       // 봇 자동 결정 예약
@@ -964,7 +993,7 @@
         }
       }
 
-      await writeRoomMeta({ phase: 'reveal', phaseEndTime: null });
+      await writeRoomMeta({ phase: 'reveal', phaseEndTime: null, revealDone: false });
       startRevealAnimation();
       state.busy = false;
     }
@@ -978,10 +1007,17 @@
       const rIdx = state.room.roundIndex;
       const ids = Object.keys(state.players).filter((id) => state.players[id]?.votes?.[rIdx]);
       state.revealOrder = [...ids].sort(() => Math.random() - 0.5);
+
+      // 이미 공개 완료된 방에 방장이 재접속한 경우 즉시 전체 표시
+      if (state.room.revealDone) {
+        state.revealCount = state.revealOrder.length;
+        return;
+      }
+
       state.revealCount = 0;
       state.revealJackpotFired = false;
 
-      state.revealTimer = setInterval(() => {
+      state.revealTimer = setInterval(async () => {
         if (state.revealCount < state.revealOrder.length) {
           state.revealCount += 1;
           if (state.view === 'host') SFX.drop();
@@ -996,7 +1032,12 @@
               fireConfetti(160);
             }
           }
-          renderFull();
+          // 전체화면 공개 완료를 Firestore에 동기화하여 각 개인 화면에 결과/점수 표시
+          if (state.view === 'host' && state.room && !state.room.revealDone) {
+            await writeRoomMeta({ revealDone: true });
+          } else {
+            renderFull();
+          }
         }
       }, 450);
     }
@@ -1009,13 +1050,14 @@
           roundIndex: state.room.roundIndex + 1,
           phase: 'prompt',
           phaseEndTime: Date.now() + PROMPT_DURATION_SEC * 1000,
+          revealDone: false,
         });
       } else {
         state.raceRound = 0;
         state.raceAwardsRevealed = false;
         state.racePlaying = false;
         state.g1SyncedToCumulative = false;
-        await writeRoomMeta({ phase: 'settlement', phaseEndTime: null });
+        await writeRoomMeta({ phase: 'settlement', phaseEndTime: null, revealDone: false });
         SFX.fanfare();
       }
     }
@@ -1078,7 +1120,7 @@
       if (!ok) return;
       clearRevealTimer();
       clearRaceTimer();
-      await writeRoomMeta({ status: 'lobby', phase: 'lobby', roundIndex: 0, phaseEndTime: null, isOpen: true });
+      await writeRoomMeta({ status: 'lobby', phase: 'lobby', roundIndex: 0, phaseEndTime: null, revealDone: false, isOpen: true });
     }
 
     // =========================================================================
@@ -1197,7 +1239,7 @@
     }
 
     function openHostBetModal() {
-      if (!isHostJoined() || !state.room || state.room.phase !== 'betting') return;
+      if (!isHostJoined() || !state.room || (state.room.phase !== 'betting' && state.room.phase !== 'reveal')) return;
       state.hostBetModalOpen = true;
       state.hostBetPrivacyHidden = false;
       renderHostBetModalBody();
@@ -1220,23 +1262,35 @@
       const privBtn = document.getElementById('host-bet-privacy-btn');
       if (!body || !state.room || !isHostJoined()) return;
 
+      const r = state.room;
+      const isRevealPhase = r.phase === 'reveal';
+
       if (privBtn) {
-        privBtn.textContent = state.hostBetPrivacyHidden ? '👀 선택 화면 다시 보기' : '👁️ 내 선택 화면 숨기기';
+        privBtn.textContent = state.hostBetPrivacyHidden ? '👀 화면 다시 보기' : '👁️ 내 화면 숨기기';
       }
 
       if (state.hostBetPrivacyHidden) {
         body.innerHTML = `
           <div class="py-12 text-center space-y-3">
             <div class="text-5xl">🙈</div>
-            <div class="text-lg font-black text-white">방장 선택 화면 숨김 중</div>
-            <p class="text-xs text-slate-400">빔프로젝터에 선택이 노출되지 않도록 가려져 있습니다.</p>
+            <div class="text-lg font-black text-white">방장 개인 화면 숨김 중</div>
+            <p class="text-xs text-slate-400">빔프로젝터에 내용이 노출되지 않도록 가려져 있습니다.</p>
             <button onclick="window.__app.hostTogglePrivacy()" class="px-5 py-2.5 rounded-2xl bg-gold text-bgDark font-black text-xs">다시 보기</button>
           </div>
         `;
         return;
       }
 
-      const r = state.room;
+      if (isRevealPhase) {
+        body.innerHTML = `
+          <div class="space-y-4">
+            ${renderPersonalRoundResultCard(state.hostPlayerId, r.roundIndex)}
+            <button onclick="window.__app.closeHostBetModal()" class="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm">창 닫기</button>
+          </div>
+        `;
+        return;
+      }
+
       const rIdx = r.roundIndex;
       const q = r.questions[rIdx];
       const me = state.players[state.hostPlayerId];
@@ -1514,6 +1568,107 @@
         const winners = maxVal >= 1 ? list.filter((p) => p[d.key] === maxVal) : [];
         return { ...d, maxVal, winners };
       });
+    }
+
+    // 라운드 공개 완료 시 각 개인에게 보여주는 배팅 결과 & 점수 카드 생성
+    function renderPersonalRoundResultCard(playerId, rIdx) {
+      const r = state.room;
+      const p = state.players[playerId];
+      if (!r || !p) return '';
+
+      const q = r.questions[rIdx];
+      const counts = getRoundCounts(rIdx);
+      const v = p.votes?.[rIdx];
+      const statsSoFar = computeScoresUpTo(rIdx);
+      const g1Cumulative = statsSoFar[playerId]?.score || 0;
+      const normalized = normalizePlayer(p);
+      const otherGamesTotal = normalized.gameScores.g2 + normalized.gameScores.g3 + normalized.gameScores.g4 + normalized.gameScores.g5 + normalized.bonusScore;
+      const allGamesCumulative = g1Cumulative + otherGamesTotal;
+
+      if (!v) {
+        return `
+          <div class="neon-card rounded-3xl p-6 text-center space-y-3 border border-white/15">
+            <div class="text-4xl">ℹ️</div>
+            <h3 class="text-xl font-black text-white">이번 라운드 참여 기록이 없습니다</h3>
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs text-slate-400">지금까지 획득한 모든 점수</div>
+              <div class="text-2xl font-black text-gold mt-1">${allGamesCumulative}점</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const ev = evaluateVote(v, counts);
+      const betInfo = getBetDisplayInfo(v.bet, counts.total || r.maxPlayers);
+      const choiceText = v.choice === 'A' ? `왼쪽(A) · ${escapeHtml(q.a)}` : `오른쪽(B) · ${escapeHtml(q.b)}`;
+      const useDouble = !!(v.double || v.useDouble);
+      const formulaText = ev.hit
+        ? `기본 1점 × ${ev.mult}배${useDouble ? ' × ⚡더블 2배' : ''} = +${ev.finalScore}점`
+        : '점수를 획득하지 못했습니다.';
+
+      return `
+        <div class="space-y-4 animate-float-up">
+          <!-- 최종 VS 스코어 요약 -->
+          <div class="bg-slate-900/85 rounded-2xl p-3.5 border border-white/10 text-center">
+            <div class="text-[11px] font-black text-slate-400 mb-1">ROUND ${rIdx + 1} 최종 투표 결과</div>
+            <div class="flex items-center justify-center gap-3 text-base font-black">
+              <span class="text-sideA">A ${counts.aCount}명</span>
+              <span class="text-gold italic text-sm">VS</span>
+              <span class="text-sideB">B ${counts.bCount}명</span>
+            </div>
+            ${counts.isJackpot ? `<div class="mt-1.5 inline-block px-3 py-0.5 rounded-full bg-gold/20 border border-gold/50 text-gold text-[11px] font-black">🎯 황금밸런스 달성!</div>` : ''}
+          </div>
+
+          <!-- 배팅 성공 / 실패 메인 배너 -->
+          ${ev.hit ? `
+            <div class="neon-card rounded-3xl p-6 text-center border-2 border-emerald glow-emerald space-y-2">
+              <div class="text-5xl">🎉</div>
+              <div class="text-xs font-black tracking-widest text-emerald uppercase">BETTING SUCCESS</div>
+              <h2 class="text-2xl font-black text-white">배팅에 성공했습니다!</h2>
+              <div class="inline-block px-5 py-2 rounded-2xl bg-emerald/20 border border-emerald/50 text-3xl font-black text-emerald mt-1">
+                +${ev.finalScore}점 획득!
+              </div>
+              <div class="text-xs text-slate-300 font-semibold pt-1">${formulaText}</div>
+            </div>
+          ` : `
+            <div class="neon-card rounded-3xl p-6 text-center border-2 border-sideA/70 glow-a space-y-2">
+              <div class="text-5xl">😢</div>
+              <div class="text-xs font-black tracking-widest text-sideA uppercase">BETTING FAILED</div>
+              <h2 class="text-2xl font-black text-white">배팅에 실패했습니다</h2>
+              <div class="inline-block px-4 py-2 rounded-2xl bg-sideA/15 border border-sideA/40 text-sm font-black text-sideA mt-1">
+                점수를 획득하지 못했습니다. (0점)
+              </div>
+            </div>
+          `}
+
+          <!-- 내가 선택한 지문 & 배팅 상세 내역 -->
+          <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10 space-y-2.5 text-sm">
+            <div class="text-xs font-black text-slate-400">내 선택 및 배팅 내역</div>
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs text-slate-400 shrink-0">선택 지문</span>
+              <span class="font-black text-right ${v.choice === 'A' ? 'text-sideA' : 'text-sideB'}">${choiceText}</span>
+            </div>
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs text-slate-400 shrink-0">내 배팅</span>
+              <span class="font-black text-right text-gold">
+                ${betInfo.title} (${betInfo.mult}배)${useDouble ? ' · ⚡더블 찬스' : ''}
+              </span>
+            </div>
+            ${v.autoAssigned ? `<div class="text-[11px] text-sideA font-bold text-right">※ 시간 초과로 자동 배정되었습니다.</div>` : ''}
+          </div>
+
+          <!-- 지금까지 획득한 모든 점수 -->
+          <div class="neon-card rounded-2xl p-4 border border-gold/40 bg-gold/10 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-black text-gold">🏆 지금까지 획득한 모든 점수</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">
+                이번 게임(1~${rIdx + 1}R) 누적 ${g1Cumulative}점${otherGamesTotal !== 0 ? ` + 타 게임/보너스 ${otherGamesTotal}점` : ''}
+              </div>
+            </div>
+            <div class="text-3xl font-black text-white tabular-nums shrink-0">${allGamesCumulative}점</div>
+          </div>
+        </div>
+      `;
     }
 
     function clearRaceTimer() {
@@ -2276,10 +2431,13 @@
     function renderHostReveal(r) {
       const rIdx = r.roundIndex;
       const q = r.questions[rIdx];
-      const visibleIds = state.revealOrder.slice(0, state.revealCount);
+      const revealIds = state.revealOrder.length > 0
+        ? state.revealOrder
+        : Object.keys(state.players).filter((id) => state.players[id]?.votes?.[rIdx]);
+      const done = !!r.revealDone || state.revealCount >= revealIds.length;
+      const visibleIds = done ? revealIds : revealIds.slice(0, state.revealCount);
       const aShown = visibleIds.filter((id) => state.players[id]?.votes?.[rIdx]?.choice === 'A');
       const bShown = visibleIds.filter((id) => state.players[id]?.votes?.[rIdx]?.choice === 'B');
-      const done = state.revealCount >= state.revealOrder.length;
       const counts = getRoundCounts(rIdx);
 
       return `
@@ -2288,6 +2446,7 @@
             <span class="px-4 py-1 rounded-full bg-white/10 text-gold font-black text-xs">ROUND ${rIdx + 1} / 10 · VS 결과 공개</span>
             <h1 class="text-2xl sm:text-4xl font-black text-white">${escapeHtml(q.title)}</h1>
             ${done && counts.isJackpot ? `<div class="inline-block px-5 py-1.5 rounded-full bg-gold text-bgDark font-black text-sm sm:text-base glow-gold animate-bounce">🎯 황금밸런스 달성! 5배 잭팟!</div>` : ''}
+            ${done ? `<div class="text-xs font-bold text-emerald">📱 모든 참가자의 스마트폰에 개인 배팅 결과와 누적 점수가 전송되었습니다!</div>` : ''}
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-11 gap-4 items-stretch">
@@ -2338,6 +2497,14 @@
               ${rIdx < 9 ? `다음 라운드 (Round ${rIdx + 2}) ▶` : '🏆 최종 점수 정산 시작!'}
             </button>
           </div>
+
+          ${done && isHostJoined() ? `
+            <div class="fixed bottom-6 right-6 z-50">
+              <button onclick="window.__app.openHostBetModal()" class="px-6 py-3.5 rounded-full bg-gradient-to-r from-gold to-amber-300 text-bgDark font-black text-sm shadow-2xl glow-gold hover:scale-105 transition">
+                👑 내 배팅 결과 · 점수 확인하기
+              </button>
+            </div>
+          ` : ''}
         </div>
       `;
     }
@@ -2543,12 +2710,32 @@
               </div>
             </div>`;
         }
+      } else if (r.phase === 'reveal') {
+        if (r.revealDone) {
+          body = `
+            <div class="space-y-4 py-2">
+              ${renderPersonalRoundResultCard(state.playerId, r.roundIndex)}
+              <div class="text-center text-xs text-slate-400 pt-1">
+                방장이 다음 라운드를 시작할 때까지 잠시 기다려 주세요.
+              </div>
+            </div>`;
+        } else {
+          body = `
+            <div class="flex-1 flex flex-col items-center justify-center text-center py-14 space-y-4">
+              <div class="text-5xl animate-bounce">👀</div>
+              <h2 class="text-2xl font-black text-white">빔프로젝터 화면을 보세요!</h2>
+              <p class="text-sm text-slate-400 leading-relaxed">
+                누가 어느 쪽을 선택했는지 공개 중입니다.<br/>
+                <span class="text-gold font-bold">모두 공개되면 내 배팅 결과와 점수가 표시됩니다!</span>
+              </p>
+            </div>`;
+        }
       } else {
         body = `
           <div class="flex-1 flex flex-col items-center justify-center text-center py-14 space-y-4">
             <div class="text-5xl">👀</div>
             <h2 class="text-2xl font-black text-white">빔프로젝터 화면을 보세요!</h2>
-            <p class="text-sm text-slate-400">${r.phase === 'reveal' ? 'VS 결과가 공개되고 있습니다!' : '최종 정산 레이스가 진행 중입니다!'}</p>
+            <p class="text-sm text-slate-400">최종 정산 레이스가 진행 중입니다!</p>
             <button onclick="window.__app.openLeaderboard()" class="px-5 py-2.5 rounded-2xl bg-gold/20 border border-gold/40 text-gold text-xs font-black">🏆 전체 누적 순위 보기</button>
           </div>`;
       }
