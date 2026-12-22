@@ -124,7 +124,7 @@
       <div class="px-5 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
         <div>
           <h2 class="text-xl sm:text-2xl font-black text-gold flex items-center gap-2">🏆 5개 게임 실시간 누적 순위표</h2>
-          <p class="text-xs text-slate-400 mt-0.5">G1~G5 게임 점수와 현장 보너스가 실시간으로 합산됩니다.</p>
+          <p class="text-xs text-slate-400 mt-0.5">G1~G5 게임 점수와 보너스(어워드 · 현장 조정) 점수가 실시간으로 합산됩니다.</p>
         </div>
         <button id="close-leaderboard-btn" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold text-lg">✕</button>
       </div>
@@ -527,14 +527,20 @@
 
     function normalizePlayer(p) {
       const gs = { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0, ...(p.gameScores || {}) };
-      const bonus = Number(p.bonusScore || 0);
-      const total = gs.g1 + gs.g2 + gs.g3 + gs.g4 + gs.g5 + bonus;
+      const gb = { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0, ...(p.gameBonuses || {}) };
+      const awardBonus = Number(gb.g1 || 0) + Number(gb.g2 || 0) + Number(gb.g3 || 0) + Number(gb.g4 || 0) + Number(gb.g5 || 0);
+      const manualBonus = Number(p.bonusScore || 0);
+      const totalBonus = manualBonus + awardBonus;
+      const total = gs.g1 + gs.g2 + gs.g3 + gs.g4 + gs.g5 + totalBonus;
       return {
         ...p,
         doubleUsed: Number(p.doubleUsed || 0),
         votes: p.votes || {},
         gameScores: gs,
-        bonusScore: bonus,
+        gameBonuses: gb,
+        awardBonus,
+        bonusScore: manualBonus,
+        totalBonus,
         totalScore: total,
       };
     }
@@ -813,50 +819,66 @@
           state.roomCode = code;
           state.room = snap.data();
           state.view = 'host';
+          localStorage.setItem(LS_HOST_ROOM, code);
+
+          // 이전 방의 방장 플레이어 세션이 있으면 복원
           try {
-            const savedHostPlayer = JSON.parse(localStorage.getItem(LS_HOST_PLAYER) || 'null');
-            if (savedHostPlayer && savedHostPlayer.roomCode === code && savedHostPlayer.hostPlayerId) {
-              state.hostPlayerId = savedHostPlayer.hostPlayerId;
-            }
-          } catch (e) {}
+            const savedHostP = JSON.parse(localStorage.getItem(LS_HOST_PLAYER) || 'null');
+            state.hostPlayerId = (savedHostP && savedHostP.roomCode === code) ? savedHostP.hostPlayerId : '';
+          } catch (e) {
+            state.hostPlayerId = '';
+          }
+
           subscribeToRoom(code);
-          showToast(`이전 방(${code})에 재연결되었습니다!`, 'success');
           renderFull();
+          showToast(`이전 방(${code})에 다시 연결되었습니다!`, 'success');
           return;
         } catch (err) {
           markLocalFallback(err);
         }
       }
-      return hostCreateNewRoom();
-    }
-
-    async function toggleRoomOpen() {
-      if (!state.room) return;
-      const next = !state.room.isOpen;
-      await writeRoomMeta({ isOpen: next });
-      showToast(next ? '방이 열렸습니다.' : '방이 닫혔습니다.', next ? 'success' : 'warn');
+      state.roomCode = code;
+      if (!state.room || state.room.code !== code) state.room = createEmptyRoomMeta(code);
+      state.view = 'host';
+      renderFull();
     }
 
     async function updateMaxPlayers(delta) {
       if (!state.room) return;
-      const next = Math.min(20, Math.max(2, state.room.maxPlayers + delta));
+      const currentCount = Object.keys(state.players).length;
+      const next = Math.max(2, Math.min(20, (state.room.maxPlayers || 10) + delta));
+      if (next < currentCount) {
+        return showToast('현재 입장한 인원보다 정원을 줄일 수 없습니다.', 'warn');
+      }
       await writeRoomMeta({ maxPlayers: next });
     }
 
+    async function toggleRoomOpen() {
+      if (!state.room) return;
+      const nextOpen = !state.room.isOpen;
+      await writeRoomMeta({ isOpen: nextOpen });
+      showToast(nextOpen ? '방 입장이 열렸습니다.' : '방 입장이 닫혔습니다.', 'info');
+    }
+
     async function kickPlayer(pid) {
-      const p = state.players[pid];
-      if (!p) return;
-      const ok = await showConfirm('참가자 내보내기', `"${p.name}"님을 방에서 내보낼까요?`);
+      if (!state.room || !state.players[pid]) return;
+      const target = state.players[pid];
+      const ok = await showConfirm('참가자 강퇴', `${target.name}님을 방에서 내보낼까요?`);
       if (!ok) return;
+
       delete state.players[pid];
-      if (pid === state.hostPlayerId) {
+      if (state.hostPlayerId === pid) {
         state.hostPlayerId = '';
         localStorage.removeItem(LS_HOST_PLAYER);
       }
       if (connectionMode === 'live' && db) {
-        try { await deleteDoc(playerDocRef(state.room.code, pid)); } catch (err) { markLocalFallback(err); }
+        try {
+          await deleteDoc(playerDocRef(state.room.code, pid));
+        } catch (err) {
+          markLocalFallback(err);
+        }
       }
-      showToast(`${p.name}님을 내보냈습니다.`, 'info');
+      showToast(`${target.name}님을 내보냈습니다.`, 'info');
       updatePlayersPartialDOM();
     }
 
@@ -1062,14 +1084,14 @@
       }
     }
 
-    // 1번 게임 최종 점수를 5개 게임 누적 점수(gameScores.g1)에 덮어쓰기 반영
+    // 1번 게임 순수 점수는 G1에, 어워드 점수는 보너스(gameBonuses.g1)에 분리 반영
     async function syncGame1ScoresToCumulative() {
       if (!state.room || state.g1SyncedToCumulative) return;
       const finalStats = computeScoresUpTo(9);
       const awards = computeAwards(finalStats);
       awards.forEach((aw) => {
         aw.winners.forEach((w) => {
-          if (finalStats[w.id]) finalStats[w.id].score += 3;
+          if (finalStats[w.id]) finalStats[w.id].awardBonus += 3;
         });
       });
 
@@ -1078,14 +1100,17 @@
         try {
           const batch = writeBatch(db);
           list.forEach((p) => {
-            const g1Final = finalStats[p.id]?.score || 0;
+            const g1GameOnly = finalStats[p.id]?.score || 0;
+            const g1Award = finalStats[p.id]?.awardBonus || 0;
             const updated = normalizePlayer({
               ...p,
-              gameScores: { ...(p.gameScores || {}), g1: g1Final },
+              gameScores: { ...(p.gameScores || {}), g1: g1GameOnly },
+              gameBonuses: { ...(p.gameBonuses || {}), g1: g1Award },
             });
             state.players[p.id] = updated;
             batch.set(playerDocRef(state.room.code, p.id), {
               gameScores: updated.gameScores,
+              gameBonuses: updated.gameBonuses,
               totalScore: updated.totalScore,
             }, { merge: true });
           });
@@ -1095,16 +1120,18 @@
         }
       } else {
         list.forEach((p) => {
-          const g1Final = finalStats[p.id]?.score || 0;
+          const g1GameOnly = finalStats[p.id]?.score || 0;
+          const g1Award = finalStats[p.id]?.awardBonus || 0;
           state.players[p.id] = normalizePlayer({
             ...p,
-            gameScores: { ...(p.gameScores || {}), g1: g1Final },
+            gameScores: { ...(p.gameScores || {}), g1: g1GameOnly },
+            gameBonuses: { ...(p.gameBonuses || {}), g1: g1Award },
           });
         });
       }
 
       state.g1SyncedToCumulative = true;
-      showToast('1번 게임 최종 점수가 전체 누적 순위에 반영되었습니다!', 'success');
+      showToast('1번 게임 점수는 G1에, 어워드 점수는 보너스 점수에 반영되었습니다!', 'success');
       updatePlayersPartialDOM();
     }
 
@@ -1602,7 +1629,8 @@
       const statsSoFar = computeScoresUpTo(rIdx);
       const g1Cumulative = statsSoFar[playerId]?.score || 0;
       const normalized = normalizePlayer(p);
-      const otherGamesTotal = normalized.gameScores.g2 + normalized.gameScores.g3 + normalized.gameScores.g4 + normalized.gameScores.g5 + normalized.bonusScore;
+      const otherAwards = Number(normalized.gameBonuses.g2 || 0) + Number(normalized.gameBonuses.g3 || 0) + Number(normalized.gameBonuses.g4 || 0) + Number(normalized.gameBonuses.g5 || 0);
+      const otherGamesTotal = normalized.gameScores.g2 + normalized.gameScores.g3 + normalized.gameScores.g4 + normalized.gameScores.g5 + normalized.bonusScore + otherAwards;
       const allGamesCumulative = g1Cumulative + otherGamesTotal;
 
       if (!v) {
@@ -1893,7 +1921,10 @@
                   <td class="py-2.5 px-2 text-center text-slate-500">${p.gameScores.g3}</td>
                   <td class="py-2.5 px-2 text-center text-slate-500">${p.gameScores.g4}</td>
                   <td class="py-2.5 px-2 text-center text-slate-500">${p.gameScores.g5}</td>
-                  <td class="py-2.5 px-2 text-center font-bold text-gold">${p.bonusScore >= 0 ? `+${p.bonusScore}` : p.bonusScore}</td>
+                  <td class="py-2.5 px-2 text-center font-bold text-gold">
+                    <div>${p.totalBonus >= 0 ? `+${p.totalBonus}` : p.totalBonus}</div>
+                    ${p.awardBonus > 0 ? `<div class="text-[10px] text-amber-300/80 font-semibold">어워드 +${p.awardBonus}</div>` : ''}
+                  </td>
                   <td class="py-2.5 px-2 text-center font-black text-white text-base">${p.totalScore}</td>
                   ${isHost ? `
                     <td class="py-2.5 px-2 text-center whitespace-nowrap">
