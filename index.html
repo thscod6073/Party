@@ -198,6 +198,34 @@
     </div>
   </div>
 
+  <!-- ✂️ 2번 게임 캡처 사진 자르기(Crop) 모달 -->
+  <div id="image-crop-modal" class="hidden fixed inset-0 z-[76] bg-black/90 backdrop-blur-md items-center justify-center p-3 sm:p-5">
+    <div class="neon-card rounded-3xl w-full max-w-lg max-h-[94vh] flex flex-col border border-sideB/50 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-1.5">✂️ 제품 사진만 자르기</h2>
+          <p class="text-[11px] text-amber-300 font-bold mt-0.5">가격이 보이지 않게 물건 영역만 드래그해서 맞춰주세요!</p>
+        </div>
+        <button id="crop-close-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="crop-stage" class="flex-1 min-h-[260px] bg-slate-950/90 p-3 flex items-center justify-center overflow-hidden">
+        <canvas id="crop-canvas" class="touch-none select-none rounded-xl shadow-2xl border border-white/15"></canvas>
+      </div>
+      <div class="px-4 py-3 border-t border-white/10 bg-slate-900/85 space-y-3">
+        <div class="grid grid-cols-4 gap-1.5">
+          <button id="crop-ratio-free" type="button" class="py-2 rounded-xl bg-sideB/25 border border-sideB text-sideB text-[11px] font-black transition">자유 비율</button>
+          <button id="crop-ratio-1x1" type="button" class="py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 text-[11px] font-bold transition">1:1 정사각</button>
+          <button id="crop-ratio-4x3" type="button" class="py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 text-[11px] font-bold transition">4:3 가로</button>
+          <button id="crop-ratio-full" type="button" class="py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 text-[11px] font-bold transition">전체 선택</button>
+        </div>
+        <div class="flex gap-2.5">
+          <button id="crop-cancel-btn" type="button" class="px-5 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 transition">취소</button>
+          <button id="crop-apply-btn" type="button" class="flex-1 py-3 rounded-2xl bg-emerald hover:brightness-110 text-sm font-black text-bgDark glow-emerald transition">✂️ 선택한 영역으로 적용</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 메인 앱 루트 -->
   <div id="app" class="min-h-screen flex flex-col"></div>
 
@@ -404,11 +432,13 @@
       g2SubmitPrice: '',
       g2SubmitHint: '',
       g2SubmitImage: '',
+      g2SubmitRawImage: '',
 
       g2HostSubmitTitle: '',
       g2HostSubmitPrice: '',
       g2HostSubmitHint: '',
       g2HostSubmitImage: '',
+      g2HostSubmitRawImage: '',
 
       g2DraftRound: -1,
       g2DraftPrice: '',
@@ -1853,6 +1883,7 @@
       state.g2HostSubmitPrice = '';
       state.g2HostSubmitHint = '';
       state.g2HostSubmitImage = '';
+      state.g2HostSubmitRawImage = '';
 
       await writeRoomMeta({
         selectedGame: 2,
@@ -4195,28 +4226,36 @@
           <div class="space-y-2">
             <label class="block text-xs font-black text-white">1. 물건 사진 업로드 (필수)</label>
             <div class="w-full rounded-2xl border-2 border-dashed ${image ? 'border-emerald/60' : 'border-white/20'} bg-slate-950/70 p-3 flex flex-col items-center gap-2.5">
-              ${image ? `<img src="${image}" class="max-h-[160px] rounded-xl object-contain" />` : `<div class="py-4 text-center text-xs text-slate-400">📷 사진이 아직 선택되지 않았습니다</div>`}
-              <label class="px-4 py-2 rounded-xl bg-sideB text-bgDark font-black text-xs cursor-pointer hover:brightness-110 transition">
-                ${image ? '📷 다른 사진으로 변경' : '📷 갤러리 / 캡처 사진 선택'}
-                <input type="file" accept="image/*" class="hidden" onchange="window.__app.${prefix}Photo(event)" />
-              </label>
+              ${image ? `<img src="${image}" class="max-h-[160px] rounded-xl object-contain" />` : `<div class="py-4 text-center text-xs text-slate-400">📷 쇼핑몰 캡처를 올리면 <b class="text-sideB">제품 부분만 자르기</b>가 열립니다!</div>`}
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <label class="px-4 py-2 rounded-xl bg-sideB text-bgDark font-black text-xs cursor-pointer hover:brightness-110 transition">
+                  ${image ? '📷 다른 사진 선택' : '📷 갤러리 / 캡처 사진 선택'}
+                  <input type="file" accept="image/*" class="hidden" onchange="window.__app.${prefix}Photo(event)" />
+                </label>
+                ${image ? `<button type="button" onclick="window.__app.${prefix}Recrop()" class="px-3.5 py-2 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-gold font-black text-xs transition">✂️ 다시 자르기</button>` : ''}
+              </div>
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-black text-white mb-1">2. 물건 이름 (필수)</label>
-            <input type="text" maxlength="36" value="${escapeHtml(title)}" oninput="window.__app.${prefix}Title(this.value)"
-              placeholder="예: 에르메스 오란 슬리퍼, 다이슨 청소기..."
-              class="w-full rounded-2xl bg-slate-900 border border-white/15 px-3.5 py-3 text-sm font-bold text-white focus:outline-none focus:border-sideB" />
+          <div class="space-y-1.5">
+            <label class="block text-xs font-black text-white">2. 물건 이름 (필수)</label>
+            <input type="text" maxlength="40" value="${escapeHtml(title)}"
+              oninput="window.__app.${prefix}Title(this.value)"
+              class="w-full rounded-2xl bg-slate-900 border border-white/15 px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-sideB"
+              placeholder="예: 다이슨 에어랩 멀티 스타일러" />
           </div>
 
           <div class="space-y-2">
-            <label class="block text-xs font-black text-white">3. 실제 가격 (원 · 숫자만 입력)</label>
-            <input id="${numId}" type="text" inputmode="numeric" value="${escapeHtml(priceStr)}" oninput="window.__app.${prefix}Price(this.value)"
-              placeholder="예: 150000"
-              class="w-full rounded-2xl bg-slate-900 border border-gold/40 px-4 py-3 text-xl font-black text-gold text-right tabular-nums focus:outline-none focus:border-gold" />
-            <div id="${korId}" class="text-xs font-black text-right text-sideB">
-              ${numPrice > 0 ? `${formatWon(numPrice)} (${numberToKoreanWords(numPrice)})` : '숫자를 입력하면 한글 금액이 표시됩니다'}
+            <label class="block text-xs font-black text-white">3. 실제 가격 (필수 · 100원 이상)</label>
+            <div class="relative">
+              <input id="${numId}" type="text" inputmode="numeric" value="${numPrice > 0 ? numPrice.toLocaleString('ko-KR') : ''}"
+                oninput="window.__app.${prefix}Price(this.value)"
+                class="w-full rounded-2xl bg-slate-900 border border-gold/40 px-4 py-3 pr-10 text-xl font-black text-gold text-right tabular-nums focus:outline-none focus:border-gold"
+                placeholder="0" />
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400">원</span>
+            </div>
+            <div id="${korId}" class="text-right text-xs font-black text-sideB min-h-[18px]">
+              ${numPrice > 0 ? numberToKoreanWords(numPrice) : '금액을 입력하거나 아래 버튼을 누르세요'}
             </div>
             <div class="grid grid-cols-4 gap-1.5">
               <button type="button" onclick="window.__app.${prefix}Add(1000)" class="py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-black text-white">+1천</button>
@@ -4226,18 +4265,42 @@
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-black text-white mb-1">4. 짧은 힌트 (선택 · 방장이 원할 때 공개)</label>
-            <input type="text" maxlength="40" value="${escapeHtml(hint)}" oninput="window.__app.${prefix}Hint(this.value)"
-              placeholder="예: 2026년 공식 정가 / 백화점 브랜드"
-              class="w-full rounded-2xl bg-slate-900 border border-white/15 px-3.5 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-gold" />
+          <div class="space-y-1.5">
+            <label class="block text-xs font-black text-slate-300">4. 짧은 힌트 (선택)</label>
+            <input type="text" maxlength="50" value="${escapeHtml(hint)}"
+              oninput="window.__app.${prefix}Hint(this.value)"
+              class="w-full rounded-2xl bg-slate-900 border border-white/15 px-3.5 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-gold"
+              placeholder="예: 공식 홈페이지 정가 · 5자리 숫자 (미입력 시 자릿수 자동 힌트)" />
           </div>
 
-          <button type="button" onclick="window.__app.${prefix}Save()" class="w-full py-4 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base glow-emerald transition">
-            🤫 비밀 문제 등록하기!
+          <button type="button" onclick="window.__app.${prefix}Save()" class="w-full py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-sm shadow-xl glow-emerald transition">
+            🤫 비밀 문제 등록하기
           </button>
         </div>
       `;
+    }
+
+    function updateG2InputReadoutDOM(inputId, korId, lockBtnId, rawVal) {
+      const digits = String(rawVal ?? '').replace(/[^0-9]/g, '').slice(0, 10);
+      const num = digits ? Number(digits) : 0;
+      const inputEl = document.getElementById(inputId);
+      if (inputEl) {
+        inputEl.value = num > 0 ? num.toLocaleString('ko-KR') : '';
+      }
+      const korEl = document.getElementById(korId);
+      if (korEl) {
+        korEl.textContent = num > 0 ? numberToKoreanWords(num) : '금액을 입력해 주세요';
+      }
+      if (lockBtnId) {
+        const btn = document.getElementById(lockBtnId);
+        if (btn) {
+          btn.disabled = num <= 0;
+          btn.className = num > 0
+            ? 'w-full py-4 rounded-2xl font-black text-base transition bg-emerald text-bgDark glow-emerald hover:brightness-110'
+            : 'w-full py-4 rounded-2xl font-black text-base transition bg-slate-800 text-slate-500 cursor-not-allowed';
+        }
+      }
+      return digits;
     }
 
     function renderG2GuessKeypadHtml({ isHost, item, rIdx, priceStr, isPractice }) {
@@ -4245,74 +4308,55 @@
       const inputId = isHost ? 'host-g2-guess-input' : 'player-g2-guess-input';
       const korId = isHost ? 'host-g2-guess-kor' : 'player-g2-guess-kor';
       const lockBtnId = isHost ? 'host-g2-lock-btn' : 'player-g2-lock-btn';
-      const numVal = Math.round(Number(String(priceStr || '').replace(/[^0-9]/g, '')) || 0);
+      const num = Math.round(Number(String(priceStr || '').replace(/[^0-9]/g, '')) || 0);
+      const hintVisible = !!state.room?.g2HintVisible;
+
       return `
         <div class="space-y-3.5">
-          <div class="text-xs font-black text-center text-white bg-slate-900/80 py-2 px-3 rounded-xl break-keep">
-            ${isPractice ? '<span class="text-sideB">[연습]</span> ' : ''}${escapeHtml(item.title)}
-          </div>
-          ${renderG2ItemArtwork(item, 'max-h-[165px]')}
-          ${state.room?.g2HintVisible ? `
-            <div class="bg-gold/15 border border-gold/50 rounded-xl p-2.5 text-center text-xs font-black text-gold">
-              💡 힌트: ${escapeHtml(getG2AutoHintText(item))}
-            </div>
-          ` : ''}
-
-          <div class="bg-slate-950/90 rounded-2xl p-3.5 border-2 border-gold/50 space-y-1.5">
-            <div class="text-[11px] font-bold text-slate-400 flex justify-between">
-              <span>내가 예상하는 가격 (원)</span>
-              <span class="text-sideB">오타 주의! 한글 확인</span>
-            </div>
-            <input id="${inputId}" type="text" inputmode="numeric" value="${escapeHtml(priceStr)}"
-              oninput="window.__app.${prefix}Price(this.value)"
-              placeholder="0"
-              class="w-full bg-transparent text-3xl font-black text-gold text-right tabular-nums focus:outline-none" />
-            <div id="${korId}" class="text-sm font-black text-right text-sideB min-h-[20px]">
-              ${numVal > 0 ? `${formatWon(numVal)} (${numberToKoreanWords(numVal)})` : '금액을 입력하거나 아래 버튼을 누르세요'}
-            </div>
+          <div class="text-center space-y-2">
+            <div class="text-xs font-black text-sideB">${isPractice ? '[연습] ' : ''}ROUND ${rIdx + 1} · 이 물건의 가격은?</div>
+            ${renderG2ItemArtwork(item, 'max-h-[175px]')}
+            <div class="text-sm sm:text-base font-black text-white break-keep">${escapeHtml(item?.title || '')}</div>
+            ${hintVisible ? `
+              <div class="bg-gold/15 border border-gold/50 rounded-xl px-3 py-2 text-xs font-black text-gold">
+                💡 힌트: ${escapeHtml(getG2AutoHintText(item))}
+              </div>
+            ` : ''}
           </div>
 
-          <div class="grid grid-cols-3 gap-2">
+          <div class="bg-slate-950/90 rounded-2xl p-3.5 border border-gold/40 space-y-1.5">
+            <div class="relative">
+              <input id="${inputId}" type="text" inputmode="numeric" value="${num > 0 ? num.toLocaleString('ko-KR') : ''}"
+                oninput="window.__app.${prefix}Price(this.value)"
+                class="w-full rounded-xl bg-slate-900 border border-white/15 px-3.5 py-3 pr-10 text-2xl font-black text-gold text-right tabular-nums focus:outline-none focus:border-gold"
+                placeholder="0" />
+              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400">원</span>
+            </div>
+            <div id="${korId}" class="text-right text-xs font-black text-sideB min-h-[18px]">
+              ${num > 0 ? numberToKoreanWords(num) : '금액을 입력해 주세요'}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
             <button type="button" onclick="window.__app.${prefix}Add(1000)" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-white">+1천</button>
             <button type="button" onclick="window.__app.${prefix}Add(5000)" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-white">+5천</button>
             <button type="button" onclick="window.__app.${prefix}Add(10000)" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-white">+1만</button>
-            <button type="button" onclick="window.__app.${prefix}Add(50000)" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-white">+5만</button>
-            <button type="button" onclick="window.__app.${prefix}Add(100000)" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-white">+10만</button>
-            <button type="button" onclick="window.__app.${prefix}Add(1000000)" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold">+100만</button>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="window.__app.${prefix}Backspace()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">← 한 자리 지우기</button>
-            <button type="button" onclick="window.__app.${prefix}Clear()" class="py-2.5 rounded-xl bg-sideA/20 hover:bg-sideA/30 text-xs font-black text-sideA">C 전체 지우기</button>
+            <button type="button" onclick="window.__app.${prefix}Add(100000)" class="py-2.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 text-xs font-black text-sideB">+10만</button>
+            <button type="button" onclick="window.__app.${prefix}Add(1000000)" class="py-2.5 rounded-xl bg-gold/20 hover:bg-gold/30 text-xs font-black text-gold">+100만</button>
+            <div class="grid grid-cols-2 gap-1">
+              <button type="button" onclick="window.__app.${prefix}Backspace()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200">⌫</button>
+              <button type="button" onclick="window.__app.${prefix}Clear()" class="py-2.5 rounded-xl bg-sideA/20 hover:bg-sideA/30 text-xs font-black text-sideA">C</button>
+            </div>
           </div>
 
           <div class="pt-1 space-y-2">
             <p class="text-[11px] text-center text-amber-300 font-bold">⚠️ 결정 버튼을 누르면 수정할 수 없습니다.</p>
-            <button id="${lockBtnId}" type="button" onclick="window.__app.${prefix}Lock()" ${numVal <= 0 ? 'disabled' : ''}
-              class="w-full py-4 rounded-2xl font-black text-base transition ${numVal > 0 ? 'bg-emerald text-bgDark glow-emerald hover:brightness-110' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
+            <button id="${lockBtnId}" type="button" onclick="window.__app.${prefix}Lock()" ${num <= 0 ? 'disabled' : ''} class="w-full py-4 rounded-2xl font-black text-base transition ${num > 0 ? 'bg-emerald text-bgDark glow-emerald hover:brightness-110' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
               🔒 결정하기
             </button>
           </div>
         </div>
       `;
-    }
-
-    function updateG2InputReadoutDOM(inputId, korId, lockBtnId, rawVal) {
-      const digits = String(rawVal || '').replace(/[^0-9]/g, '').slice(0, 11);
-      const num = Math.round(Number(digits) || 0);
-      const inp = document.getElementById(inputId);
-      if (inp && inp.value !== digits) inp.value = digits;
-      const kor = document.getElementById(korId);
-      if (kor) {
-        kor.textContent = num > 0 ? `${formatWon(num)} (${numberToKoreanWords(num)})` : '금액을 입력하거나 아래 버튼을 누르세요';
-      }
-      if (lockBtnId) {
-        const btn = document.getElementById(lockBtnId);
-        if (btn) {
-          btn.disabled = num <= 0;
-          btn.className = `w-full py-4 rounded-2xl font-black text-base transition ${num > 0 ? 'bg-emerald text-bgDark glow-emerald hover:brightness-110' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}`;
-        }
-      }
-      return digits;
     }
 
     function renderG2PersonalResultCardHtml(me, rIdx) {
@@ -4324,64 +4368,77 @@
       const otherGamesAndBonus = me.gameScores.g1 + me.gameScores.g3 + me.gameScores.g4 + me.gameScores.g5 + me.totalBonus;
       const cumulativeNow = g2SoFar + otherGamesAndBonus;
 
-      if (!item) return '';
+      if (!item) {
+        return `<div class="text-center py-6 text-slate-400 text-sm">결과 정보를 불러오는 중...</div>`;
+      }
       if (res?.isAuthor) {
         return `
-          <div class="space-y-4 text-center py-2">
+          <div class="space-y-4 text-center">
             <div class="text-5xl">🤫</div>
-            <h2 class="text-2xl font-black text-gold">내가 출제한 라운드였습니다!</h2>
-            <p class="text-xs sm:text-sm text-slate-300">친구들이 내 물건(<b class="text-white">${escapeHtml(item.title)}</b>) 가격을 얼마나 맞혔는지 빔프로젝터에서 확인하세요!</p>
-            <div class="bg-slate-900/80 rounded-2xl p-4 border border-gold/30">
-              <div class="text-xs text-slate-400">실제 가격</div>
-              <div class="text-2xl font-black text-gold mt-0.5">${formatWon(item.price)}</div>
+            <h2 class="text-2xl font-black text-gold">내가 비밀 출제한 라운드!</h2>
+            <p class="text-xs sm:text-sm text-slate-300">친구들이 내 물건 가격에 얼마나 놀랐는지 빔프로젝터에서 확인하세요!</p>
+            <div class="bg-slate-900/85 rounded-2xl p-4 border border-white/10 text-left space-y-1.5 text-xs">
+              <div class="flex justify-between gap-2"><span class="text-slate-400">출제 물건</span><span class="font-black text-white text-right">${escapeHtml(item.title)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">실제 가격</span><span class="font-black text-gold">${formatWon(item.price)}</span></div>
+            </div>
+            <div class="bg-gradient-to-r from-gold/20 to-amber-500/10 rounded-2xl p-4 border border-gold/40">
+              <div class="text-xs font-bold text-gold">지금까지 획득한 나의 모든 누적 점수</div>
+              <div class="text-3xl font-black text-white mt-1 tabular-nums">${cumulativeNow}점</div>
             </div>
           </div>
         `;
       }
-
       if (!res || !res.submitted) {
-        return `<div class="text-center py-6 text-slate-400 text-sm">이번 라운드 예상가 미제출 (0점)</div>`;
+        return `<div class="text-center py-6 text-slate-400 text-sm">이번 라운드 예상가 제출 기록이 없습니다. (0점)</div>`;
       }
 
+      const isSolo = ev.soloWinnerId === me.id;
       const signStr = res.signedErrPct > 0 ? `+${res.signedErrPct.toFixed(1)}%` : (res.signedErrPct < 0 ? `${res.signedErrPct.toFixed(1)}%` : '0.0%');
+
       return `
         <div class="space-y-4 text-center">
           ${isPractice ? `<div class="inline-block px-3 py-1 rounded-full bg-sideB/20 border border-sideB/50 text-sideB text-[11px] font-black">🎯 연습 모드 결과 (점수 미반영)</div>` : ''}
           <div class="flex flex-wrap justify-center gap-1.5">
-            <span class="px-3.5 py-1 rounded-full text-xs font-black ${res.points > 0 ? 'bg-emerald/20 border border-emerald text-emerald' : 'bg-sideA/20 border border-sideA text-sideA'}">
-              ${res.tierLabel}
+            <span class="px-4 py-1.5 rounded-full text-xs font-black ${res.points > 0 ? 'bg-emerald/20 border border-emerald text-emerald' : 'bg-sideA/20 border border-sideA text-sideA'}">
+              ${res.points > 0 ? `🎉 ${res.tierLabel}` : '😢 오차 60% 초과'}
             </span>
-            ${res.soloBonus > 0 ? `<span class="px-3 py-1 rounded-full bg-gold text-bgDark text-xs font-black">🎯 단독 1등 +1점!</span>` : ''}
-            ${res.isOutlier ? `<span class="px-3 py-1 rounded-full bg-sideA text-white text-xs font-black">💸 세상 물정 모름</span>` : ''}
+            ${isSolo ? `<span class="px-3 py-1.5 rounded-full bg-gold text-bgDark text-xs font-black">🎯 단독 1등 +1점</span>` : ''}
+            ${res.isOutlier ? `<span class="px-3 py-1.5 rounded-full bg-sideA text-white text-xs font-black">💸 세상 물정 모름</span>` : ''}
           </div>
-
           <h2 class="text-2xl font-black ${res.points > 0 ? 'text-emerald' : 'text-sideA'}">
-            ${res.points > 0 ? `+${res.points}점 획득!` : '아쉽게 0점! (오차 60% 초과)'}
+            ${res.points > 0 ? `+${res.points}점 획득!` : '점수를 획득하지 못했습니다 (0점)'}
           </h2>
 
           <div class="bg-slate-900/85 rounded-2xl p-4 border border-white/10 text-left space-y-2 text-xs">
             <div class="flex justify-between gap-2">
+              <span class="text-slate-400 shrink-0">물건 (출제자)</span>
+              <span class="font-black text-white text-right">${escapeHtml(item.title)} (${escapeHtml(item.authorName)})</span>
+            </div>
+            <div class="flex justify-between">
               <span class="text-slate-400">실제 가격</span>
               <span class="font-black text-gold">${formatWon(item.price)}</span>
             </div>
-            <div class="flex justify-between gap-2">
-              <span class="text-slate-400">내 예상가</span>
-              <span class="font-black text-white">${formatWon(res.guess)}</span>
+            <div class="flex justify-between">
+              <span class="text-slate-400">내 예상 가격</span>
+              <span class="font-black text-sideB">${formatWon(res.guess)}</span>
             </div>
-            <div class="flex justify-between gap-2">
+            <div class="flex justify-between">
               <span class="text-slate-400">오차율</span>
-              <span class="font-black ${res.absErrPct <= 10 ? 'text-emerald' : (res.absErrPct > 60 ? 'text-sideA' : 'text-sideB')}">${signStr}</span>
+              <span class="font-black ${res.absErrPct <= 10 ? 'text-emerald' : (res.absErrPct > 60 ? 'text-sideA' : 'text-white')}">${signStr}</span>
             </div>
-            <div class="flex justify-between gap-2 pt-1.5 border-t border-white/10">
-              <span class="text-slate-400">획득 점수</span>
-              <span class="font-black text-emerald">구간 ${res.basePoints}점${res.soloBonus > 0 ? ' + 단독1등 1점' : ''} = +${res.points}점</span>
-            </div>
+            ${res.points > 0 ? `
+              <div class="flex justify-between pt-1.5 border-t border-white/10">
+                <span class="text-slate-400">점수 내역</span>
+                <span class="font-black text-emerald">구간 ${res.basePoints}점${res.soloBonus > 0 ? ` + 단독1등 ${res.soloBonus}점` : ''} = +${res.points}점</span>
+              </div>
+            ` : ''}
           </div>
 
           ${isPractice ? `
             <div class="bg-sideB/15 rounded-2xl p-4 border border-sideB/40">
               <div class="text-xs font-bold text-sideB">🎯 연습게임 누적 체험 점수</div>
               <div class="text-3xl font-black text-white mt-1 tabular-nums">${g2SoFar}점</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">연습 점수는 실제 누적 순위에 반영되지 않습니다.</div>
             </div>
           ` : `
             <div class="bg-gradient-to-r from-gold/20 to-amber-500/10 rounded-2xl p-4 border border-gold/40">
@@ -4819,8 +4876,376 @@
     }
 
     // =========================================================================
-    // 14. Modals Management (Leaderboard, Rules, Question Editor)
+    // 14. Modals Management (Leaderboard, Rules, Question Editor, Image Cropper)
     // =========================================================================
+    // 순수 HTML5 Canvas + Pointer Events 기반 이미지 자르기 엔진 (모바일 터치 & PC 마우스 공용)
+    const cropper = {
+      img: null,
+      rawDataUrl: '',
+      scale: 1,
+      displayW: 0,
+      displayH: 0,
+      rect: { x: 0, y: 0, w: 100, h: 100 },
+      aspect: null, // null(자유) | 1 | 4/3
+      dragMode: null, // 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'w' | 'e' | 'new'
+      startX: 0,
+      startY: 0,
+      startRect: null,
+      onConfirm: null,
+      bound: false,
+    };
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function updateCropRatioButtons() {
+      const btnFree = document.getElementById('crop-ratio-free');
+      const btn1 = document.getElementById('crop-ratio-1x1');
+      const btn43 = document.getElementById('crop-ratio-4x3');
+      const activeCls = 'py-2 rounded-xl bg-sideB/25 border border-sideB text-sideB text-[11px] font-black transition';
+      const idleCls = 'py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 text-[11px] font-bold transition';
+      if (btnFree) btnFree.className = cropper.aspect === null ? activeCls : idleCls;
+      if (btn1) btn1.className = cropper.aspect === 1 ? activeCls : idleCls;
+      if (btn43) btn43.className = (cropper.aspect && Math.abs(cropper.aspect - 4 / 3) < 0.01) ? activeCls : idleCls;
+    }
+
+    function setCropPresetRatio(aspectVal) {
+      cropper.aspect = aspectVal;
+      updateCropRatioButtons();
+      if (!cropper.img) return;
+      const dw = cropper.displayW;
+      const dh = cropper.displayH;
+      if (aspectVal === 'full') {
+        cropper.aspect = null;
+        updateCropRatioButtons();
+        cropper.rect = { x: 0, y: 0, w: dw, h: dh };
+      } else if (aspectVal === null) {
+        // 자유 비율 전환 시 현재 박스 유지
+      } else {
+        const cx = cropper.rect.x + cropper.rect.w / 2;
+        const cy = cropper.rect.y + cropper.rect.h / 2;
+        let w = Math.min(dw * 0.85, dh * 0.85 * aspectVal);
+        let h = w / aspectVal;
+        if (h > dh * 0.9) {
+          h = dh * 0.9;
+          w = h * aspectVal;
+        }
+        const x = Math.max(0, Math.min(dw - w, cx - w / 2));
+        const y = Math.max(0, Math.min(dh - h, cy - h / 2));
+        cropper.rect = { x, y, w, h };
+      }
+      drawCropCanvas();
+    }
+
+    function drawCropCanvas() {
+      const canvas = document.getElementById('crop-canvas');
+      if (!canvas || !cropper.img) return;
+      const ctx = canvas.getContext('2d');
+      const { displayW: dw, displayH: dh, rect: r } = cropper;
+
+      ctx.clearRect(0, 0, dw, dh);
+      // 1) 원본 이미지 전체 그리기
+      ctx.drawImage(cropper.img, 0, 0, dw, dh);
+
+      // 2) 선택 영역 바깥 어둡게 마스킹
+      ctx.fillStyle = 'rgba(6, 8, 18, 0.68)';
+      ctx.fillRect(0, 0, dw, r.y); // 상단
+      ctx.fillRect(0, r.y + r.h, dw, dh - (r.y + r.h)); // 하단
+      ctx.fillRect(0, r.y, r.x, r.h); // 좌측
+      ctx.fillRect(r.x + r.w, r.y, dw - (r.x + r.w), r.h); // 우측
+
+      // 3) 3분할 가이드라인
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(r.x + r.w / 3, r.y);
+      ctx.lineTo(r.x + r.w / 3, r.y + r.h);
+      ctx.moveTo(r.x + (r.w * 2) / 3, r.y);
+      ctx.lineTo(r.x + (r.w * 2) / 3, r.y + r.h);
+      ctx.moveTo(r.x, r.y + r.h / 3);
+      ctx.lineTo(r.x + r.w, r.y + r.h / 3);
+      ctx.moveTo(r.x, r.y + (r.h * 2) / 3);
+      ctx.lineTo(r.x + r.w, r.y + (r.h * 2) / 3);
+      ctx.stroke();
+
+      // 4) 크롭 박스 네온 테두리
+      ctx.strokeStyle = '#00f0ff';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+      // 5) 4개 모서리 터치 핸들 (골드 L자 + 원형 도트)
+      const corners = [
+        [r.x, r.y],
+        [r.x + r.w, r.y],
+        [r.x, r.y + r.h],
+        [r.x + r.w, r.y + r.h],
+      ];
+      corners.forEach(([cx, cy]) => {
+        ctx.fillStyle = '#ffd166';
+        ctx.strokeStyle = '#0b0e1d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // 6) 4개 변 중앙 미니 바 핸들
+      ctx.fillStyle = '#00f0ff';
+      ctx.fillRect(r.x + r.w / 2 - 12, r.y - 2.5, 24, 5);
+      ctx.fillRect(r.x + r.w / 2 - 12, r.y + r.h - 2.5, 24, 5);
+      ctx.fillRect(r.x - 2.5, r.y + r.h / 2 - 12, 5, 24);
+      ctx.fillRect(r.x + r.w - 2.5, r.y + r.h / 2 - 12, 5, 24);
+      ctx.restore();
+    }
+
+    function getCropPointerPos(ev) {
+      const canvas = document.getElementById('crop-canvas');
+      const bounds = canvas.getBoundingClientRect();
+      const sx = cropper.displayW / bounds.width;
+      const sy = cropper.displayH / bounds.height;
+      return {
+        x: Math.max(0, Math.min(cropper.displayW, (ev.clientX - bounds.left) * sx)),
+        y: Math.max(0, Math.min(cropper.displayH, (ev.clientY - bounds.top) * sy)),
+      };
+    }
+
+    function hitTestCropHandle(px, py) {
+      const r = cropper.rect;
+      const cornerTol = 24;
+      const edgeTol = 14;
+      if (Math.hypot(px - r.x, py - r.y) <= cornerTol) return 'nw';
+      if (Math.hypot(px - (r.x + r.w), py - r.y) <= cornerTol) return 'ne';
+      if (Math.hypot(px - r.x, py - (r.y + r.h)) <= cornerTol) return 'sw';
+      if (Math.hypot(px - (r.x + r.w), py - (r.y + r.h)) <= cornerTol) return 'se';
+      if (px >= r.x && px <= r.x + r.w && Math.abs(py - r.y) <= edgeTol) return 'n';
+      if (px >= r.x && px <= r.x + r.w && Math.abs(py - (r.y + r.h)) <= edgeTol) return 's';
+      if (py >= r.y && py <= r.y + r.h && Math.abs(px - r.x) <= edgeTol) return 'w';
+      if (py >= r.y && py <= r.y + r.h && Math.abs(px - (r.x + r.w)) <= edgeTol) return 'e';
+      if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) return 'move';
+      return 'new';
+    }
+
+    function bindCropCanvasEvents() {
+      if (cropper.bound) return;
+      const canvas = document.getElementById('crop-canvas');
+      if (!canvas) return;
+      cropper.bound = true;
+
+      canvas.addEventListener('pointerdown', (ev) => {
+        if (!cropper.img) return;
+        ev.preventDefault();
+        canvas.setPointerCapture(ev.pointerId);
+        const pos = getCropPointerPos(ev);
+        cropper.dragMode = hitTestCropHandle(pos.x, pos.y);
+        cropper.startX = pos.x;
+        cropper.startY = pos.y;
+        cropper.startRect = { ...cropper.rect };
+      });
+
+      canvas.addEventListener('pointermove', (ev) => {
+        if (!cropper.img) return;
+        const pos = getCropPointerPos(ev);
+
+        if (!cropper.dragMode) {
+          const hit = hitTestCropHandle(pos.x, pos.y);
+          const cursors = {
+            nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
+            n: 'ns-resize', s: 'ns-resize', w: 'ew-resize', e: 'ew-resize',
+            move: 'move', new: 'crosshair',
+          };
+          canvas.style.cursor = cursors[hit] || 'crosshair';
+          return;
+        }
+
+        ev.preventDefault();
+        const dx = pos.x - cropper.startX;
+        const dy = pos.y - cropper.startY;
+        const sr = cropper.startRect;
+        const dw = cropper.displayW;
+        const dh = cropper.displayH;
+        const minSize = 36;
+        let { x, y, w, h } = sr;
+
+        if (cropper.dragMode === 'move') {
+          x = Math.max(0, Math.min(dw - sr.w, sr.x + dx));
+          y = Math.max(0, Math.min(dh - sr.h, sr.y + dy));
+        } else if (cropper.dragMode === 'new') {
+          let nx = Math.min(cropper.startX, pos.x);
+          let ny = Math.min(cropper.startY, pos.y);
+          let nw = Math.max(minSize, Math.abs(pos.x - cropper.startX));
+          let nh = Math.max(minSize, Math.abs(pos.y - cropper.startY));
+          if (cropper.aspect) {
+            nh = nw / cropper.aspect;
+            if (ny + nh > dh) { nh = dh - ny; nw = nh * cropper.aspect; }
+          }
+          x = Math.max(0, Math.min(dw - nw, nx));
+          y = Math.max(0, Math.min(dh - nh, ny));
+          w = Math.min(dw - x, nw);
+          h = Math.min(dh - y, nh);
+        } else {
+          let left = sr.x;
+          let top = sr.y;
+          let right = sr.x + sr.w;
+          let bottom = sr.y + sr.h;
+
+          if (cropper.dragMode.includes('w')) left = Math.max(0, Math.min(right - minSize, sr.x + dx));
+          if (cropper.dragMode.includes('e')) right = Math.min(dw, Math.max(left + minSize, sr.x + sr.w + dx));
+          if (cropper.dragMode.includes('n')) top = Math.max(0, Math.min(bottom - minSize, sr.y + dy));
+          if (cropper.dragMode.includes('s')) bottom = Math.min(dh, Math.max(top + minSize, sr.y + sr.h + dy));
+
+          if (cropper.aspect) {
+            const asp = cropper.aspect;
+            let nw = right - left;
+            let nh = bottom - top;
+            if (cropper.dragMode === 'n' || cropper.dragMode === 's') {
+              nw = nh * asp;
+              const midX = (left + right) / 2;
+              left = Math.max(0, midX - nw / 2);
+              right = Math.min(dw, left + nw);
+              nw = right - left;
+              nh = nw / asp;
+              if (cropper.dragMode === 'n') top = bottom - nh;
+              else bottom = top + nh;
+            } else {
+              nh = nw / asp;
+              if (cropper.dragMode.includes('n')) {
+                top = bottom - nh;
+                if (top < 0) { top = 0; nh = bottom; nw = nh * asp; if (cropper.dragMode.includes('w')) left = right - nw; else right = left + nw; }
+              } else {
+                bottom = top + nh;
+                if (bottom > dh) { bottom = dh; nh = dh - top; nw = nh * asp; if (cropper.dragMode.includes('w')) left = right - nw; else right = left + nw; }
+              }
+            }
+          }
+          x = left;
+          y = top;
+          w = Math.max(minSize, right - left);
+          h = Math.max(minSize, bottom - top);
+        }
+
+        cropper.rect = { x, y, w, h };
+        drawCropCanvas();
+      });
+
+      const endDrag = (ev) => {
+        if (cropper.dragMode) {
+          cropper.dragMode = null;
+          try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+        }
+      };
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+    }
+
+    async function openImageCropModal(fileOrDataUrl, onConfirm) {
+      try {
+        const dataUrl = typeof fileOrDataUrl === 'string'
+          ? fileOrDataUrl
+          : await readFileAsDataUrl(fileOrDataUrl);
+
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = dataUrl;
+        });
+
+        cropper.img = img;
+        cropper.rawDataUrl = dataUrl;
+        cropper.aspect = null;
+        cropper.dragMode = null;
+        cropper.onConfirm = onConfirm;
+
+        openModal('image-crop-modal');
+        bindCropCanvasEvents();
+        updateCropRatioButtons();
+
+        // 모달이 표시된 직후 가용 영역 계산하여 캔버스 크기 설정
+        requestAnimationFrame(() => {
+          const stage = document.getElementById('crop-stage');
+          const canvas = document.getElementById('crop-canvas');
+          if (!stage || !canvas) return;
+          const maxW = Math.max(240, Math.min(440, stage.clientWidth - 20));
+          const maxH = Math.max(240, Math.min(Math.round(window.innerHeight * 0.56), 460));
+          const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+          const dw = Math.max(120, Math.round(img.width * scale));
+          const dh = Math.max(120, Math.round(img.height * scale));
+
+          cropper.scale = dw / img.width;
+          cropper.displayW = dw;
+          cropper.displayH = dh;
+          canvas.width = dw;
+          canvas.height = dh;
+          canvas.style.width = `${dw}px`;
+          canvas.style.height = `${dh}px`;
+
+          // 초기 자르기 영역: 모바일 긴 스크린샷이면 상단 제품 사진 영역(정사각형)을 자동 제안
+          const isTallScreenshot = img.height / img.width > 1.35;
+          if (isTallScreenshot) {
+            const boxW = Math.round(dw * 0.88);
+            const boxH = Math.min(Math.round(dh * 0.52), boxW);
+            cropper.rect = {
+              x: Math.round((dw - boxW) / 2),
+              y: Math.round(dh * 0.16),
+              w: boxW,
+              h: boxH,
+            };
+          } else {
+            const boxW = Math.round(dw * 0.84);
+            const boxH = Math.round(dh * 0.84);
+            cropper.rect = {
+              x: Math.round((dw - boxW) / 2),
+              y: Math.round((dh - boxH) / 2),
+              w: boxW,
+              h: boxH,
+            };
+          }
+          drawCropCanvas();
+        });
+      } catch (err) {
+        console.error(err);
+        showToast('이미지를 불러오는 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    function applyCroppedImage() {
+      if (!cropper.img) return;
+      const { img, scale, rect } = cropper;
+      const srcX = Math.max(0, Math.round(rect.x / scale));
+      const srcY = Math.max(0, Math.round(rect.y / scale));
+      const srcW = Math.max(1, Math.min(img.width - srcX, Math.round(rect.w / scale)));
+      const srcH = Math.max(1, Math.min(img.height - srcY, Math.round(rect.h / scale)));
+
+      const maxOut = 480;
+      const outScale = Math.min(1, maxOut / Math.max(srcW, srcH));
+      const outW = Math.max(1, Math.round(srcW * outScale));
+      const outH = Math.max(1, Math.round(srcH * outScale));
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const ctx = outCanvas.getContext('2d');
+      ctx.fillStyle = '#0b0e1d';
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
+      const croppedUrl = outCanvas.toDataURL('image/jpeg', 0.78);
+
+      const cb = cropper.onConfirm;
+      const rawUrl = cropper.rawDataUrl;
+      closeModal('image-crop-modal');
+      cropper.img = null;
+      cropper.onConfirm = null;
+      if (cb) cb(croppedUrl, rawUrl);
+    }
+
     function openModal(id) {
       const el = document.getElementById(id);
       if (!el) return;
@@ -4914,6 +5339,20 @@
       document.getElementById('editor-cancel-btn').onclick = () => closeModal('question-editor-modal');
       document.getElementById('close-host-join-btn').onclick = () => closeModal('host-join-modal');
       document.getElementById('close-host-bet-btn').onclick = () => closeModal('host-bet-modal');
+
+      // 이미지 자르기 모달 컨트롤
+      const closeCrop = () => {
+        closeModal('image-crop-modal');
+        cropper.img = null;
+        cropper.onConfirm = null;
+      };
+      document.getElementById('crop-close-btn').onclick = closeCrop;
+      document.getElementById('crop-cancel-btn').onclick = closeCrop;
+      document.getElementById('crop-apply-btn').onclick = applyCroppedImage;
+      document.getElementById('crop-ratio-free').onclick = () => { sfx.pop(); setCropPresetRatio(null); };
+      document.getElementById('crop-ratio-1x1').onclick = () => { sfx.pop(); setCropPresetRatio(1); };
+      document.getElementById('crop-ratio-4x3').onclick = () => { sfx.pop(); setCropPresetRatio(4 / 3); };
+      document.getElementById('crop-ratio-full').onclick = () => { sfx.pop(); setCropPresetRatio('full'); };
 
       document.getElementById('editor-reset-default').onclick = async () => {
         const ok = await showConfirm('기본 질문 초기화', '현재 입력된 내용을 작성하신 기본 10개 질문과 일러스트로 되돌릴까요?');
@@ -5164,14 +5603,26 @@
       },
       g2SubPhoto: async (ev) => {
         const f = ev.target.files?.[0];
+        ev.target.value = '';
         if (!f) return;
-        try {
-          state.g2SubmitImage = await compressImageFile(f, 420, 0.68);
+        await openImageCropModal(f, (croppedUrl, rawUrl) => {
+          state.g2SubmitImage = croppedUrl;
+          state.g2SubmitRawImage = rawUrl;
+          sfx.lock();
           renderFull();
-          showToast('물건 사진이 업로드 준비되었습니다!', 'success');
-        } catch (_) {
-          showToast('사진 처리 중 오류가 발생했습니다.', 'error');
-        }
+          showToast('✂️ 자른 제품 사진이 적용되었습니다!', 'success');
+        });
+      },
+      g2SubRecrop: async () => {
+        const src = state.g2SubmitRawImage || state.g2SubmitImage;
+        if (!src) return;
+        await openImageCropModal(src, (croppedUrl, rawUrl) => {
+          state.g2SubmitImage = croppedUrl;
+          state.g2SubmitRawImage = rawUrl;
+          sfx.lock();
+          renderFull();
+          showToast('✂️ 사진이 새로 잘렸습니다!', 'success');
+        });
       },
       g2SubSave: playerSubmitG2Item,
       g2SubEdit: playerEditG2ItemAgain,
@@ -5193,14 +5644,26 @@
       },
       g2HostSubPhoto: async (ev) => {
         const f = ev.target.files?.[0];
+        ev.target.value = '';
         if (!f) return;
-        try {
-          state.g2HostSubmitImage = await compressImageFile(f, 420, 0.68);
+        await openImageCropModal(f, (croppedUrl, rawUrl) => {
+          state.g2HostSubmitImage = croppedUrl;
+          state.g2HostSubmitRawImage = rawUrl;
+          sfx.lock();
           renderHostBetModalBody();
-          showToast('방장 물건 사진이 준비되었습니다!', 'success');
-        } catch (_) {
-          showToast('사진 처리 중 오류가 발생했습니다.', 'error');
-        }
+          showToast('✂️ 방장 제품 사진이 적용되었습니다!', 'success');
+        });
+      },
+      g2HostSubRecrop: async () => {
+        const src = state.g2HostSubmitRawImage || state.g2HostSubmitImage;
+        if (!src) return;
+        await openImageCropModal(src, (croppedUrl, rawUrl) => {
+          state.g2HostSubmitImage = croppedUrl;
+          state.g2HostSubmitRawImage = rawUrl;
+          sfx.lock();
+          renderHostBetModalBody();
+          showToast('✂️ 방장 사진이 새로 잘렸습니다!', 'success');
+        });
       },
       g2HostSubSave: hostSubmitG2Item,
       hostEditG2Item: async () => {
