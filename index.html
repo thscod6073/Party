@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>2026 연말 파티 게임 허브 · 밸런스 배팅 & 가격 맞히기</title>
+  <title>2026 연말 파티 게임 허브 · 밸런스 배팅 · 가격 맞히기 · AI 화백 대결</title>
   <!-- Tailwind CSS & QRCode 라이브러리 -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -226,6 +226,38 @@
     </div>
   </div>
 
+  <!-- 🤖 3번 게임 Gemini AI 심사위원 API 키 설정 모달 (방장 노트북 로컬 저장) -->
+  <div id="g3-ai-key-modal" class="hidden fixed inset-0 z-[76] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-purple-400/50 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg font-black text-purple-300 flex items-center gap-1.5">🤖 AI 심사위원 설정 (Gemini)</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">키는 방장 브라우저(localStorage)에만 저장되며 GitHub에 노출되지 않습니다.</p>
+        </div>
+        <button id="close-g3-key-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-white/10 text-xs text-slate-300 space-y-1.5 leading-relaxed">
+          <div class="font-black text-gold">🔑 무료 Gemini API 키 발급 방법 (약 1분)</div>
+          <div>1. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-sideB underline font-bold">Google AI Studio (aistudio.google.com/apikey) ↗</a> 접속 후 구글 로그인</div>
+          <div>2. <b>[API 키 만들기]</b> 클릭 → 생성된 키(`AIza...`) 복사 후 아래에 붙여넣기</div>
+          <div class="text-[11px] text-emerald font-bold">※ 6라운드 채점(총 6회 호출)은 무료 한도로 넉넉히 사용 가능하며, 키가 없어도 비상용 [익명 블라인드 투표]로 진행할 수 있습니다.</div>
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-black text-white">Gemini API 키</label>
+          <input id="g3-api-key-input" type="password" autocomplete="off"
+            class="w-full rounded-2xl bg-slate-900 border border-purple-400/40 px-4 py-3 text-sm font-bold text-white focus:outline-none focus:border-purple-400"
+            placeholder="AIzaSy... (비워두면 기본 환경 또는 익명 투표 사용)" />
+          <div id="g3-api-key-status" class="text-[11px] font-bold text-slate-400"></div>
+        </div>
+        <div class="flex gap-2">
+          <button id="g3-key-clear-btn" type="button" class="px-4 py-3 rounded-2xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/40 text-sideA font-black text-xs transition">키 삭제</button>
+          <button id="g3-key-save-btn" type="button" class="flex-1 py-3 rounded-2xl bg-purple-500 hover:brightness-110 text-white font-black text-sm shadow-lg transition">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 메인 앱 루트 -->
   <div id="app" class="min-h-screen flex flex-col"></div>
 
@@ -276,19 +308,22 @@
     }
 
     // =========================================================================
-    // 2. Constants, Timings & Questions (10 Main + 3 Practice) + Game 2 Data
+    // 2. Constants, Timings & Questions (10 Main + 3 Practice) + Game 2 & 3 Data
     // =========================================================================
     const PROMPT_DURATION_SEC = 30;   // 지문 공개 30초
     const BETTING_DURATION_SEC = 120; // 선택 및 배팅 2분 (120초)
     const G2_GUESS_DURATION_SEC = 90; // 2번 게임 가격 예상 90초
+    const G3_DRAW_DURATION_SEC = 60;  // 3번 게임 그림 그리기 60초 (1분)
     const BASE_POINT = 1;             // 1번 게임 기본 점수 1점
     const G2_SOLO_FIRST_BONUS = 1;    // 2번 게임 라운드 단독 1등 근접 보너스 +1점
+    const G3_MASTERPIECE_BONUS = 1;   // 3번 게임 AI 90점 이상 명작 보너스 +1점
     const AWARD_BONUS_POINT = 3;      // 어워드 보너스 3점
 
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const LS_HOST_PLAYER = 'party2026_host_player_session';
     const LS_PLAYER_SESSION = 'party2026_player_session';
     const LS_SAVED_QUESTIONS = 'party2026_balance_questions_v3';
+    const LS_GEMINI_API_KEY = 'party2026_gemini_api_key';
 
     const BET_META = {
       1: { label: '1번 · 다수파 (6명 이상)', short: '1번 6명↑', mult: 1, desc: '내가 선택한 지문이 6명 이상일 것이다' },
@@ -373,6 +408,66 @@
       { title: '한우 1++ 투뿔 등심 선물세트 (1.2kg)', price: 248000, hint: '명절 프리미엄 정육 세트 · 20만 원대', icon: '🥩', accent: '#f43f5e', bg: '#2b0f18', subtitle: 'HANWOO 1++' },
     ];
 
+    // 3번 게임(AI 화백 대결) 순위별 차등 배점 (총 6라운드 · 1·2번 게임과 균형)
+    const G3_RANK_POINTS = [5, 4, 3, 2, 2, 1, 1, 1, 0, 0];
+
+    // 3번 게임 8색 핵심 팔레트
+    const G3_PALETTE = [
+      { name: '검정', hex: '#0f172a' },
+      { name: '빨강', hex: '#ef4444' },
+      { name: '주황', hex: '#f97316' },
+      { name: '노랑', hex: '#facc15' },
+      { name: '초록', hex: '#22c55e' },
+      { name: '파랑', hex: '#3b82f6' },
+      { name: '보라', hex: '#a855f7' },
+      { name: '갈색', hex: '#92400e' },
+    ];
+
+    // 3번 게임 연습 1라운드 제시어
+    const G3_PRACTICE_WORDS = [
+      { word: '고양이', category: '동물', emoji: '🐱' },
+    ];
+
+    // 3번 게임 랜덤 제시어 풀 (동물 · 음식 · 사물 · 겨울/파티 · 캐릭터)
+    const G3_WORD_POOL = [
+      { word: '강아지', category: '동물', emoji: '🐶' },
+      { word: '기린', category: '동물', emoji: '🦒' },
+      { word: '펭귄', category: '동물', emoji: '🐧' },
+      { word: '문어', category: '동물', emoji: '🐙' },
+      { word: '코끼리', category: '동물', emoji: '🐘' },
+      { word: '공룡', category: '동물', emoji: '🦖' },
+      { word: '토끼', category: '동물', emoji: '🐰' },
+      { word: '상어', category: '동물', emoji: '🦈' },
+      { word: '판다', category: '동물', emoji: '🐼' },
+      { word: '부엉이', category: '동물', emoji: '🦉' },
+      { word: '붕어빵', category: '음식', emoji: '🐟' },
+      { word: '햄버거', category: '음식', emoji: '🍔' },
+      { word: '피자', category: '음식', emoji: '🍕' },
+      { word: '라면', category: '음식', emoji: '🍜' },
+      { word: '아이스크림', category: '음식', emoji: '🍦' },
+      { word: '생일케이크', category: '음식', emoji: '🎂' },
+      { word: '수박', category: '음식', emoji: '🍉' },
+      { word: '초밥', category: '음식', emoji: '🍣' },
+      { word: '자전거', category: '사물', emoji: '🚲' },
+      { word: '우산', category: '사물', emoji: '☂️' },
+      { word: '카메라', category: '사물', emoji: '📷' },
+      { word: '선글라스', category: '사물', emoji: '🕶️' },
+      { word: '로켓', category: '사물', emoji: '🚀' },
+      { word: '기타', category: '사물', emoji: '🎸' },
+      { word: '비행기', category: '사물', emoji: '✈️' },
+      { word: '변기', category: '사물', emoji: '🚽' },
+      { word: '스마트폰', category: '사물', emoji: '📱' },
+      { word: '소주병', category: '사물', emoji: '🍾' },
+      { word: '산타클로스', category: '겨울·파티', emoji: '🎅' },
+      { word: '눈사람', category: '겨울·파티', emoji: '⛄' },
+      { word: '크리스마스트리', category: '겨울·파티', emoji: '🎄' },
+      { word: '루돌프', category: '겨울·파티', emoji: '🦌' },
+      { word: '유령', category: '캐릭터', emoji: '👻' },
+      { word: '로봇', category: '캐릭터', emoji: '🤖' },
+      { word: '외계인', category: '캐릭터', emoji: '👽' },
+      { word: '인어공주', category: '캐릭터', emoji: '🧜‍♀️' },
+    ];
+
     // =========================================================================
     // 3. Global Application State
     // =========================================================================
@@ -451,6 +546,18 @@
       g2SettleStep: 1,
       g2SettleShowAwards: false,
       g2SettleAutoTimer: null,
+
+      // Game 3 (AI 화백 대결) local drawing, judging & exhibition state
+      g3JudgingBusy: false,
+      g3JudgingError: '',
+      g3VoteDraft: '',
+      g3HostVoteDraft: '',
+      g3RevealAutoTimer: null,
+      g3LastPersonalSoundKey: '',
+      g3AutoSubmittedKey: '',
+      g3SettleStep: 1,
+      g3SettleShowAwards: false,
+      g3SettleAutoTimer: null,
     };
 
     // =========================================================================
@@ -780,6 +887,8 @@
         g2Item: p.g2Item || null,
         g2Guesses: p.g2Guesses || {},
         g2PokerFace: p.g2PokerFace || {},
+        g3Drawings: p.g3Drawings || {},
+        g3Votes: p.g3Votes || {},
       };
     }
 
@@ -921,153 +1030,152 @@
     }
 
     // -------------------------------------------------------------------------
-    // Game 2 (물건 가격 맞히기) Scoring & Playlist Engine
+    // Game 2 (물건 가격 맞히기) Active Items, Hint, Scoring & Award Engine
     // -------------------------------------------------------------------------
-    function getG2ScoreFromError(guess, actual) {
-      const g = Math.max(0, Math.round(Number(guess) || 0));
-      const a = Math.max(1, Math.round(Number(actual) || 1));
-      const diff = g - a;
-      const absDiff = Math.abs(diff);
-      const signedErrPct = (diff / a) * 100;
-      const absErrPct = (absDiff / a) * 100;
-      let basePoints = 0;
-      let tierLabel = '오차 60% 초과';
-      if (g === a) {
-        basePoints = 10;
-        tierLabel = '100% 정확히 일치!';
-      } else if (absErrPct <= 1) {
-        basePoints = 7;
-        tierLabel = '오차 1% 이내';
-      } else if (absErrPct <= 5) {
-        basePoints = 5;
-        tierLabel = '오차 5% 이내';
-      } else if (absErrPct <= 10) {
-        basePoints = 4;
-        tierLabel = '오차 10% 이내';
-      } else if (absErrPct <= 20) {
-        basePoints = 3;
-        tierLabel = '오차 20% 이내';
-      } else if (absErrPct <= 30) {
-        basePoints = 2;
-        tierLabel = '오차 30% 이내';
-      } else if (absErrPct <= 60) {
-        basePoints = 1;
-        tierLabel = '오차 60% 이내';
-      }
-      return { guess: g, actual: a, diff, absDiff, signedErrPct, absErrPct, basePoints, tierLabel };
-    }
-
-    // 현재 2번 게임 라운드 목록(연습 2R vs 본 게임 비밀출제 플레이리스트) 해석
     function getActiveG2Items(room = state.room) {
       if (room?.isPractice) return G2_PRACTICE_ITEMS;
       const playlist = Array.isArray(room?.g2Playlist) ? room.g2Playlist : [];
       return playlist.map((entry, idx) => {
-        if (entry.source === 'player') {
-          const author = state.players[entry.authorId];
-          const item = author?.g2Item;
-          return {
-            id: `g2_p_${entry.authorId}_${idx}`,
-            title: item?.title || entry.fallbackTitle || `비밀 물건 #${idx + 1}`,
-            price: Math.max(100, Number(item?.price || entry.fallbackPrice || 10000)),
-            hint: item?.hint || entry.fallbackHint || '',
-            image: item?.image || '',
-            icon: item?.icon || '📦',
-            accent: item?.accent || '#00f0ff',
-            bg: item?.bg || '#12172e',
-            subtitle: item?.subtitle || 'SECRET ITEM',
-            authorId: entry.authorId,
-            authorName: author?.name || entry.authorName || '출제자',
-            authorAvatar: author?.avatar || '',
-          };
-        }
-        const res = G2_RESERVE_ITEMS[entry.reserveIdx % G2_RESERVE_ITEMS.length] || G2_RESERVE_ITEMS[0];
+        const author = entry.authorId ? state.players[entry.authorId] : null;
+        const item = author?.g2Item || null;
         return {
-          id: `g2_r_${entry.reserveIdx}_${idx}`,
-          ...res,
-          image: '',
-          authorId: null,
-          authorName: '파티 허브 예비 출제',
-          authorAvatar: '',
+          id: `g2_r_${idx}`,
+          title: item?.title || entry.fallbackTitle || `비밀 물건 #${idx + 1}`,
+          price: Math.max(100, Number(item?.price || entry.fallbackPrice || 10000)),
+          hint: item?.hint || entry.fallbackHint || '',
+          image: item?.image || '',
+          icon: item?.icon || '🛍️',
+          accent: item?.accent || '#00f0ff',
+          bg: item?.bg || '#0d1e33',
+          subtitle: item?.subtitle || 'SECRET ITEM',
+          authorId: entry.authorId || null,
+          authorName: author?.name || entry.authorName || '익명 출제자',
+          authorAvatar: author?.avatar || '',
         };
       });
     }
 
     function getG2AutoHintText(item) {
-      if (item?.hint && item.hint.trim()) return item.hint.trim();
-      const price = Math.max(100, Number(item?.price || 1000));
-      const digits = String(Math.round(price)).length;
-      return `출제자 힌트 미입력 · 자동 힌트: 가격은 총 ${digits}자리 숫자입니다!`;
+      if (!item) return '힌트 없음';
+      if (item.hint && item.hint.trim()) return item.hint.trim();
+      const p = Math.max(100, Math.round(Number(item.price) || 0));
+      const digits = String(p).length;
+      const unitBase = Math.pow(10, Math.max(2, digits - 1));
+      const approx = Math.floor(p / unitBase) * unitBase;
+      return `실제 가격은 ${digits}자리 숫자 (${numberToKoreanWords(approx)}대)`;
+    }
+
+    function getG2TierForError(absErrPct) {
+      if (absErrPct <= 0.0001) return G2_SCORE_TIERS[0];
+      for (let i = 1; i < G2_SCORE_TIERS.length; i++) {
+        if (absErrPct <= G2_SCORE_TIERS[i].maxErr) return G2_SCORE_TIERS[i];
+      }
+      return G2_SCORE_TIERS[G2_SCORE_TIERS.length - 1];
     }
 
     function evaluateG2Round(rIdx) {
       const items = getActiveG2Items(state.room);
-      const item = items[rIdx];
+      const item = items[rIdx] || null;
       const list = getPlayersList();
-      if (!item) return { rIdx, item: null, entries: [], byPlayer: {}, soloWinnerId: null, outlierIds: [] };
-
       const byPlayer = {};
       const submittedEntries = [];
 
+      if (!item) {
+        return { rIdx, item: null, byPlayer, spectrum: [], ranked: [], soloWinnerId: null, outlierId: null };
+      }
+
+      const actual = Math.max(1, Number(item.price) || 1);
       for (const p of list) {
         if (item.authorId && p.id === item.authorId) {
-          byPlayer[p.id] = { isAuthor: true, submitted: false, points: 0, basePoints: 0, soloBonus: 0 };
+          byPlayer[p.id] = {
+            playerId: p.id,
+            player: p,
+            isAuthor: true,
+            submitted: false,
+            guess: 0,
+            absErrPct: 0,
+            signedErrPct: 0,
+            basePoints: 0,
+            soloBonus: 0,
+            points: 0,
+            tierLabel: '출제자',
+            isOutlier: false,
+          };
           continue;
         }
         const g = p.g2Guesses?.[rIdx];
-        if (!g || g.price === undefined || g.price === null) {
-          byPlayer[p.id] = { isAuthor: false, submitted: false, points: 0, basePoints: 0, soloBonus: 0 };
+        if (!g || !g.price) {
+          byPlayer[p.id] = {
+            playerId: p.id,
+            player: p,
+            isAuthor: false,
+            submitted: false,
+            guess: 0,
+            absErrPct: Infinity,
+            signedErrPct: 0,
+            basePoints: 0,
+            soloBonus: 0,
+            points: 0,
+            tierLabel: '미제출',
+            isOutlier: false,
+          };
           continue;
         }
-        const calc = getG2ScoreFromError(g.price, item.price);
+        const guess = Number(g.price);
+        const signedErrPct = ((guess - actual) / actual) * 100;
+        const absErrPct = Math.abs(signedErrPct);
+        const tier = getG2TierForError(absErrPct);
         const rec = {
           playerId: p.id,
           player: p,
           isAuthor: false,
           submitted: true,
-          ...calc,
+          guess,
+          lockedAt: Number(g.lockedAt || 0),
+          absErrPct,
+          signedErrPct,
+          basePoints: tier.points,
           soloBonus: 0,
-          points: calc.basePoints,
+          points: tier.points,
+          tierLabel: tier.label,
+          tierColor: tier.color,
           isOutlier: false,
         };
         byPlayer[p.id] = rec;
         submittedEntries.push(rec);
       }
 
-      // 단독 1등 근접 보너스 (+1점): 최소 오차 기록자가 정확히 1명일 때만 지급
-      let soloWinnerId = null;
-      if (submittedEntries.length >= 2) {
-        const minErr = Math.min(...submittedEntries.map((e) => e.absErrPct));
-        const closest = submittedEntries.filter((e) => Math.abs(e.absErrPct - minErr) < 1e-6);
-        if (closest.length === 1) {
-          soloWinnerId = closest[0].playerId;
-          closest[0].soloBonus = G2_SOLO_FIRST_BONUS;
-          closest[0].points = closest[0].basePoints + G2_SOLO_FIRST_BONUS;
-        }
-      }
-
-      // 물가 파괴자 배지 (가장 큰 오차율)
-      const outlierIds = [];
-      if (submittedEntries.length >= 2) {
-        const maxErr = Math.max(...submittedEntries.map((e) => e.absErrPct));
-        if (maxErr > 0) {
-          submittedEntries.forEach((e) => {
-            if (Math.abs(e.absErrPct - maxErr) < 1e-6) {
-              e.isOutlier = true;
-              outlierIds.push(e.playerId);
-            }
-          });
-        }
-      }
-
-      // 1등(가장 근접) 순 정렬
-      const rankedEntries = [...submittedEntries].sort((a, b) => {
-        if (a.absErrPct !== b.absErrPct) return a.absErrPct - b.absErrPct;
-        return a.absDiff - b.absDiff;
-      });
       // 최저가 -> 최고가 스펙트럼 정렬
-      const spectrumEntries = [...submittedEntries].sort((a, b) => a.guess - b.guess);
+      const spectrum = [...submittedEntries].sort((a, b) => a.guess - b.guess);
+      // 오차율 최소(가장 근접) -> 제출 빠른 순 정렬
+      const ranked = [...submittedEntries].sort((a, b) => {
+        if (Math.abs(a.absErrPct - b.absErrPct) > 1e-6) return a.absErrPct - b.absErrPct;
+        return a.lockedAt - b.lockedAt;
+      });
 
-      return { rIdx, item, entries: rankedEntries, spectrumEntries, byPlayer, soloWinnerId, outlierIds };
+      // 단독 1등 근접 보너스 (+1점): 60% 이내이면서 2등과 오차율이 엄격히 다를 때
+      let soloWinnerId = null;
+      if (ranked.length >= 2 && ranked[0].basePoints > 0 && Math.abs(ranked[0].absErrPct - ranked[1].absErrPct) > 1e-4) {
+        soloWinnerId = ranked[0].playerId;
+        ranked[0].soloBonus = G2_SOLO_FIRST_BONUS;
+        ranked[0].points = ranked[0].basePoints + G2_SOLO_FIRST_BONUS;
+      } else if (ranked.length === 1 && ranked[0].basePoints > 0) {
+        soloWinnerId = ranked[0].playerId;
+        ranked[0].soloBonus = G2_SOLO_FIRST_BONUS;
+        ranked[0].points = ranked[0].basePoints + G2_SOLO_FIRST_BONUS;
+      }
+
+      // 물가 파괴자 (가장 크게 빗나간 1명)
+      let outlierId = null;
+      if (ranked.length >= 2) {
+        const worst = ranked[ranked.length - 1];
+        if (worst.absErrPct > 0) {
+          outlierId = worst.playerId;
+          worst.isOutlier = true;
+        }
+      }
+
+      return { rIdx, item, byPlayer, spectrum, ranked, soloWinnerId, outlierId };
     }
 
     function getPlayerGame2PointsUpTo(playerId, maxRoundIdx) {
@@ -1093,7 +1201,7 @@
           guessCount: 0,
           sumAbsErr: 0,
           sumSignedErr: 0,
-          maxSingleErr: 0,
+          maxSingleErr: -1,
           avgAbsErr: null,
           avgSignedErr: null,
         };
@@ -1120,45 +1228,41 @@
         }
       }
 
-      const activePlayers = list.filter((p) => stats[p.id].guessCount > 0);
+      const active = list.filter((p) => stats[p.id].guessCount > 0);
 
-      // 1. 인간 바코드 (평균 오차율 최소)
+      // 1. 인간 바코드 (평균 절대 오차율 최저)
       let barcodeWinners = [];
-      if (activePlayers.length > 0) {
-        const bestMin = Math.min(...activePlayers.map((p) => stats[p.id].avgAbsErr));
-        barcodeWinners = activePlayers.filter((p) => Math.abs(stats[p.id].avgAbsErr - bestMin) < 1e-4);
+      if (active.length > 0) {
+        const best = Math.min(...active.map((p) => stats[p.id].avgAbsErr));
+        barcodeWinners = active.filter((p) => Math.abs(stats[p.id].avgAbsErr - best) < 1e-4);
       }
 
-      // 2. 재벌의 시선 (평균 상향 편차 최고, > 0)
-      let richWinners = [];
-      const overEstimators = activePlayers.filter((p) => stats[p.id].avgSignedErr > 0);
-      if (overEstimators.length > 0) {
-        const bestHigh = Math.max(...overEstimators.map((p) => stats[p.id].avgSignedErr));
-        richWinners = overEstimators.filter((p) => Math.abs(stats[p.id].avgSignedErr - bestHigh) < 1e-4);
+      // 2. 재벌의 시선 (평균 부호 오차율 최고 · 실제보다 가장 비싸게 부른 사람)
+      let chaebolWinners = [];
+      if (active.length > 0) {
+        const best = Math.max(...active.map((p) => stats[p.id].avgSignedErr));
+        if (best > 0) chaebolWinners = active.filter((p) => Math.abs(stats[p.id].avgSignedErr - best) < 1e-4);
       }
 
-      // 3. 극강의 짠돌이 (평균 하향 편차 최저, < 0)
-      let stingyWinners = [];
-      const underEstimators = activePlayers.filter((p) => stats[p.id].avgSignedErr < 0);
-      if (underEstimators.length > 0) {
-        const bestLow = Math.min(...underEstimators.map((p) => stats[p.id].avgSignedErr));
-        stingyWinners = underEstimators.filter((p) => Math.abs(stats[p.id].avgSignedErr - bestLow) < 1e-4);
+      // 3. 극강의 짠돌이 (평균 부호 오차율 최저 · 실제보다 가장 싸게 부른 사람)
+      let frugalWinners = [];
+      if (active.length > 0) {
+        const best = Math.min(...active.map((p) => stats[p.id].avgSignedErr));
+        if (best < 0) frugalWinners = active.filter((p) => Math.abs(stats[p.id].avgSignedErr - best) < 1e-4);
       }
 
-      // 4. 화성에서 온 물가 (단일 라운드 최대 오차율)
+      // 4. 화성에서 온 물가 (단일 라운드 최대 오차율 기록자)
       let marsWinners = [];
-      if (activePlayers.length > 0) {
-        const worstErr = Math.max(...activePlayers.map((p) => stats[p.id].maxSingleErr));
-        if (worstErr > 0) {
-          marsWinners = activePlayers.filter((p) => Math.abs(stats[p.id].maxSingleErr - worstErr) < 1e-4);
-        }
+      if (active.length > 0) {
+        const best = Math.max(...active.map((p) => stats[p.id].maxSingleErr));
+        if (best > 0) marsWinners = active.filter((p) => Math.abs(stats[p.id].maxSingleErr - best) < 1e-4);
       }
 
       const awardsList = [
-        { key: 'barcode', icon: '🎯', title: '인간 바코드', desc: '평균 오차율이 가장 낮은 가격 스나이퍼', winners: barcodeWinners },
-        { key: 'rich', icon: '💎', title: '재벌의 시선', desc: '실제 가격보다 평균적으로 가장 높게 부름', winners: richWinners },
-        { key: 'stingy', icon: '🪙', title: '극강의 짠돌이', desc: '실제 가격보다 평균적으로 가장 낮게 부름', winners: stingyWinners },
-        { key: 'mars', icon: '🚀', title: '화성에서 온 물가', desc: '단일 라운드 역대급 최대 오차율 기록!', winners: marsWinners },
+        { key: 'barcode', icon: '🎯', title: '인간 바코드', desc: '전체 평균 오차율 가장 낮은 물가 달인', winners: barcodeWinners },
+        { key: 'chaebol', icon: '💎', title: '재벌의 시선', desc: '실제 가격보다 가장 비싸게 부른 큰손', winners: chaebolWinners },
+        { key: 'frugal', icon: '🪙', title: '극강의 짠돌이', desc: '실제 가격보다 가장 낮게 부른 알뜰파', winners: frugalWinners },
+        { key: 'mars', icon: '🚀', title: '화성에서 온 물가', desc: '단일 라운드 역대급 최대 오차율 기록', winners: marsWinners },
       ];
 
       for (const aw of awardsList) {
@@ -1168,6 +1272,293 @@
       }
 
       return { roundEvals, stats, awardsList };
+    }
+
+    // -------------------------------------------------------------------------
+    // Game 3 (AI 화백 대결 - 그림 그리기) Word Pool, Scoring & Award Engine
+    // -------------------------------------------------------------------------
+    function getStoredGeminiApiKey() {
+      try { return (localStorage.getItem(LS_GEMINI_API_KEY) || '').trim(); } catch (_) { return ''; }
+    }
+
+    function saveStoredGeminiApiKey(key) {
+      try {
+        const clean = (key || '').trim();
+        if (clean) localStorage.setItem(LS_GEMINI_API_KEY, clean);
+        else localStorage.removeItem(LS_GEMINI_API_KEY);
+      } catch (_) {}
+    }
+
+    function pickRandomG3Words(count = 6) {
+      const pool = [...G3_WORD_POOL];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      return pool.slice(0, count);
+    }
+
+    function getActiveG3Words(room = state.room) {
+      if (room?.isPractice) return G3_PRACTICE_WORDS;
+      if (Array.isArray(room?.g3Words) && room.g3Words.length > 0) return room.g3Words;
+      return G3_WORD_POOL.slice(0, 6);
+    }
+
+    // 순위(1-based) 기준 점수 환산
+    function getG3PointsForRank(rank) {
+      if (!rank || rank < 1) return 0;
+      const idx = Math.min(G3_RANK_POINTS.length - 1, rank - 1);
+      return G3_RANK_POINTS[idx] || 0;
+    }
+
+    // 방 문서에 저장된 라운드별 심사 결과(g3Results[rIdx])를 기반으로 순위·점수 계산
+    function evaluateG3Round(rIdx) {
+      const words = getActiveG3Words(state.room);
+      const wordObj = words[rIdx] || { word: '자유 주제', category: '기타', emoji: '🎨' };
+      const list = getPlayersList();
+      const savedRes = state.room?.g3Results?.[rIdx] || null;
+      const mode = savedRes?.mode || 'ai'; // 'ai' | 'vote'
+      const rawMap = savedRes?.scores || {};
+
+      const entries = [];
+      const byPlayer = {};
+
+      for (const p of list) {
+        const drawing = p.g3Drawings?.[rIdx];
+        const judge = rawMap[p.id];
+        if (!drawing || !drawing.image) {
+          byPlayer[p.id] = {
+            playerId: p.id,
+            player: p,
+            submitted: false,
+            image: '',
+            aiScore: 0,
+            comment: '시간 내 그림을 제출하지 못했습니다.',
+            rank: list.length,
+            basePoints: 0,
+            masterpieceBonus: 0,
+            points: 0,
+            durationMs: G3_DRAW_DURATION_SEC * 1000,
+            colorsUsed: 0,
+          };
+          continue;
+        }
+        const aiScore = Math.max(0, Math.min(100, Math.round(Number(judge?.score ?? 0))));
+        const comment = String(judge?.comment || (mode === 'vote' ? '익명 투표 심사 완료' : 'AI 심사 완료'));
+        const rec = {
+          playerId: p.id,
+          player: p,
+          submitted: true,
+          image: drawing.image,
+          aiScore,
+          comment,
+          votes: Number(judge?.votes || 0),
+          durationMs: Number(drawing.durationMs || G3_DRAW_DURATION_SEC * 1000),
+          colorsUsed: Number(drawing.colorsUsed || 1),
+          rank: 1,
+          basePoints: 0,
+          masterpieceBonus: 0,
+          points: 0,
+        };
+        entries.push(rec);
+        byPlayer[p.id] = rec;
+      }
+
+      // 높은 점수 -> 동점 시 더 빨리 제출한 순 정렬
+      const rankedEntries = [...entries].sort((a, b) => {
+        if (b.aiScore !== a.aiScore) return b.aiScore - a.aiScore;
+        return a.durationMs - b.durationMs;
+      });
+
+      // 동점 공동 순위 부여 및 점수 계산
+      let prevScore = -1;
+      let prevRank = 1;
+      rankedEntries.forEach((e, idx) => {
+        const rank = (idx > 0 && e.aiScore === prevScore) ? prevRank : (idx + 1);
+        prevScore = e.aiScore;
+        prevRank = rank;
+        e.rank = rank;
+        e.basePoints = getG3PointsForRank(rank);
+        e.masterpieceBonus = (mode === 'ai' && e.aiScore >= 90) ? G3_MASTERPIECE_BONUS : 0;
+        e.points = e.basePoints + e.masterpieceBonus;
+      });
+
+      // 꼴찌(최하위) -> 1등 역순 전시 배열
+      const reverseExhibition = [...rankedEntries].reverse();
+
+      return { rIdx, wordObj, mode, judged: !!savedRes, entries: rankedEntries, reverseExhibition, byPlayer };
+    }
+
+    function getPlayerGame3PointsUpTo(playerId, maxRoundIdx) {
+      let sum = 0;
+      for (let i = 0; i <= maxRoundIdx; i++) {
+        const ev = evaluateG3Round(i);
+        sum += ev.byPlayer[playerId]?.points || 0;
+      }
+      return sum;
+    }
+
+    function computeFullGame3Summary() {
+      const list = getPlayersList();
+      const words = getActiveG3Words(state.room);
+      const roundEvals = words.map((_, i) => evaluateG3Round(i));
+      const stats = {};
+
+      for (const p of list) {
+        stats[p.id] = {
+          player: p,
+          purePoints: 0,
+          awardBonus: 0,
+          submitCount: 0,
+          sumScore: 0,
+          sumDurationMs: 0,
+          sumColors: 0,
+          avgScore: null,
+          avgDurationMs: null,
+          avgColors: null,
+        };
+      }
+
+      for (const ev of roundEvals) {
+        for (const p of list) {
+          const res = ev.byPlayer[p.id];
+          if (!res || !res.submitted) continue;
+          const st = stats[p.id];
+          st.purePoints += res.points;
+          st.submitCount++;
+          st.sumScore += res.aiScore;
+          st.sumDurationMs += res.durationMs;
+          st.sumColors += res.colorsUsed;
+        }
+      }
+
+      for (const p of list) {
+        const st = stats[p.id];
+        if (st.submitCount > 0) {
+          st.avgScore = st.sumScore / st.submitCount;
+          st.avgDurationMs = st.sumDurationMs / st.submitCount;
+          st.avgColors = st.sumColors / st.submitCount;
+        }
+      }
+
+      const active = list.filter((p) => stats[p.id].submitCount > 0);
+
+      // 1. 연말의 피카소 (평균 점수 최고)
+      let picassoWinners = [];
+      if (active.length > 0) {
+        const best = Math.max(...active.map((p) => stats[p.id].avgScore));
+        picassoWinners = active.filter((p) => Math.abs(stats[p.id].avgScore - best) < 1e-4);
+      }
+
+      // 2. 추상화의 거장 (평균 점수 최저 - 웃음 담당!)
+      let abstractWinners = [];
+      if (active.length > 0) {
+        const worst = Math.min(...active.map((p) => stats[p.id].avgScore));
+        abstractWinners = active.filter((p) => Math.abs(stats[p.id].avgScore - worst) < 1e-4);
+      }
+
+      // 3. 스피드 화백 (평균 제출 시간 최단 1위)
+      let speedWinners = [];
+      if (active.length > 0) {
+        const fastest = Math.min(...active.map((p) => stats[p.id].avgDurationMs));
+        speedWinners = active.filter((p) => Math.abs(stats[p.id].avgDurationMs - fastest) < 50);
+      }
+
+      // 4. 색채의 마술사 (평균 사용 색상 수 최다 1위)
+      let colorWinners = [];
+      if (active.length > 0) {
+        const mostColors = Math.max(...active.map((p) => stats[p.id].avgColors));
+        if (mostColors > 1) {
+          colorWinners = active.filter((p) => Math.abs(stats[p.id].avgColors - mostColors) < 1e-4);
+        }
+      }
+
+      const awardsList = [
+        { key: 'picasso', icon: '🎨', title: '연말의 피카소', desc: '전체 라운드 평균 점수 최고 화백', winners: picassoWinners },
+        { key: 'abstract', icon: '🖼️', title: '추상화의 거장', desc: '전체 라운드 평균 점수 최저 (전위 예술!)', winners: abstractWinners },
+        { key: 'speed', icon: '⚡', title: '스피드 화백', desc: '가장 빠르게 붓을 내려놓은 번개 손', winners: speedWinners },
+        { key: 'colorist', icon: '🌈', title: '색채의 마술사', desc: '가장 다양한 색상을 활용한 컬러 장인', winners: colorWinners },
+      ];
+
+      for (const aw of awardsList) {
+        for (const w of aw.winners) {
+          if (stats[w.id]) stats[w.id].awardBonus += AWARD_BONUS_POINT;
+        }
+      }
+
+      return { roundEvals, stats, awardsList };
+    }
+
+    // 테스트용 봇 절차적 낙서 생성기 (제시어 이모지 없이 순수 선·도형으로 재미있는 손그림 흉내)
+    function createBotG3DrawingDataUrl(word, seedIdx = 0) {
+      const c = document.createElement('canvas');
+      c.width = 300;
+      c.height = 300;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 300, 300);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const colorCount = 2 + (seedIdx % 4);
+      const colors = [];
+      for (let i = 0; i < colorCount; i++) {
+        colors.push(G3_PALETTE[(seedIdx * 2 + i) % G3_PALETTE.length].hex);
+      }
+
+      // 봇마다 실력 편차(잘 그리는 봇 vs 추상화 봇)를 주어 재미있게 채점되도록 구성
+      const skill = (seedIdx % 5);
+      ctx.strokeStyle = colors[0];
+      ctx.lineWidth = 6;
+      const jitter = () => (Math.random() - 0.5) * (skill === 0 ? 34 : 10);
+
+      if (word.includes('고양이') || word.includes('강아지') || word.includes('토끼') || word.includes('판다')) {
+        // 동물 얼굴 + 귀 + 수염
+        ctx.beginPath();
+        ctx.arc(150 + jitter(), 165 + jitter(), 62, 0, Math.PI * 2);
+        ctx.stroke();
+        // 귀
+        ctx.beginPath();
+        ctx.moveTo(104, 124); ctx.lineTo(92 + jitter(), 64 + jitter()); ctx.lineTo(138, 108);
+        ctx.moveTo(196, 124); ctx.lineTo(208 + jitter(), 64 + jitter()); ctx.lineTo(162, 108);
+        ctx.stroke();
+        // 눈·코·수염
+        ctx.fillStyle = colors[1 % colors.length];
+        ctx.beginPath(); ctx.arc(128, 152, 7, 0, Math.PI * 2); ctx.arc(172, 152, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = colors[2 % colors.length];
+        ctx.beginPath();
+        ctx.moveTo(95, 172); ctx.lineTo(54, 166);
+        ctx.moveTo(95, 184); ctx.lineTo(56, 192);
+        ctx.moveTo(205, 172); ctx.lineTo(246, 166);
+        ctx.moveTo(205, 184); ctx.lineTo(244, 192);
+        ctx.stroke();
+      } else if (word.includes('트리') || word.includes('눈사람') || word.includes('산타') || word.includes('우산')) {
+        ctx.strokeStyle = colors[0];
+        ctx.beginPath();
+        ctx.moveTo(150, 48 + jitter()); ctx.lineTo(72, 224); ctx.lineTo(228, 224); ctx.closePath();
+        ctx.stroke();
+        ctx.strokeStyle = colors[1 % colors.length];
+        ctx.beginPath();
+        ctx.arc(150, 120, 36 + jitter() * 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // 일반적인 사물/음식 스케치 (실력 편차 반영)
+        ctx.beginPath();
+        ctx.ellipse(150 + jitter(), 155 + jitter(), 72, 54, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 4 + skill; k++) {
+          ctx.strokeStyle = colors[k % colors.length];
+          ctx.lineWidth = 4 + (k % 3) * 2;
+          ctx.beginPath();
+          const sx = 80 + Math.random() * 140;
+          const sy = 80 + Math.random() * 140;
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(150 + jitter() * 2, 150 + jitter() * 2, 75 + Math.random() * 150, 75 + Math.random() * 150);
+          ctx.stroke();
+        }
+      }
+
+      return { image: c.toDataURL('image/jpeg', 0.65), colorsUsed: colorCount };
     }
 
     // =========================================================================
@@ -1242,6 +1633,24 @@
       handlePlayersUpdated();
     }
 
+    // 3번 게임 시작 시 기존 그림 및 투표 기록 완전 초기화
+    async function resetPlayerG3DataDoc(playerId) {
+      const payload = { g3Drawings: {}, g3Votes: {} };
+      const fields = ['g3Drawings', 'g3Votes'];
+      if (connectionMode === 'live' && db && state.roomCode) {
+        try {
+          await setDoc(doc(db, 'rooms', state.roomCode, 'players', playerId), payload, { mergeFields: fields });
+          return;
+        } catch (err) {
+          markLocalFallback(err);
+        }
+      }
+      if (state.players[playerId]) {
+        state.players[playerId] = { ...state.players[playerId], ...payload };
+      }
+      handlePlayersUpdated();
+    }
+
     async function removePlayerDoc(playerId) {
       if (connectionMode === 'live' && db && state.roomCode) {
         try {
@@ -1298,6 +1707,7 @@
       const prevRevealDone = state.room?.revealDone;
       const prevPractice = state.room?.isPractice;
       const prevG2Stage = state.room?.g2RevealStage;
+      const prevG3RevealAllDone = state.room?.g3RevealAllDone;
       state.room = newRoom;
 
       // 라운드/단계/모드 변경 시 드래프트 및 공개 상태 초기화
@@ -1306,6 +1716,14 @@
         state.revealRoundKey = '';
         state.revealOrder = [];
         state.revealShownCount = 0;
+      }
+      if (state.room.phase !== 'g2_reveal' && state.g2CountupRaf) {
+        cancelAnimationFrame(state.g2CountupRaf);
+        state.g2CountupRaf = null;
+      }
+      if (state.room.phase !== 'g3_reveal' && state.g3RevealAutoTimer) {
+        clearInterval(state.g3RevealAutoTimer);
+        state.g3RevealAutoTimer = null;
       }
       if (state.room.phase !== 'g2_reveal' && state.g2CountupRaf) {
         cancelAnimationFrame(state.g2CountupRaf);
@@ -1339,10 +1757,23 @@
         state.g2HostDraftPrice = '';
       }
 
-      // 결과 공개 애니메이션 시작 (방장 화면 - 1번 게임)
+      // 3번 게임 라운드 전환 시 드래프트 및 자동제출 키 초기화
+      if (state.room.phase === 'g3_draw' && (prevPhase !== 'g3_draw' || prevRound !== state.room.roundIndex || prevPractice !== state.room.isPractice)) {
+        state.g3AutoSubmittedKey = '';
+        state.g3JudgingError = '';
+        resetDrawingPadState('player');
+        resetDrawingPadState('host');
+      }
+      if (state.room.phase === 'g3_vote' && (prevPhase !== 'g3_vote' || prevRound !== state.room.roundIndex || prevPractice !== state.room.isPractice)) {
+        state.g3VoteDraft = '';
+        state.g3HostVoteDraft = '';
+      }
+
+      // 1번 게임 결과 공개 애니메이션 시작 (방장 화면)
       if (state.role === 'host' && state.room.phase === 'reveal' && !state.room.revealDone) {
-        const expectedKey = getCurrentRevealKey(state.room);
-        if (state.revealRoundKey !== expectedKey || (state.revealOrder.length === 0 && !state.revealTimer)) {
+        const curKey = getCurrentRevealKey(state.room);
+        const playersReady = getPlayersList().length > 0;
+        if (playersReady && (state.revealRoundKey !== curKey || (state.revealOrder.length === 0 && !state.revealTimer))) {
           startHostRevealSequence();
         }
       }
@@ -1357,14 +1788,19 @@
         playG2PersonalResultSoundIfNeeded();
       }
 
+      // 3번 게임 전체 전시 완료 시 참가자 개인 결과 효과음
+      if (state.room.phase === 'g3_reveal' && state.room.g3RevealAllDone && !prevG3RevealAllDone) {
+        playG3PersonalResultSoundIfNeeded();
+      }
+
       renderFull();
       updateOpenModals();
 
-      // 2번 게임 Stage 2(정답 카운트업) 애니메이션 시작 (방장 화면)
-      if (state.role === 'host' && state.room.phase === 'g2_reveal' && state.room.g2RevealStage === 2) {
-        const cKey = `${state.roomCode}_${state.room.isPractice ? 'p' : 'm'}_${state.room.roundIndex}`;
+      // 2번 게임 Stage 2 진입 시 실제 가격 카운트업 애니메이션 시작 (DOM 렌더 직후)
+      if (state.room.phase === 'g2_reveal' && state.room.g2RevealStage === 2) {
+        const cKey = `g2c_${state.roomCode}_${state.room.isPractice ? 'p' : 'm'}_${state.room.roundIndex}`;
         if (state.g2CountupKey !== cKey) {
-          startG2CountupSequence(cKey);
+          requestAnimationFrame(() => startG2CountupSequence(cKey));
         }
       }
     }
@@ -1383,14 +1819,15 @@
         try { localStorage.removeItem(LS_HOST_PLAYER); } catch (_) {}
       }
 
-      // 방장이 reveal 단계에서 players 목록이 뒤늦게 도착한 경우 시퀀스 자동 시작
+      // 1번 게임 reveal 단계인데 플레이어 스냅샷이 늦게 도착해 공개 시퀀스가 미시작 상태라면 시작
       if (state.role === 'host' && state.room?.phase === 'reveal' && !state.room.revealDone) {
-        if (state.revealOrder.length === 0 && !state.revealTimer && getPlayersList().length > 0) {
+        const curKey = getCurrentRevealKey(state.room);
+        if (getPlayersList().length > 0 && state.revealRoundKey !== curKey && !state.revealTimer) {
           startHostRevealSequence();
         }
       }
 
-      // 배팅 단계(1번 게임)에서는 전체 화면 재렌더링 금지 -> 타이머 깨짐 완벽 방지!
+      // 1번 게임 배팅 단계: 타이머 깨짐 방지 부분 DOM 업데이트
       if (state.role === 'host' && state.room?.phase === 'betting') {
         updateHostBettingPartial();
         updateOpenModals();
@@ -1404,11 +1841,10 @@
         if (lockedNow !== showingLocked) {
           renderFull();
         }
-        updateOpenModals();
         return;
       }
 
-      // 2번 게임 비밀 출제 단계: 참가자 입력 중 포커스/사진 날아감 방지!
+      // 2번 게임 비밀 출제 단계: 참가자가 입력 중일 때 리렌더 방지
       if (state.role === 'host' && state.room?.phase === 'g2_submit') {
         updateHostG2SubmitPartial();
         updateOpenModals();
@@ -1425,7 +1861,7 @@
         return;
       }
 
-      // 2번 게임 90초 예상가 입력 단계: 타이머 깨짐 & 모바일 키보드 끊김 완벽 방지!
+      // 2번 게임 90초 예상가 입력 단계: 타이머 & 입력값 보호
       if (state.role === 'host' && state.room?.phase === 'g2_guess') {
         updateHostG2GuessPartial();
         updateOpenModals();
@@ -1436,10 +1872,46 @@
         const me = state.players[state.playerId];
         const rIdx = state.room.roundIndex;
         const lockedNow = !!me?.g2Guesses?.[rIdx];
-        const showingLocked = !!document.getElementById('player-g2-locked-card');
         const pokerNow = !!me?.g2PokerFace?.[rIdx];
+        const showingLocked = !!document.getElementById('player-g2-locked-card');
         const showingPokerDone = !!document.getElementById('player-g2-poker-done');
         if (lockedNow !== showingLocked || pokerNow !== showingPokerDone) {
+          renderFull();
+        }
+        return;
+      }
+
+      // 3번 게임 60초 그리기 단계: 그림판 캔버스 & 타이머 보호! (절대 전체 리렌더 금지)
+      if (state.role === 'host' && state.room?.phase === 'g3_draw') {
+        updateHostG3DrawPartial();
+        updateOpenModals();
+        return;
+      }
+      if (state.role === 'player' && state.room?.phase === 'g3_draw') {
+        updatePlayerTopBadgePartial();
+        const me = state.players[state.playerId];
+        const rIdx = state.room.roundIndex;
+        const lockedNow = !!me?.g3Drawings?.[rIdx];
+        const showingLocked = !!document.getElementById('player-g3-locked-card');
+        if (lockedNow !== showingLocked) {
+          renderFull();
+        }
+        return;
+      }
+
+      // 3번 게임 비상 익명 투표 단계: 선택 상태 유지용 부분 업데이트
+      if (state.role === 'host' && state.room?.phase === 'g3_vote') {
+        updateHostG3VotePartial();
+        updateOpenModals();
+        return;
+      }
+      if (state.role === 'player' && state.room?.phase === 'g3_vote') {
+        updatePlayerTopBadgePartial();
+        const me = state.players[state.playerId];
+        const rIdx = state.room.roundIndex;
+        const votedNow = !!me?.g3Votes?.[rIdx];
+        const showingVoted = !!document.getElementById('player-g3-vote-locked');
+        if (votedNow !== showingVoted) {
           renderFull();
         }
         return;
@@ -1786,9 +2258,11 @@
     async function backToLobby() {
       if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
       if (state.g2SettleAutoTimer) { clearInterval(state.g2SettleAutoTimer); state.g2SettleAutoTimer = null; }
+      if (state.g3SettleAutoTimer) { clearInterval(state.g3SettleAutoTimer); state.g3SettleAutoTimer = null; }
+      if (state.g3RevealAutoTimer) { clearInterval(state.g3RevealAutoTimer); state.g3RevealAutoTimer = null; }
       if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
       if (state.g2CountupRaf) { cancelAnimationFrame(state.g2CountupRaf); state.g2CountupRaf = null; }
-      await writeRoomMeta({ isPractice: false, phase: 'lobby', phaseEndAt: 0, revealDone: false, g2RevealStage: 0, g2HintVisible: false });
+      await writeRoomMeta({ isPractice: false, phase: 'lobby', phaseEndAt: 0, revealDone: false, g2RevealStage: 0, g2HintVisible: false, g3RevealAllDone: false });
     }
 
     function leaveToLanding() {
@@ -1796,6 +2270,8 @@
       if (state.revealTimer) { clearInterval(state.revealTimer); state.revealTimer = null; }
       if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
       if (state.g2SettleAutoTimer) { clearInterval(state.g2SettleAutoTimer); state.g2SettleAutoTimer = null; }
+      if (state.g3SettleAutoTimer) { clearInterval(state.g3SettleAutoTimer); state.g3SettleAutoTimer = null; }
+      if (state.g3RevealAutoTimer) { clearInterval(state.g3RevealAutoTimer); state.g3RevealAutoTimer = null; }
       if (state.g2CountupRaf) { cancelAnimationFrame(state.g2CountupRaf); state.g2CountupRaf = null; }
       state.role = 'landing';
       state.roomCode = '';
@@ -2185,6 +2661,450 @@
       showToast('2번 게임 점수(G2)와 어워드 보너스(+3점)가 실시간 누적 순위표에 반영되었습니다!', 'success');
     }
 
+    // -------------------------------------------------------------------------
+    // Game 3 (AI 화백 대결 - 그림 그리기) Host Control & Gemini Vision Judging
+    // -------------------------------------------------------------------------
+    async function startGame3Intro() {
+      const players = getPlayersList();
+      if (players.length < 2) {
+        showToast('최소 2명 이상 입장해야 게임을 시작할 수 있습니다.', 'warn');
+        return;
+      }
+      const words = (Array.isArray(state.room?.g3Words) && state.room.g3Words.length === 6)
+        ? state.room.g3Words
+        : pickRandomG3Words(6);
+      await writeRoomMeta({
+        selectedGame: 3,
+        phase: 'g3_intro',
+        isPractice: false,
+        g3Words: words,
+        phaseEndAt: 0,
+        g3RevealAllDone: false,
+      });
+      sfx.pop();
+    }
+
+    async function rerollG3Words() {
+      const nextWords = pickRandomG3Words(6);
+      await writeRoomMeta({ g3Words: nextWords });
+      sfx.pop();
+      showToast('🎲 6라운드 랜덤 제시어가 새로 뽑혔습니다!', 'success');
+    }
+
+    async function startGame3Rounds(isPractice = false) {
+      const players = getPlayersList();
+      if (players.length < 2) {
+        showToast('최소 2명 이상 입장해야 게임을 시작할 수 있습니다.', 'warn');
+        return;
+      }
+      if (state.g3SettleAutoTimer) { clearInterval(state.g3SettleAutoTimer); state.g3SettleAutoTimer = null; }
+      if (state.g3RevealAutoTimer) { clearInterval(state.g3RevealAutoTimer); state.g3RevealAutoTimer = null; }
+
+      await Promise.all(players.map((p) => resetPlayerG3DataDoc(p.id)));
+      const words = (Array.isArray(state.room?.g3Words) && state.room.g3Words.length === 6)
+        ? state.room.g3Words
+        : pickRandomG3Words(6);
+
+      state.g3JudgingBusy = false;
+      state.g3JudgingError = '';
+      state.g3LastPersonalSoundKey = '';
+      state.g3AutoSubmittedKey = '';
+      state.g3SettleStep = 1;
+      state.g3SettleShowAwards = false;
+
+      // Firestore에서 이전 g3Results 맵 완전 초기화
+      if (connectionMode === 'live' && db && state.roomCode) {
+        try {
+          await setDoc(doc(db, 'rooms', state.roomCode), { g3Results: {} }, { mergeFields: ['g3Results'] });
+        } catch (err) {
+          markLocalFallback(err);
+        }
+      } else if (state.room) {
+        state.room.g3Results = {};
+      }
+
+      const startAt = Date.now();
+      await writeRoomMeta({
+        selectedGame: 3,
+        isPractice: !!isPractice,
+        g3Words: words,
+        phase: 'g3_draw',
+        roundIndex: 0,
+        phaseStartedAt: startAt,
+        phaseEndAt: startAt + G3_DRAW_DURATION_SEC * 1000,
+        g3RevealCount: 0,
+        g3RevealAllDone: false,
+      });
+      sfx.pop();
+      showToast(isPractice ? '🎯 3번 게임 연습 1라운드를 시작합니다! (점수 미반영)' : '🎨 3번 게임 본 게임 6라운드를 시작합니다!', 'success');
+      scheduleBotG3Drawings(0, isPractice, words);
+    }
+
+    function scheduleBotG3Drawings(rIdx, isPractice = false, explicitWords = null) {
+      const words = isPractice ? G3_PRACTICE_WORDS : (explicitWords || getActiveG3Words(state.room));
+      const wordObj = words[rIdx] || { word: '고양이' };
+      const bots = getPlayersList().filter((p) => p.isBot);
+      const startedAt = Date.now();
+      bots.forEach((bot, idx) => {
+        const delay = 1800 + Math.random() * 5200;
+        setTimeout(async () => {
+          if (state.role !== 'host' || !state.room || state.room.phase !== 'g3_draw' || state.room.roundIndex !== rIdx) return;
+          const liveBot = state.players[bot.id];
+          if (!liveBot || liveBot.g3Drawings?.[rIdx]) return;
+          const art = createBotG3DrawingDataUrl(wordObj.word, idx + rIdx * 3);
+          await writePlayerDoc(bot.id, {
+            g3Drawings: {
+              [rIdx]: {
+                image: art.image,
+                colorsUsed: art.colorsUsed,
+                durationMs: Math.round(Date.now() - startedAt),
+                submittedAt: Date.now(),
+              },
+            },
+          }, true);
+        }, delay);
+      });
+    }
+
+    async function forceG3JudgingPhase() {
+      if (!state.room || state.room.phase !== 'g3_draw') return;
+      state.g3JudgingBusy = false;
+      state.g3JudgingError = '';
+      await writeRoomMeta({ phase: 'g3_judging', phaseEndAt: 0, g3RevealCount: 0, g3RevealAllDone: false });
+      sfx.pop();
+      // 진입 즉시 Gemini AI 심사 자동 실행 (오류 시 화면에서 재시도 또는 익명 투표 전환 가능)
+      setTimeout(() => {
+        if (state.role === 'host' && state.room?.phase === 'g3_judging') {
+          runG3AiJudging();
+        }
+      }, 300);
+    }
+
+    // Gemini Vision API (gemini-3-flash-preview) 호출 with Exponential Backoff
+    async function fetchGeminiWithBackoff(url, payload) {
+      const delays = [1000, 2000, 4000];
+      let lastErr = null;
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (resp.ok) {
+            return await resp.json();
+          }
+          const errText = await resp.text().catch(() => '');
+          // 400/401/403 인증/키 오류는 재시도하지 않고 즉시 반환
+          if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+            throw new Error(`API 인증/요청 오류 (HTTP ${resp.status}): API 키를 확인해 주세요.`);
+          }
+          lastErr = new Error(`HTTP ${resp.status} ${errText.slice(0, 120)}`);
+        } catch (err) {
+          lastErr = err;
+          if (String(err.message || '').includes('API 키')) throw err;
+        }
+        if (attempt < delays.length) {
+          await new Promise((res) => setTimeout(res, delays[attempt]));
+        }
+      }
+      throw lastErr || new Error('AI 서버 응답에 실패했습니다.');
+    }
+
+    async function runG3AiJudging() {
+      if (!state.room || state.room.phase !== 'g3_judging' || state.g3JudgingBusy) return;
+      const rIdx = state.room.roundIndex;
+      const wordObj = getActiveG3Words(state.room)[rIdx] || { word: '자유 주제' };
+      const submitted = getPlayersList().filter((p) => !!p.g3Drawings?.[rIdx]?.image);
+
+      if (submitted.length === 0) {
+        showToast('제출된 그림이 없습니다! 바로 결과 화면으로 이동합니다.', 'warn');
+        await writeRoomMeta({
+          g3Results: { [rIdx]: { mode: 'ai', scores: {} } },
+          phase: 'g3_reveal',
+          g3RevealCount: 0,
+          g3RevealAllDone: true,
+        });
+        return;
+      }
+
+      state.g3JudgingBusy = true;
+      state.g3JudgingError = '';
+      renderFull();
+
+      try {
+        const apiKey = getStoredGeminiApiKey(); // 비어있으면 "" (Canvas 프리뷰 자동 키 지원, Vercel 배포 시 방장 설정 키 사용)
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const parts = [{
+          text: `당신은 한국 연말 파티의 유쾌하고 재치 넘치는 'AI 미술 심사위원'입니다.
+이번 라운드 제시어는 "${wordObj.word}" (${wordObj.category || '사물'}) 입니다.
+아래에 참가자 ${submitted.length}명이 1분 안에 손가락으로 그린 그림들이 순서대로 주어집니다.
+
+[채점 기준]
+1. 제시어("${wordObj.word}")와 얼마나 닮았고 특징을 잘 잡았는지 객관적이고 깐깐하게 0~100점 사이 정수로 채점하세요.
+2. 참가자들 간의 실력 차이를 분명하게 변별력 있게 채점하세요 (동점이 너무 많이 나오지 않도록 세밀하게 점수 부여).
+3. 정말 잘 그린 명작은 90~98점, 알아볼 수 있으면 65~88점, 애매하면 35~64점, 전혀 못 알아보거나 대충 그렸으면 5~34점을 주세요.
+4. 각 그림마다 연말 파티 현장이 빵 터질 수 있는 유쾌한 한국어 한줄 심사평(20~48자 이내)을 작성하세요. 칭찬은 극찬으로, 못 그린 그림은 애정 어린 유쾌한 독설로!
+
+아래 모든 참가자(playerId)를 빠짐없이 JSON 배열로 평가해 주세요.`,
+        }];
+
+        submitted.forEach((p, i) => {
+          const dataUrl = p.g3Drawings[rIdx].image;
+          const commaIdx = dataUrl.indexOf(',');
+          const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+          const mimeMatch = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+          const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+          parts.push({ text: `\n[작품 ${i + 1}] playerId: "${p.id}", 작가 닉네임: "${p.name}"` });
+          parts.push({ inlineData: { mimeType, data: b64 } });
+        });
+
+        const payload = {
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  playerId: { type: 'STRING' },
+                  score: { type: 'INTEGER' },
+                  comment: { type: 'STRING' },
+                },
+                required: ['playerId', 'score', 'comment'],
+              },
+            },
+          },
+        };
+
+        const result = await fetchGeminiWithBackoff(apiUrl, payload);
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error('AI 응답이 비어 있습니다.');
+        const parsed = JSON.parse(rawText);
+        if (!Array.isArray(parsed)) throw new Error('AI 응답 형식이 올바르지 않습니다.');
+
+        const scoresMap = {};
+        parsed.forEach((row) => {
+          if (row && row.playerId) {
+            scoresMap[row.playerId] = {
+              score: Math.max(0, Math.min(100, Math.round(Number(row.score) || 0))),
+              comment: String(row.comment || '심사 완료!').slice(0, 80),
+            };
+          }
+        });
+        // 혹시 AI가 일부 ID를 누락한 경우 방어 보완
+        submitted.forEach((p, idx) => {
+          if (!scoresMap[p.id]) {
+            const fallbackRow = parsed[idx];
+            scoresMap[p.id] = {
+              score: Math.max(0, Math.min(100, Math.round(Number(fallbackRow?.score) || 50))),
+              comment: String(fallbackRow?.comment || '개성 넘치는 터치가 돋보이는 작품이네요!'),
+            };
+          }
+        });
+
+        state.g3JudgingBusy = false;
+        state.g3JudgingError = '';
+        await writeRoomMeta({
+          g3Results: { ...(state.room?.g3Results || {}), [rIdx]: { mode: 'ai', scores: scoresMap } },
+          phase: 'g3_reveal',
+          g3RevealCount: 1, // 꼴찌 작품 1개부터 바로 공개 시작!
+          g3RevealAllDone: submitted.length <= 1,
+        });
+        sfx.drop(1);
+        showToast('🤖 AI 심사 완료! 꼴찌 작품부터 역순 전시회를 시작합니다!', 'success');
+      } catch (err) {
+        console.warn('Gemini AI 채점 오류:', err);
+        state.g3JudgingBusy = false;
+        const hasKey = !!getStoredGeminiApiKey();
+        state.g3JudgingError = hasKey
+          ? `AI 심사 호출 실패: ${err.message || '네트워크 또는 API 키 오류'}`
+          : 'Gemini API 키가 설정되지 않았습니다. 상단 [🤖 AI 키 설정]에 무료 키를 입력하거나, 아래 [🗳️ 익명 블라인드 투표]로 바로 전환할 수 있습니다!';
+        renderFull();
+        showToast('AI 심사에 실패했습니다. API 키를 확인하거나 익명 투표로 전환해 주세요.', 'warn');
+      }
+    }
+
+    // 비상용 익명 블라인드 투표 모드 시작
+    async function startG3BlindVote() {
+      if (!state.room) return;
+      const rIdx = state.room.roundIndex;
+      const submitted = getPlayersList().filter((p) => !!p.g3Drawings?.[rIdx]?.image);
+      if (submitted.length < 2) {
+        showToast('익명 투표는 최소 2개 이상의 그림이 제출되어야 진행할 수 있습니다.', 'warn');
+        return;
+      }
+      // 작품 번호를 랜덤 셔플해 익명 전시 순서 생성
+      const order = submitted.map((p) => p.id);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      state.g3JudgingBusy = false;
+      state.g3JudgingError = '';
+      await writeRoomMeta({
+        phase: 'g3_vote',
+        g3VoteOrder: order,
+        g3RevealCount: 0,
+        g3RevealAllDone: false,
+      });
+      sfx.pop();
+      showToast('🗳️ 익명 블라인드 투표 시작! 작가 이름을 가린 채 가장 잘 그린 작품에 투표하세요!', 'success');
+      scheduleBotG3Votes(rIdx, order);
+    }
+
+    function scheduleBotG3Votes(rIdx, order) {
+      const bots = getPlayersList().filter((p) => p.isBot);
+      bots.forEach((bot) => {
+        const delay = 1000 + Math.random() * 2800;
+        setTimeout(async () => {
+          if (state.role !== 'host' || !state.room || state.room.phase !== 'g3_vote' || state.room.roundIndex !== rIdx) return;
+          const liveBot = state.players[bot.id];
+          if (!liveBot || liveBot.g3Votes?.[rIdx]) return;
+          const candidates = order.filter((id) => id !== bot.id);
+          if (candidates.length === 0) return;
+          const targetId = candidates[Math.floor(Math.random() * candidates.length)];
+          await writePlayerDoc(bot.id, { g3Votes: { [rIdx]: targetId } }, true);
+        }, delay);
+      });
+    }
+
+    async function finishG3BlindVote() {
+      if (!state.room || state.room.phase !== 'g3_vote') return;
+      const rIdx = state.room.roundIndex;
+      const players = getPlayersList();
+      const submitted = players.filter((p) => !!p.g3Drawings?.[rIdx]?.image);
+
+      const voteCounts = {};
+      submitted.forEach((p) => { voteCounts[p.id] = 0; });
+      players.forEach((p) => {
+        const target = p.g3Votes?.[rIdx];
+        if (target && target !== p.id && voteCounts[target] !== undefined) {
+          voteCounts[target]++;
+        }
+      });
+
+      const maxVotes = Math.max(1, ...Object.values(voteCounts));
+      const scoresMap = {};
+      submitted.forEach((p) => {
+        const v = voteCounts[p.id] || 0;
+        const pctScore = Math.round((v / maxVotes) * 95);
+        scoresMap[p.id] = {
+          score: v === 0 ? 15 : Math.max(30, pctScore),
+          votes: v,
+          comment: v > 0 ? `익명 투표에서 동료들의 ${v}표를 휩쓸었습니다! 🗳️` : '아쉽게도 이번 라운드는 0표... 전위 예술로 인정! 😂',
+        };
+      });
+
+      await writeRoomMeta({
+        g3Results: { ...(state.room?.g3Results || {}), [rIdx]: { mode: 'vote', scores: scoresMap } },
+        phase: 'g3_reveal',
+        g3RevealCount: 1,
+        g3RevealAllDone: submitted.length <= 1,
+      });
+      sfx.drop(1);
+      showToast('🗳️ 익명 투표 집계 완료! 꼴찌부터 1등까지 역순 전시회를 시작합니다!', 'success');
+    }
+
+    async function revealNextG3Artwork() {
+      if (!state.room || state.room.phase !== 'g3_reveal') return;
+      const ev = evaluateG3Round(state.room.roundIndex);
+      const total = ev.reverseExhibition.length;
+      const cur = Number(state.room.g3RevealCount || 0);
+      const next = Math.min(total, cur + 1);
+      const done = next >= total;
+      await writeRoomMeta({ g3RevealCount: next, g3RevealAllDone: done });
+      if (done) {
+        if (state.g3RevealAutoTimer) { clearInterval(state.g3RevealAutoTimer); state.g3RevealAutoTimer = null; }
+        sfx.fanfare();
+        confetti.burst(145);
+      } else {
+        sfx.drop(next);
+      }
+    }
+
+    async function revealAllG3Artworks() {
+      if (!state.room || state.room.phase !== 'g3_reveal') return;
+      if (state.g3RevealAutoTimer) { clearInterval(state.g3RevealAutoTimer); state.g3RevealAutoTimer = null; }
+      const ev = evaluateG3Round(state.room.roundIndex);
+      await writeRoomMeta({ g3RevealCount: ev.reverseExhibition.length, g3RevealAllDone: true });
+      sfx.fanfare();
+      confetti.burst(145);
+    }
+
+    function toggleG3RevealAuto() {
+      if (state.g3RevealAutoTimer) {
+        clearInterval(state.g3RevealAutoTimer);
+        state.g3RevealAutoTimer = null;
+        renderFull();
+        return;
+      }
+      renderFull();
+      state.g3RevealAutoTimer = setInterval(async () => {
+        if (!state.room || state.room.phase !== 'g3_reveal' || state.room.g3RevealAllDone) {
+          clearInterval(state.g3RevealAutoTimer);
+          state.g3RevealAutoTimer = null;
+          renderFull();
+          return;
+        }
+        await revealNextG3Artwork();
+      }, 2200);
+    }
+
+    async function nextG3RoundOrSettlement() {
+      if (!state.room) return;
+      if (state.g3RevealAutoTimer) { clearInterval(state.g3RevealAutoTimer); state.g3RevealAutoTimer = null; }
+      const words = getActiveG3Words(state.room);
+      const nextIdx = state.room.roundIndex + 1;
+      if (nextIdx >= words.length) {
+        state.g3SettleStep = 1;
+        state.g3SettleShowAwards = false;
+        const patch = { phase: 'g3_settlement', phaseEndAt: 0, g3RevealAllDone: false };
+        if (!state.room.isPractice) {
+          patch.unlockedGames = Math.max(Number(state.room.unlockedGames || 1), 4);
+        }
+        await writeRoomMeta(patch);
+        sfx.fanfare();
+      } else {
+        const startAt = Date.now();
+        await writeRoomMeta({
+          phase: 'g3_draw',
+          roundIndex: nextIdx,
+          phaseStartedAt: startAt,
+          phaseEndAt: startAt + G3_DRAW_DURATION_SEC * 1000,
+          g3RevealCount: 0,
+          g3RevealAllDone: false,
+        });
+        sfx.pop();
+        scheduleBotG3Drawings(nextIdx, !!state.room.isPractice);
+      }
+    }
+
+    async function syncGame3ScoresToCumulative() {
+      if (state.room?.isPractice) {
+        showToast('연습게임 점수는 실제 누적 순위에 반영되지 않습니다.', 'info');
+        return;
+      }
+      const { stats } = computeFullGame3Summary();
+      for (const p of getPlayersList()) {
+        const st = stats[p.id];
+        if (!st) continue;
+        const nextGameScores = { ...(p.gameScores || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g3: st.purePoints };
+        const nextGameBonuses = { ...(p.gameBonuses || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g3: st.awardBonus };
+        await writePlayerDoc(p.id, { gameScores: nextGameScores, gameBonuses: nextGameBonuses }, true);
+      }
+      if (Number(state.room?.unlockedGames || 1) < 4) {
+        await writeRoomMeta({ unlockedGames: 4 });
+      }
+      state.g3SettleShowAwards = true;
+      confetti.burst(165);
+      sfx.fanfare();
+      renderFull();
+      showToast('3번 게임 점수(G3)와 어워드 보너스(+3점)가 실시간 누적 순위표에 반영되었습니다!', 'success');
+    }
+
     // =========================================================================
     // 9. Player Join & Betting Actions
     // =========================================================================
@@ -2322,6 +3242,69 @@
       sfx.lock();
       renderFull();
       showToast('🤫 포커페이스 완료 도장을 찍었습니다!', 'success');
+    }
+
+    // Game 3 Player Actions (그림 제출 / 익명 투표)
+    async function submitG3DrawingForTarget(target, isAuto = false) {
+      if (!state.room || state.room.phase !== 'g3_draw') return;
+      const rIdx = state.room.roundIndex;
+      const pid = target === 'host' ? state.hostPlayerId : state.playerId;
+      if (!pid) return;
+      const me = state.players[pid];
+      if (!me || me.g3Drawings?.[rIdx]) return;
+
+      const pad = drawingPads[target];
+      if (!isAuto && pad.strokes.length === 0) {
+        showToast('아직 아무것도 그리지 않았어요! 한 획 이상 그려서 제출해 주세요.', 'warn');
+        return;
+      }
+      const exported = exportDrawingPadJpeg(target);
+      const startedAt = Number(state.room.phaseStartedAt || (state.room.phaseEndAt - G3_DRAW_DURATION_SEC * 1000));
+      const durationMs = Math.max(500, Math.min(G3_DRAW_DURATION_SEC * 1000, Date.now() - startedAt));
+
+      await writePlayerDoc(pid, {
+        g3Drawings: {
+          [rIdx]: {
+            image: exported.image,
+            colorsUsed: exported.colorsUsed,
+            durationMs,
+            autoSubmitted: !!isAuto,
+            submittedAt: Date.now(),
+          },
+        },
+      }, true);
+      sfx.lock();
+      if (target === 'host') {
+        closeModal('host-bet-modal');
+        updateHostG3DrawPartial();
+        showToast(isAuto ? '⏰ 시간 종료! 방장 그림이 자동 제출되었습니다.' : '👑 방장 그림 제출 완료! (수정 불가)', 'success');
+      } else {
+        renderFull();
+        showToast(isAuto ? '⏰ 시간 종료! 그리던 그림이 자동 제출되었습니다.' : '🎨 그림 제출 완료! (수정 불가)', 'success');
+      }
+    }
+
+    async function submitG3VoteForTarget(target) {
+      if (!state.room || state.room.phase !== 'g3_vote') return;
+      const rIdx = state.room.roundIndex;
+      const pid = target === 'host' ? state.hostPlayerId : state.playerId;
+      const choiceId = target === 'host' ? state.g3HostVoteDraft : state.g3VoteDraft;
+      if (!pid) return;
+      const me = state.players[pid];
+      if (!me || me.g3Votes?.[rIdx]) return;
+      if (!choiceId) { showToast('가장 잘 그린 작품 1개를 선택해 주세요!', 'warn'); return; }
+      if (choiceId === pid) { showToast('본인의 작품에는 투표할 수 없습니다!', 'warn'); return; }
+
+      await writePlayerDoc(pid, { g3Votes: { [rIdx]: choiceId } }, true);
+      sfx.lock();
+      if (target === 'host') {
+        closeModal('host-bet-modal');
+        updateHostG3VotePartial();
+        showToast('👑 방장 익명 투표 완료!', 'success');
+      } else {
+        renderFull();
+        showToast('🗳️ 익명 투표 완료!', 'success');
+      }
     }
 
     // =========================================================================
@@ -2533,6 +3516,55 @@
         return;
       }
 
+      // ---- Game 3 Host-as-Player 모달 분기 ----
+      if (state.room.phase === 'g3_draw') {
+        const words = getActiveG3Words(state.room);
+        const wordObj = words[rIdx] || { word: '고양이', category: '동물', emoji: '🎨' };
+        const isPractice = !!state.room.isPractice;
+        if (titleEl) titleEl.textContent = isPractice ? '👑 방장 그림판 (연습)' : `👑 방장 그림판 · ${wordObj.word}`;
+        const locked = me.g3Drawings?.[rIdx];
+        if (locked) {
+          body.innerHTML = `
+            <div class="text-center space-y-4 py-3">
+              <div class="text-4xl">🎨</div>
+              <h3 class="text-xl font-black text-emerald">방장 그림 제출 완료! (수정 불가)</h3>
+              <div class="w-56 h-56 mx-auto rounded-2xl overflow-hidden border-2 border-emerald bg-white shadow-xl">
+                <img src="${locked.image}" class="w-full h-full object-contain" alt="제출 그림" />
+              </div>
+              <p class="text-xs text-slate-400">소요 시간: ${(locked.durationMs / 1000).toFixed(1)}초 · 사용 색상 ${locked.colorsUsed}색</p>
+            </div>
+          `;
+          return;
+        }
+        body.innerHTML = renderG3DrawingPadHtml({ target: 'host', wordObj, rIdx, isPractice });
+        requestAnimationFrame(() => mountDrawingPad('host'));
+        return;
+      }
+
+      if (state.room.phase === 'g3_vote') {
+        if (titleEl) titleEl.textContent = '👑 방장 익명 투표';
+        const voted = me.g3Votes?.[rIdx];
+        if (voted) {
+          body.innerHTML = `
+            <div class="text-center space-y-3 py-8">
+              <div class="text-5xl">🗳️</div>
+              <h3 class="text-xl font-black text-emerald">익명 투표 완료!</h3>
+              <p class="text-xs text-slate-400">투표를 마감하면 역순 전시회가 시작됩니다.</p>
+            </div>
+          `;
+          return;
+        }
+        body.innerHTML = renderG3BlindVoteSelectorHtml({ target: 'host', meId: me.id, rIdx, selectedId: state.g3HostVoteDraft });
+        return;
+      }
+
+      if (state.room.phase === 'g3_reveal' && state.room.g3RevealAllDone) {
+        const isPractice = !!state.room.isPractice;
+        if (titleEl) titleEl.textContent = `👑 방장 ${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} 심사 결과`;
+        body.innerHTML = renderG3PersonalResultCardHtml(me, rIdx);
+        return;
+      }
+
       // ---- Game 1 Host-as-Player 모달 분기 (기존 유지) ----
       const activeQs = getActiveQuestions(state.room);
       const q = activeQs[rIdx];
@@ -2707,9 +3739,30 @@
       const ev = evaluateG2Round(rIdx);
       const res = ev.byPlayer[targetId];
       if (!res || !res.submitted) return;
-      if (res.points >= 4) {
+      if (res.points >= 4 || ev.soloWinnerId === targetId) {
         sfx.success();
-        confetti.burst(70);
+        confetti.burst(75);
+      } else if (res.points > 0) {
+        sfx.pop();
+      } else {
+        sfx.fail();
+      }
+    }
+
+    function playG3PersonalResultSoundIfNeeded() {
+      const targetId = state.role === 'player' ? state.playerId : state.hostPlayerId;
+      if (!targetId || !state.room) return;
+      const rIdx = state.room.roundIndex;
+      const modeTag = state.room.isPractice ? 'prac' : 'main';
+      const key = `g3_${state.roomCode}_${modeTag}_${rIdx}_${targetId}`;
+      if (state.g3LastPersonalSoundKey === key) return;
+      state.g3LastPersonalSoundKey = key;
+      const ev = evaluateG3Round(rIdx);
+      const res = ev.byPlayer[targetId];
+      if (!res || !res.submitted) return;
+      if (res.rank <= 3 || res.aiScore >= 85) {
+        sfx.success();
+        confetti.burst(75);
       } else if (res.points > 0) {
         sfx.pop();
       } else {
@@ -2813,6 +3866,32 @@
       `;
     }
 
+    function renderGame3HeroSvg() {
+      return `
+        <svg viewBox="0 0 720 210" class="w-full h-auto rounded-2xl border border-white/10" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="bgG3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#221038"/><stop offset="50%" stop-color="#111630"/><stop offset="100%" stop-color="#0d2236"/></linearGradient>
+          </defs>
+          <rect width="720" height="210" fill="url(#bgG3)"/>
+          <circle cx="170" cy="105" r="78" fill="#a855f7" opacity="0.16"/>
+          <circle cx="550" cy="105" r="78" fill="#ffd166" opacity="0.14"/>
+          <rect x="66" y="34" width="196" height="142" rx="20" fill="#ffffff" stroke="#a855f7" stroke-width="4"/>
+          <circle cx="164" cy="106" r="34" fill="none" stroke="#0f172a" stroke-width="5"/>
+          <path d="M134 86 L126 56 L152 74 M194 86 L202 56 L176 74" fill="none" stroke="#ff2e93" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="152" cy="100" r="4" fill="#0f172a"/><circle cx="176" cy="100" r="4" fill="#0f172a"/>
+          <path d="M156 116 Q164 124 172 116" fill="none" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+          <rect x="112" y="148" width="104" height="20" rx="10" fill="#a855f7"/>
+          <text x="164" y="162" font-family="Noto Sans KR,sans-serif" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">1분 손그림 제출 🎨</text>
+          <path d="M286 105 L344 105" stroke="#ffd166" stroke-width="5" stroke-dasharray="8 6" stroke-linecap="round"/>
+          <polygon points="356,105 338,94 338,116" fill="#ffd166"/>
+          <rect x="378" y="34" width="276" height="142" rx="20" fill="#0f172a" stroke="#ffd166" stroke-width="3.5"/>
+          <text x="516" y="76" font-family="Noto Sans KR,sans-serif" font-size="22" font-weight="900" fill="#ffd166" text-anchor="middle">🤖 AI 심사위원 채점!</text>
+          <text x="516" y="108" font-family="Noto Sans KR,sans-serif" font-size="14" font-weight="800" fill="#ffffff" text-anchor="middle">"눈빛이 화난 감자 같네요 — 41점"</text>
+          <text x="516" y="138" font-family="Noto Sans KR,sans-serif" font-size="13" font-weight="700" fill="#00f0ff" text-anchor="middle">꼴찌→1등 역순 전시회 · 90점↑ 보너스 +1!</text>
+        </svg>
+      `;
+    }
+
     function renderG2ItemArtwork(item, heightClass = 'max-h-[300px]') {
       if (item?.image) {
         return `
@@ -2910,6 +3989,37 @@
       `;
     }
 
+    function renderGame3RulesContentHtml() {
+      return `
+        <div class="space-y-4">
+          ${renderGame3HeroSvg()}
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-purple-300 mb-1">1단계 · 랜덤 제시어 · 1분 손그림 대결</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">총 <b>6라운드</b> 동안 랜덤 사물·동물·음식 제시어가 뜨면 <b>1분(60초)</b> 안에 스마트폰 8색 그림판으로 그려 제출합니다. (시간 종료 시 그리던 그림 자동 제출!)</p>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-gold mb-1">2단계 · Gemini AI 심사위원 & 순위 배점</div>
+              <ul class="text-xs sm:text-sm text-slate-300 space-y-0.5">
+                <li>• <b>1등:</b> <span class="text-gold font-black">5점</span> / <b>2등:</b> 4점 / <b>3등:</b> 3점</li>
+                <li>• <b>4~5등:</b> 2점 / <b>6~8등:</b> 1점 / <b>9~10등:</b> 0점</li>
+                <li>• <b class="text-emerald">✨ AI 90점 이상 명작 보너스: +1점!</b></li>
+                <li class="text-[11px] text-slate-400">※ 비상 시 [익명 블라인드 투표]로 즉시 전환 가능</li>
+              </ul>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-sideA mb-1">3단계 · 꼴찌(10등)→1등 역순 전시회!</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">AI가 매긴 0~100점 점수와 <b>독설·칭찬 한줄 심사평</b>을 꼴찌 작품부터 1등 명작까지 한 명씩 극적으로 공개합니다!</p>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-emerald mb-1">4단계 · 특별 어워드 4종 (+3점 보너스)</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed"><b>🎨 연말의 피카소 · 🖼️ 추상화의 거장 · ⚡ 스피드 화백 · 🌈 색채의 마술사</b> 수상자에게 보너스 +3점을 지급합니다!</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderCumulativeTableHtml(compact = false) {
       const ranked = getRankedPlayers();
       if (!ranked.length) {
@@ -2961,7 +4071,7 @@
                   </td>
                   <td class="py-3 px-2 text-center font-bold text-white tabular-nums">${p.gameScores.g1}</td>
                   <td class="py-3 px-2 text-center font-bold ${p.gameScores.g2 > 0 ? 'text-sideB' : 'text-slate-500'} tabular-nums">${p.gameScores.g2}</td>
-                  <td class="py-3 px-2 text-center text-slate-500 tabular-nums">${p.gameScores.g3}</td>
+                  <td class="py-3 px-2 text-center font-bold ${p.gameScores.g3 > 0 ? 'text-purple-300' : 'text-slate-500'} tabular-nums">${p.gameScores.g3}</td>
                   <td class="py-3 px-2 text-center text-slate-500 tabular-nums">${p.gameScores.g4}</td>
                   <td class="py-3 px-2 text-center text-slate-500 tabular-nums">${p.gameScores.g5}</td>
                   <td class="py-3 px-2 text-center">
@@ -2997,8 +4107,16 @@
         if (state.room?.phase === 'betting') updateHostBettingPartial();
         if (state.room?.phase === 'g2_submit') updateHostG2SubmitPartial();
         if (state.room?.phase === 'g2_guess') updateHostG2GuessPartial();
+        if (state.room?.phase === 'g3_draw') updateHostG3DrawPartial();
+        if (state.room?.phase === 'g3_vote') updateHostG3VotePartial();
       } else if (state.role === 'player') {
         root.innerHTML = renderPlayerShell();
+        if (state.room?.phase === 'g3_draw') {
+          const me = state.players[state.playerId];
+          if (me && !me.g3Drawings?.[state.room.roundIndex]) {
+            requestAnimationFrame(() => mountDrawingPad('player'));
+          }
+        }
       }
     }
 
@@ -3087,6 +4205,7 @@
       const r = state.room;
       if (!r) return `<div class="p-10 text-center text-slate-300">방 정보를 불러오는 중...</div>`;
       const isG2Phase = String(r.phase || '').startsWith('g2_');
+      const isG3Phase = String(r.phase || '').startsWith('g3_');
       let content = '';
       if (r.phase === 'lobby') content = renderHostLobby(r);
       else if (r.phase === 'intro') content = renderHostIntro();
@@ -3099,6 +4218,12 @@
       else if (r.phase === 'g2_guess') content = renderHostG2Guess(r);
       else if (r.phase === 'g2_reveal') content = renderHostG2Reveal(r);
       else if (r.phase === 'g2_settlement') content = renderHostG2Settlement(r);
+      else if (r.phase === 'g3_intro') content = renderHostG3Intro(r);
+      else if (r.phase === 'g3_draw') content = renderHostG3Draw(r);
+      else if (r.phase === 'g3_judging') content = renderHostG3Judging(r);
+      else if (r.phase === 'g3_vote') content = renderHostG3Vote(r);
+      else if (r.phase === 'g3_reveal') content = renderHostG3Reveal(r);
+      else if (r.phase === 'g3_settlement') content = renderHostG3Settlement(r);
 
       const hostPlaying = !!(state.hostPlayerId && state.players[state.hostPlayerId]);
       const hostPlayer = hostPlaying ? state.players[state.hostPlayerId] : null;
@@ -3112,6 +4237,10 @@
       const hostG2Poker = !!(hostPlayer?.g2PokerFace?.[r.roundIndex]);
       const hostG2Submitted = !!hostPlayer?.g2Item;
 
+      // Game 3 Host-as-Player 플로팅 버튼 상태
+      const hostG3Drawn = !!(hostPlayer?.g3Drawings?.[r.roundIndex]);
+      const hostG3Voted = !!(hostPlayer?.g3Votes?.[r.roundIndex]);
+
       return `
         <header class="sticky top-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-3">
           <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -3122,7 +4251,8 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="window.__app.openRules()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition">📖 규칙</button>
-              ${!isG2Phase ? `<button onclick="window.__app.openEditor()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-gold transition">✎ G1 질문 수정</button>` : ''}
+              ${(!isG2Phase && !isG3Phase) ? `<button onclick="window.__app.openEditor()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-gold transition">✎ G1 질문 수정</button>` : ''}
+              ${isG3Phase ? `<button onclick="window.__app.openG3KeyModal()" class="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-xs font-black text-purple-200 transition">🤖 AI 키 설정</button>` : ''}
               <button onclick="window.__app.openLeaderboard()" class="px-3.5 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-xs font-black text-gold transition">🏆 실시간 누적 순위</button>
               <button onclick="window.__app.leaveHome()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">나가기</button>
             </div>
@@ -3170,6 +4300,29 @@
           <div class="fixed bottom-5 right-5 z-40">
             <button onclick="window.__app.openHostBet()" class="px-5 py-3.5 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm shadow-2xl glow-gold transition">
               👑 내 라운드 결과 · 점수 확인하기
+            </button>
+          </div>
+        ` : ''}
+
+        <!-- 방장 플레이어 전용 플로팅 액션 버튼 (3번 게임) -->
+        ${(hostPlaying && r.phase === 'g3_draw') ? `
+          <div class="fixed bottom-5 right-5 z-40">
+            <button id="host-floating-g3-draw-btn" onclick="window.__app.openHostBet()" class="px-5 py-3.5 rounded-2xl font-black text-sm shadow-2xl transition flex items-center gap-2 ${hostG3Drawn ? 'bg-emerald text-bgDark glow-emerald' : 'bg-gold text-bgDark glow-gold animate-bounce'}">
+              ${hostG3Drawn ? '🔒 방장 그림 제출 완료' : '🎨 방장 내 그림 그리기'}
+            </button>
+          </div>
+        ` : ''}
+        ${(hostPlaying && r.phase === 'g3_vote') ? `
+          <div class="fixed bottom-5 right-5 z-40">
+            <button id="host-floating-g3-vote-btn" onclick="window.__app.openHostBet()" class="px-5 py-3.5 rounded-2xl font-black text-sm shadow-2xl transition flex items-center gap-2 ${hostG3Voted ? 'bg-emerald text-bgDark glow-emerald' : 'bg-gold text-bgDark glow-gold animate-bounce'}">
+              ${hostG3Voted ? '🗳️ 방장 익명 투표 완료' : '🗳️ 방장 익명 투표하기'}
+            </button>
+          </div>
+        ` : ''}
+        ${(hostPlaying && r.phase === 'g3_reveal' && r.g3RevealAllDone) ? `
+          <div class="fixed bottom-5 right-5 z-40">
+            <button onclick="window.__app.openHostBet()" class="px-5 py-3.5 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm shadow-2xl glow-gold transition">
+              👑 내 그림 심사 결과 확인하기
             </button>
           </div>
         ` : ''}
@@ -3257,7 +4410,24 @@
                     <span class="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[10px] font-bold">SECRET</span>
                   </button>
                 `}
-                ${[3, 4, 5].map((n) => `
+                ${unlockedGames >= 3 ? `
+                  <button onclick="window.__app.selectGame(3)" class="w-full text-left p-3 rounded-2xl transition flex items-center justify-between ${selectedGame === 3 ? 'bg-purple-500/25 border-2 border-purple-400 shadow-lg' : 'bg-slate-900/70 border border-white/10 hover:border-purple-400/50'}">
+                    <div>
+                      <div class="text-sm font-black text-white">3. 🎨 AI 화백 대결</div>
+                      <div class="text-[11px] text-purple-200">1분 손그림 · AI 심사 & 역순 전시회 + 연습 1R</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full ${selectedGame === 3 ? 'bg-purple-400 text-bgDark' : 'bg-white/10 text-slate-300'} text-[10px] font-black">${selectedGame === 3 ? '선택됨' : 'READY'}</span>
+                  </button>
+                ` : `
+                  <button onclick="window.__app.selectGame(3)" class="w-full text-left p-3 rounded-2xl bg-slate-900/50 border border-white/5 hover:border-white/20 flex items-center justify-between opacity-65 transition">
+                    <div>
+                      <div class="text-xs font-bold text-slate-400">3. 🔒 잠시 후 공개</div>
+                      <div class="text-[10px] text-slate-500">2번 게임을 완료하면 공개됩니다</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[10px] font-bold">SECRET</span>
+                  </button>
+                `}
+                ${[4, 5].map((n) => `
                   <div class="p-2.5 rounded-2xl bg-slate-900/50 border border-white/5 flex items-center justify-between opacity-55">
                     <span class="text-xs font-bold text-slate-400">${n}. 🔒 잠시 후 공개</span>
                     <span class="text-[10px] text-slate-500 font-bold">SECRET</span>
@@ -3299,7 +4469,14 @@
               </div>
 
               <div class="pt-5 mt-5 border-t border-white/10 space-y-2.5">
-                ${selectedGame === 2 ? `
+                ${selectedGame === 3 ? `
+                  <button onclick="window.__app.startGame3Intro()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-500 via-pink-500 to-gold text-white font-black text-lg shadow-2xl hover:brightness-110 transition">
+                    🎨 3번 게임 · AI 화백 대결 시작하기 →
+                  </button>
+                  <button onclick="window.__app.startGame3Practice()" class="w-full py-3 rounded-2xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/50 text-purple-200 font-black text-sm transition">
+                    🎯 3번 게임 연습 바로 시작하기 (1라운드 · 점수 미반영)
+                  </button>
+                ` : (selectedGame === 2 ? `
                   <button onclick="window.__app.startGame2Intro()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-sideB via-cyan-400 to-gold text-bgDark font-black text-lg shadow-2xl hover:brightness-110 transition">
                     🏷️ 2번 게임 · 물건 가격 맞히기 시작하기 →
                   </button>
@@ -3313,7 +4490,7 @@
                   <button onclick="window.__app.startPractice()" class="w-full py-3 rounded-2xl bg-sideB/15 hover:bg-sideB/25 border border-sideB/50 text-sideB font-black text-sm transition">
                     🎯 1번 게임 연습 바로 시작하기 (3라운드 · 점수 미반영)
                   </button>
-                `}
+                `)}
               </div>
             </div>
           </div>
@@ -3736,7 +4913,7 @@
           <div class="text-center space-y-2">
             <span class="px-4 py-1.5 rounded-full bg-sideB/20 border border-sideB/50 text-sideB text-xs font-black tracking-widest">GAME 2 BRIEFING</span>
             <h1 class="text-3xl sm:text-5xl font-black text-white">🏷️ 물건 가격 맞히기</h1>
-            <p class="text-sm sm:text-base text-slate-300">방장을 포함한 전원이 1개씩 비밀 출제! 물가 감각과 눈치로 100% 일치 10점에 도전하세요!</p>
+            <p class="text-sm sm:text-base text-slate-300">전원이 1개씩 비밀 출제하고 90초간 가격을 맞히는 100% 공정 눈치 대결!</p>
           </div>
           <div class="neon-card rounded-3xl p-5 sm:p-7 border border-white/15">
             ${renderGame2RulesContentHtml()}
@@ -3746,8 +4923,8 @@
             <button onclick="window.__app.startGame2Practice()" class="px-7 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border-2 border-sideB text-sideB font-black text-lg shadow-xl glow-b transition">
               🎯 연습게임 (2라운드 · 점수 미반영)
             </button>
-            <button onclick="window.__app.startGame2Submit()" class="px-9 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
-              📝 전원 비밀 출제 시작하기 →
+            <button onclick="window.__app.startGame2Submit()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
+              📝 전원 비밀 출제 시작하기!
             </button>
           </div>
         </div>
@@ -3757,29 +4934,29 @@
     function renderHostG2Submit(r) {
       return `
         <div class="space-y-6 py-2">
-          <div class="text-center space-y-2.5">
+          <div class="text-center space-y-2">
             <div class="inline-flex flex-wrap items-center justify-center gap-2">
-              <span class="px-4 py-1.5 rounded-full bg-sideB/20 border border-sideB/50 text-sideB font-black text-xs">GAME 2 · SECRET SUBMISSION</span>
-              <span id="host-g2-submit-count" class="px-4 py-1.5 rounded-full bg-emerald/20 border border-emerald/40 text-emerald font-black text-xs tabular-nums">제출 현황</span>
+              <span class="px-4 py-1 rounded-full bg-sideB/20 border border-sideB text-sideB font-black text-xs">GAME 2 · SECRET SUBMISSION</span>
+              <span id="host-g2-sub-count-pill" class="px-4 py-1 rounded-full bg-emerald/20 border border-emerald/40 text-emerald font-black text-xs tabular-nums">제출 현황</span>
             </div>
-            <h1 class="text-3xl sm:text-5xl font-black text-white">🤫 각자 물건 1개씩 <span class="text-gold">비밀 출제!</span></h1>
-            <p class="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto">
-              스마트폰에서 네이버 쇼핑·쿠팡 등을 검색해 <b>물건 사진 + 이름 + 실제 가격</b>을 1개씩 올려주세요!<br/>
-              <span class="text-sideB font-bold">※ 제출된 물건과 출제자는 라운드 공개 전까지 완벽히 비밀로 유지됩니다.</span>
+            <h1 class="text-3xl sm:text-5xl font-black text-gold">🤫 전원 비밀 문제 출제!</h1>
+            <p class="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
+              각자 스마트폰에서 인터넷 쇼핑몰을 검색해 <b>물건 사진 + 실제 가격</b>을 1개씩 올려주세요.<br/>
+              본인이 출제한 라운드만 관전하므로 모두가 똑같은 라운드 수로 공정하게 경쟁합니다!
             </p>
           </div>
 
-          <div id="host-g2-submit-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5"></div>
+          <div id="host-g2-sub-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5"></div>
 
           <div class="flex flex-wrap justify-center gap-3 pt-2">
             <button onclick="window.__app.fillG2Reserve()" class="px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-bold text-sm transition">
-              ✨ 미제출자 예비 물건으로 채우기
+              📦 미제출자 예비 물건으로 채우기
             </button>
-            <button onclick="window.__app.resetG2Submit()" class="px-5 py-3.5 rounded-2xl bg-sideA/15 hover:bg-sideA/25 border border-sideA/40 text-sideA font-bold text-sm transition">
-              🔄 제출 목록 전체 초기화
+            <button onclick="window.__app.resetG2Submit()" class="px-5 py-3.5 rounded-2xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/40 text-sideA font-black text-sm transition">
+              🗑️ 전체 초기화
             </button>
             <button id="host-g2-start-main-btn" onclick="window.__app.startGame2Main()" class="px-9 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
-              🚀 랜덤 순서로 본 게임 시작!
+              🚀 비밀 출제 마감 · 본 게임 시작하기!
             </button>
           </div>
         </div>
@@ -3787,39 +4964,39 @@
     }
 
     function updateHostG2SubmitPartial() {
-      const grid = document.getElementById('host-g2-submit-grid');
-      const countPill = document.getElementById('host-g2-submit-count');
+      const grid = document.getElementById('host-g2-sub-grid');
+      const pill = document.getElementById('host-g2-sub-count-pill');
       const startBtn = document.getElementById('host-g2-start-main-btn');
-      if (!grid) return;
+      if (!grid || !state.room) return;
       const players = getPlayersList();
       const doneCount = players.filter((p) => !!p.g2Item).length;
 
-      if (countPill) countPill.textContent = `비밀 출제 완료: ${doneCount} / ${players.length}명`;
+      if (pill) pill.textContent = `출제 완료: ${doneCount} / ${players.length}명`;
       if (startBtn) {
         startBtn.textContent = (players.length > 0 && doneCount === players.length)
-          ? `🎉 전원(${doneCount}개) 출제 완료! 본 게임 시작 →`
-          : `🚀 제출된 ${doneCount}개 문제로 본 게임 시작 →`;
+          ? `🎉 전원 출제 완료 (${doneCount}문제)! 본 게임 시작하기 →`
+          : `🚀 현재 ${doneCount}문제로 본 게임 시작하기 →`;
       }
 
       grid.innerHTML = players.map((p) => {
         const done = !!p.g2Item;
         return `
-          <div class="relative neon-card rounded-3xl p-4 flex flex-col items-center text-center gap-2.5 border-2 transition ${done ? 'border-emerald glow-emerald' : 'border-white/10 opacity-80'}">
+          <div class="relative neon-card rounded-3xl p-4 flex flex-col items-center text-center gap-2 border-2 transition ${done ? 'border-emerald glow-emerald' : 'border-white/10 opacity-80'}">
             <div class="relative">
               <img src="${p.avatar}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 ${done ? 'border-emerald' : 'border-white/20'}" />
-              ${done ? `<div class="animate-stamp absolute -bottom-1 -right-2 px-2.5 py-0.5 rounded-full bg-emerald text-bgDark font-black text-[11px] shadow-lg border-2 border-bgDark">출제!</div>` : ''}
+              ${done ? `<div class="animate-stamp absolute -bottom-1 -right-2 px-2.5 py-0.5 rounded-full bg-emerald text-bgDark font-black text-[11px] shadow-lg border-2 border-bgDark">등록!</div>` : ''}
             </div>
             <div class="text-sm font-black text-white truncate w-full">${p.isHost ? '<span class="text-gold">👑 </span>' : ''}${escapeHtml(p.name)}</div>
-            <div class="text-[11px] font-bold ${done ? 'text-emerald' : 'text-slate-400'}">${done ? '🤫 비밀 물건 등록됨' : '인터넷 검색 중...'}</div>
+            <div class="text-[11px] font-bold ${done ? 'text-emerald' : 'text-slate-400'}">${done ? '🤫 비밀 등록 완료' : '물건 찾는 중 🔍'}</div>
           </div>
         `;
       }).join('');
 
       const floatBtn = document.getElementById('host-floating-g2-submit-btn');
       if (floatBtn && state.hostPlayerId) {
-        const submitted = !!state.players[state.hostPlayerId]?.g2Item;
-        floatBtn.textContent = submitted ? '🤫 방장 비밀 문제 등록 완료' : '👑 방장 비밀 문제 출제하기';
-        floatBtn.className = `px-5 py-3.5 rounded-2xl font-black text-sm shadow-2xl transition flex items-center gap-2 ${submitted ? 'bg-emerald text-bgDark glow-emerald' : 'bg-gold text-bgDark glow-gold animate-bounce'}`;
+        const done = !!state.players[state.hostPlayerId]?.g2Item;
+        floatBtn.textContent = done ? '🤫 방장 비밀 문제 등록 완료' : '👑 방장 비밀 문제 출제하기';
+        floatBtn.className = `px-5 py-3.5 rounded-2xl font-black text-sm shadow-2xl transition flex items-center gap-2 ${done ? 'bg-emerald text-bgDark glow-emerald' : 'bg-gold text-bgDark glow-gold animate-bounce'}`;
       }
     }
 
@@ -3828,7 +5005,7 @@
       const totalRounds = items.length;
       const item = items[r.roundIndex];
       const isPractice = !!r.isPractice;
-      if (!item) return `<div class="p-10 text-center text-slate-300">물건 정보를 불러오는 중...</div>`;
+      const hintVisible = !!r.g2HintVisible;
 
       return `
         <div class="space-y-5 py-1">
@@ -3836,43 +5013,34 @@
             <div class="flex flex-wrap items-center gap-2">
               ${isPractice ? `<span class="px-3.5 py-1.5 rounded-full bg-sideB/20 border border-sideB text-sideB font-black text-xs">🎯 연습 모드 (점수 미반영)</span>` : ''}
               <span class="px-4 py-1.5 rounded-full bg-white/10 text-gold font-black text-sm">${isPractice ? '연습 ' : ''}ROUND ${r.roundIndex + 1} / ${totalRounds}</span>
-              <span id="host-g2-count-pill" class="px-4 py-1.5 rounded-full bg-emerald/20 border border-emerald/40 text-emerald font-black text-sm tabular-nums">입력 현황</span>
+              <span id="host-g2-guess-count-pill" class="px-4 py-1.5 rounded-full bg-emerald/20 border border-emerald/40 text-emerald font-black text-sm tabular-nums">제출 현황</span>
             </div>
-            <div class="flex items-center gap-3">
-              <button onclick="window.__app.toggleG2Hint()" class="px-4 py-2 rounded-2xl font-black text-xs sm:text-sm transition ${r.g2HintVisible ? 'bg-gold text-bgDark glow-gold' : 'bg-gold/15 hover:bg-gold/25 border border-gold/50 text-gold'}">
-                ${r.g2HintVisible ? '💡 힌트 공개 중 (숨기기)' : '💡 힌트 열기'}
+            <div class="flex items-center gap-2.5">
+              <button onclick="window.__app.toggleG2Hint()" class="px-4 py-2 rounded-2xl font-black text-xs transition ${hintVisible ? 'bg-gold text-bgDark glow-gold' : 'bg-gold/20 hover:bg-gold/30 border border-gold/50 text-gold'}">
+                ${hintVisible ? '💡 힌트 숨기기' : '💡 힌트 공개'}
               </button>
-              <span id="host-timer-value" class="timer-pill min-w-[126px] px-5 py-2.5 rounded-2xl bg-slate-900 border-2 border-gold/60 text-white font-black text-2xl sm:text-3xl shadow-xl">${formatMMSS(getRemainingSeconds())}</span>
+              <div id="host-timer-value" class="timer-pill min-w-[130px] px-5 py-2 rounded-2xl bg-slate-900 border-2 border-gold/60 text-3xl font-black text-white">${formatMMSS(getRemainingSeconds())}</div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <!-- 좌측: 물건 사진 쇼케이스 -->
-            <div class="lg:col-span-7 neon-card rounded-3xl p-5 sm:p-6 border-2 border-sideB/50 glow-b flex flex-col justify-between gap-4 text-center">
-              <div>
-                <div class="text-xs font-black text-sideB tracking-widest mb-1">이 물건의 실제 가격은 얼마일까요?</div>
-                <h1 class="text-2xl sm:text-4xl font-black text-white break-keep">${escapeHtml(item.title)}</h1>
-              </div>
-              ${renderG2ItemArtwork(item, 'max-h-[340px]')}
-              ${r.g2HintVisible ? `
-                <div class="bg-gold/15 border-2 border-gold/60 rounded-2xl p-3.5 text-sm sm:text-base font-black text-gold animate-drop">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- 좌측: 물건 사진 & 이름 & 힌트 -->
+            <div class="lg:col-span-6 neon-card rounded-3xl p-5 sm:p-6 border-2 border-sideB/60 glow-b space-y-4 text-center">
+              <div class="text-xs font-black text-sideB tracking-widest">이 물건의 실제 가격은 얼마일까요?</div>
+              ${renderG2ItemArtwork(item, 'max-h-[320px]')}
+              <h1 class="text-2xl sm:text-3xl font-black text-white break-keep">${escapeHtml(item?.title || '')}</h1>
+              ${hintVisible ? `
+                <div class="animate-drop bg-gold/15 border-2 border-gold rounded-2xl p-3.5 text-sm font-black text-gold">
                   💡 힌트: ${escapeHtml(getG2AutoHintText(item))}
                 </div>
-              ` : `
-                <div class="text-xs text-slate-400 font-bold">
-                  스마트폰에서 예상 가격을 입력하고 <b>[🔒 결정하기]</b>를 눌러주세요! ${item.authorId ? '(비밀 출제자 1명은 포커페이스 관전 중 🤫)' : ''}
-                </div>
-              `}
+              ` : `<div class="text-xs text-slate-400">감 잡기 어려우면 방장이 상단 [💡 힌트 공개] 버튼을 눌러주세요!</div>`}
             </div>
 
-            <!-- 우측: 참가자 제출 현황판 (타이머 깨짐 방지 부분 업데이트) -->
-            <div class="lg:col-span-5 neon-card rounded-3xl p-5 border border-white/10 flex flex-col justify-between gap-4">
-              <div>
-                <h3 class="text-base font-black text-white mb-3">👥 실시간 예상가 제출 현황</h3>
-                <div id="host-g2-players-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-              </div>
-              <div class="pt-3 border-t border-white/10">
-                <button id="host-g2-reveal-btn" onclick="window.__app.forceG2Reveal()" class="w-full py-4 rounded-2xl bg-sideA hover:brightness-110 text-white font-black text-base shadow-xl glow-a transition">
+            <!-- 우측: 참가자 결정 완료 보드 (부분 DOM 업데이트) -->
+            <div class="lg:col-span-6 space-y-4">
+              <div id="host-g2-guess-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+              <div class="pt-1 flex justify-center">
+                <button id="host-g2-reveal-btn" onclick="window.__app.forceG2Reveal()" class="w-full py-4 rounded-2xl bg-sideA hover:brightness-110 text-white font-black text-lg shadow-xl glow-a transition">
                   마감하고 예상가 스펙트럼 공개 →
                 </button>
               </div>
@@ -3883,52 +5051,50 @@
     }
 
     function updateHostG2GuessPartial() {
-      const grid = document.getElementById('host-g2-players-grid');
-      const pill = document.getElementById('host-g2-count-pill');
+      const grid = document.getElementById('host-g2-guess-grid');
+      const pill = document.getElementById('host-g2-guess-count-pill');
       const revealBtn = document.getElementById('host-g2-reveal-btn');
       if (!grid || !state.room) return;
       const rIdx = state.room.roundIndex;
       const items = getActiveG2Items(state.room);
       const item = items[rIdx];
       const players = getPlayersList();
+
       const guessers = players.filter((p) => !item?.authorId || p.id !== item.authorId);
       const doneGuessers = guessers.filter((p) => !!p.g2Guesses?.[rIdx]).length;
-
-      if (pill) {
-        pill.textContent = `예상가 결정: ${doneGuessers} / ${guessers.length}명`;
-      }
-
-      grid.innerHTML = players.map((p) => {
-        const isAuthor = !!(item?.authorId && p.id === item.authorId);
-        // 비밀 출제자 정체가 들키지 않도록 출제자가 포커페이스 버튼을 누르면 똑같이 '완료!' 스탬프 표시
-        const done = isAuthor ? !!p.g2PokerFace?.[rIdx] : !!p.g2Guesses?.[rIdx];
-        return `
-          <div class="relative bg-slate-900/85 rounded-2xl p-3 flex flex-col items-center text-center gap-1.5 border-2 transition ${done ? 'border-emerald glow-emerald' : 'border-white/10 opacity-80'}">
-            <div class="relative">
-              <img src="${p.avatar}" class="w-12 h-12 rounded-full object-cover border-2 ${done ? 'border-emerald' : 'border-white/20'}" />
-              ${done ? `<div class="animate-stamp absolute -bottom-1 -right-1.5 px-2 py-0.5 rounded-full bg-emerald text-bgDark font-black text-[10px] border border-bgDark">완료!</div>` : ''}
-            </div>
-            <div class="text-xs font-black text-white truncate w-full">${p.isHost ? '👑' : ''}${escapeHtml(p.name)}</div>
-            <div class="text-[10px] font-bold ${done ? 'text-emerald' : 'text-slate-400'}">${done ? '🔒 결정 완료' : '가격 고민 중...'}</div>
-          </div>
-        `;
-      }).join('');
+      if (pill) pill.textContent = `결정 완료: ${doneGuessers} / ${guessers.length}명`;
 
       if (revealBtn) {
         if (guessers.length > 0 && doneGuessers === guessers.length) {
-          revealBtn.className = 'w-full py-4 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-2xl glow-emerald transition animate-bounce';
+          revealBtn.className = 'w-full py-4 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-lg shadow-2xl glow-emerald transition animate-bounce';
           revealBtn.textContent = '🎉 전원 결정 완료! 예상가 스펙트럼 공개 →';
         } else {
-          revealBtn.className = 'w-full py-4 rounded-2xl bg-sideA hover:brightness-110 text-white font-black text-base shadow-xl glow-a transition';
+          revealBtn.className = 'w-full py-4 rounded-2xl bg-sideA hover:brightness-110 text-white font-black text-lg shadow-xl glow-a transition';
           revealBtn.textContent = '마감하고 예상가 스펙트럼 공개 →';
         }
       }
 
+      // 포커페이스 보호: 출제자가 누구인지 들키지 않도록 출제자도 똑같이 "완료!" 도장 표시
+      grid.innerHTML = players.map((p) => {
+        const isAuthor = !!(item?.authorId && p.id === item.authorId);
+        const done = isAuthor ? !!p.g2PokerFace?.[rIdx] : !!p.g2Guesses?.[rIdx];
+        return `
+          <div class="relative neon-card rounded-2xl p-3.5 flex flex-col items-center text-center gap-2 border-2 transition ${done ? 'border-emerald glow-emerald' : 'border-white/10 opacity-80'}">
+            <div class="relative">
+              <img src="${p.avatar}" class="w-14 h-14 rounded-full object-cover border-2 ${done ? 'border-emerald' : 'border-white/20'}" />
+              ${done ? `<div class="animate-stamp absolute -bottom-1 -right-2 px-2 py-0.5 rounded-full bg-emerald text-bgDark font-black text-[10px] shadow-lg border-2 border-bgDark">완료!</div>` : ''}
+            </div>
+            <div class="text-xs font-black text-white truncate w-full">${p.isHost ? '<span class="text-gold">👑 </span>' : ''}${escapeHtml(p.name)}</div>
+            <div class="text-[11px] font-bold ${done ? 'text-emerald' : 'text-slate-400'}">${done ? '🔒 결정 완료' : '가격 고민 중...'}</div>
+          </div>
+        `;
+      }).join('');
+
       const floatBtn = document.getElementById('host-floating-g2-btn');
       if (floatBtn && state.hostPlayerId) {
-        const me = state.players[state.hostPlayerId];
+        const hostPlayer = state.players[state.hostPlayerId];
         const isAuthor = !!(item?.authorId && item.authorId === state.hostPlayerId);
-        const done = isAuthor ? !!me?.g2PokerFace?.[rIdx] : !!me?.g2Guesses?.[rIdx];
+        const done = isAuthor ? !!hostPlayer?.g2PokerFace?.[rIdx] : !!hostPlayer?.g2Guesses?.[rIdx];
         floatBtn.textContent = isAuthor
           ? (done ? '🎭 포커페이스 완료' : '🤫 내가 출제자! (포커페이스)')
           : (done ? '🔒 내 예상가 완료 (수정 불가)' : '👑 내 예상가 입력하기');
@@ -3936,139 +5102,143 @@
       }
     }
 
+    // 2번 게임 3단계 공개 연출 (Stage 1: 최저~최고 스펙트럼 -> Stage 2: 정답 카운트업(한글 숨김 후 동시 확정) -> Stage 3: 오차율 & 점수)
     function renderHostG2Reveal(r) {
       const rIdx = r.roundIndex;
       const items = getActiveG2Items(r);
       const totalRounds = items.length;
-      const item = items[rIdx];
       const isPractice = !!r.isPractice;
-      const stage = Number(r.g2RevealStage || 1); // 1: 스펙트럼, 2: 카운트업, 3: 득점 공개
+      const stage = Number(r.g2RevealStage || 1);
       const ev = evaluateG2Round(rIdx);
-      if (!item) return '';
+      const item = ev.item;
 
       return `
         <div class="space-y-5">
           <div class="text-center space-y-2">
             <div class="flex flex-wrap items-center justify-center gap-2">
               ${isPractice ? `<span class="px-3.5 py-1 rounded-full bg-sideB/20 border border-sideB text-sideB font-black text-xs">🎯 연습 모드 (점수 미반영)</span>` : ''}
-              <span class="px-4 py-1 rounded-full bg-white/10 text-gold font-black text-xs">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds} 결과 공개</span>
-              <span class="px-3.5 py-1 rounded-full bg-sideA/20 text-sideA font-black text-xs">
-                ${stage === 1 ? 'STEP 1 · 최저가→최고가 스펙트럼' : (stage === 2 ? 'STEP 2 · 실제 가격 카운트업!!' : 'STEP 3 · 오차율 득점 & 순위')}
-              </span>
+              <span class="px-4 py-1 rounded-full bg-white/10 text-gold font-black text-xs">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds} · ${stage === 1 ? '1단계: 예상가 스펙트럼' : (stage === 2 ? '2단계: 실제 가격 카운트업!' : '3단계: 오차율 & 점수 공개')}</span>
             </div>
-            <h1 class="text-2xl sm:text-4xl font-black text-white break-keep">${escapeHtml(item.title)}</h1>
+            <h1 class="text-2xl sm:text-4xl font-black text-white break-keep">${escapeHtml(item?.title || '')}</h1>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <!-- 좌측: 물건 & 실제 가격 박스 -->
-            <div class="lg:col-span-5 neon-card rounded-3xl p-5 border-2 ${stage >= 2 ? 'border-gold glow-gold' : 'border-sideB/40'} text-center space-y-4">
-              ${renderG2ItemArtwork(item, 'max-h-[240px]')}
-              <div class="bg-slate-950/90 rounded-2xl p-4 border border-white/10 space-y-1.5">
-                <div class="text-xs font-black ${stage >= 2 ? 'text-gold' : 'text-slate-400'}">실제 가격</div>
-                ${stage === 1 ? `
-                  <div class="text-4xl font-black text-slate-500 tracking-widest">???,???원</div>
-                  <div class="text-xs text-slate-400">먼저 참가자들의 예상 가격을 확인하세요!</div>
-                ` : `
-                  <div id="g2-countup-price" class="text-4xl sm:text-5xl font-black text-gold tabular-nums">${stage === 2 ? '0원' : formatWon(item.price)}</div>
-                  <div id="g2-countup-kor" class="${stage === 2 ? 'text-xs sm:text-sm font-bold text-slate-400 animate-pulse' : 'text-sm font-black text-sideB'} min-h-[20px]">${stage === 2 ? '두근두근... 실제 가격 공개 중! 🥁' : numberToKoreanWords(item.price)}</div>
-                `}
+          ${stage === 1 ? `
+            <!-- Stage 1: 최저가 -> 최고가 예상가 스펙트럼 -->
+            <div class="max-w-5xl mx-auto neon-card rounded-3xl p-5 sm:p-7 border border-sideB/40 space-y-5">
+              <div class="text-center">
+                <div class="text-lg font-black text-sideB">📊 참가자 예상가 스펙트럼 (최저가 → 최고가)</div>
+                <p class="text-xs text-slate-400 mt-1">과연 누가 터무니없는 가격을 적었을까요?! 실제 가격을 공개하기 전에 먼저 확인하세요!</p>
               </div>
-              ${stage >= 2 ? `
-                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-black text-white animate-drop">
-                  ${item.authorAvatar ? `<img src="${item.authorAvatar}" class="w-6 h-6 rounded-full object-cover border border-gold" />` : '<span>🕵️</span>'}
-                  <span>비밀 출제자: <span class="text-gold">${escapeHtml(item.authorName)}</span></span>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                ${ev.spectrum.length ? ev.spectrum.map((e, i) => `
+                  <div class="animate-drop bg-slate-900/85 rounded-2xl p-3.5 border ${i === 0 ? 'border-sideB/60' : (i === ev.spectrum.length - 1 ? 'border-sideA/60' : 'border-white/10')} flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${i === 0 ? 'bg-sideB text-bgDark' : (i === ev.spectrum.length - 1 ? 'bg-sideA text-white' : 'bg-white/10 text-slate-300')}">${i === 0 ? '최저' : (i === ev.spectrum.length - 1 ? '최고' : `${i + 1}`)}</span>
+                      <img src="${e.player.avatar}" class="w-9 h-9 rounded-full object-cover shrink-0" />
+                      <span class="text-sm font-black text-white truncate">${e.player.isHost ? '👑' : ''}${escapeHtml(e.player.name)}</span>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-base font-black text-gold tabular-nums">${formatWon(e.guess)}</div>
+                      <div class="text-[10px] text-slate-400">${numberToKoreanWords(e.guess)}</div>
+                    </div>
+                  </div>
+                `).join('') : `<div class="col-span-full text-center py-8 text-slate-400">제출된 예상가가 없습니다.</div>`}
+              </div>
+              <div class="flex justify-center pt-2">
+                <button onclick="window.__app.triggerG2Countup()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
+                  🎰 실제 가격 공개하기 (카운트업!) →
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${stage === 2 ? `
+            <!-- Stage 2: 실제 가격 카운트업 (숫자 확정 순간 한글 금액도 함께 공개!) -->
+            <div class="max-w-3xl mx-auto neon-card rounded-3xl p-7 sm:p-10 border-2 border-gold glow-gold text-center space-y-5">
+              ${renderG2ItemArtwork(item, 'max-h-[220px]')}
+              <div class="bg-slate-950/90 rounded-3xl py-6 px-4 border border-gold/40 space-y-2">
+                <div class="text-xs font-black text-gold tracking-widest">실제 가격</div>
+                <div id="g2-countup-price" class="text-5xl sm:text-7xl font-black text-gold tabular-nums tracking-tight">0원</div>
+                <div id="g2-countup-kor" class="text-sm font-bold text-slate-400 animate-pulse min-h-[20px]">두근두근... 실제 가격 공개 중! 🥁</div>
+              </div>
+              ${item?.authorId ? `
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-black text-white">
+                  <span>🤫 이 물건의 비밀 출제자:</span>
+                  <span class="text-gold">${escapeHtml(item.authorName)}님</span>
                 </div>
               ` : ''}
+              <div>
+                <button onclick="window.__app.skipG2Countup()" class="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">
+                  바로 오차율 순위 보기 →
+                </button>
+              </div>
             </div>
+          ` : ''}
 
-            <!-- 우측: 단계별 결과 영역 -->
-            <div class="lg:col-span-7 neon-card rounded-3xl p-5 border border-white/10 space-y-3">
-              ${stage < 3 ? `
-                <div class="flex items-center justify-between mb-1">
-                  <h2 class="text-lg font-black text-sideB">📊 참가자 예상가 스펙트럼 (최저가 → 최고가)</h2>
-                  <span class="text-xs text-slate-400 font-bold">총 ${ev.spectrumEntries.length}명 참여</span>
+          ${stage === 3 ? `
+            <!-- Stage 3: 정답 + 비밀 출제자 + 오차율 근접 순위 & 득점 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div class="lg:col-span-4 neon-card rounded-3xl p-5 border-2 border-gold glow-gold text-center space-y-3">
+                ${renderG2ItemArtwork(item, 'max-h-[200px]')}
+                <div class="bg-slate-950/85 rounded-2xl p-4 border border-gold/40">
+                  <div class="text-[11px] font-black text-gold">확정 실제 가격</div>
+                  <div class="text-3xl sm:text-4xl font-black text-gold tabular-nums mt-1">${formatWon(item?.price || 0)}</div>
+                  <div class="text-xs font-black text-sideB mt-1">${numberToKoreanWords(item?.price || 0)}</div>
                 </div>
-                ${ev.spectrumEntries.length === 0 ? `<div class="py-10 text-center text-slate-400 text-sm">제출된 예상가가 없습니다.</div>` : `
-                  <div class="space-y-2.5">
-                    ${ev.spectrumEntries.map((e, idx) => `
-                      <div class="animate-drop flex items-center justify-between gap-3 bg-slate-900/85 p-3 rounded-2xl border ${idx === 0 ? 'border-sideB/50' : (idx === ev.spectrumEntries.length - 1 ? 'border-sideA/50' : 'border-white/10')}">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${idx === 0 ? 'bg-sideB text-bgDark' : (idx === ev.spectrumEntries.length - 1 ? 'bg-sideA text-white' : 'bg-white/10 text-slate-300')}">
-                            ${idx === 0 ? '최저가' : (idx === ev.spectrumEntries.length - 1 ? '최고가' : `${idx + 1}`)}
-                          </span>
-                          <img src="${e.player.avatar}" class="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0" />
-                          <span class="font-black text-sm text-white truncate">${e.player.isHost ? '👑' : ''}${escapeHtml(e.player.name)}</span>
-                        </div>
-                        <div class="text-right shrink-0">
-                          <div class="text-lg font-black text-white tabular-nums">${formatWon(e.guess)}</div>
-                          <div class="text-[10px] text-slate-400">${numberToKoreanWords(e.guess)}</div>
+                ${item?.authorId ? `
+                  <div class="flex items-center justify-center gap-2 bg-white/10 rounded-2xl py-2.5 px-3 text-xs font-black">
+                    ${item.authorAvatar ? `<img src="${item.authorAvatar}" class="w-6 h-6 rounded-full object-cover" />` : ''}
+                    <span class="text-slate-300">비밀 출제자:</span>
+                    <span class="text-gold">${escapeHtml(item.authorName)}</span>
+                  </div>
+                ` : ''}
+                <p class="text-[11px] text-emerald font-bold">📱 모든 참가자 스마트폰에 개인 결과가 전송되었습니다!</p>
+              </div>
+
+              <div class="lg:col-span-8 neon-card rounded-3xl p-5 border border-white/10 space-y-2.5">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-sm font-black text-white">🎯 근접 순위 & 획득 점수</span>
+                  <span class="text-[11px] text-slate-400">단독 1등 근접 +1점 보너스</span>
+                </div>
+                ${ev.ranked.length ? ev.ranked.map((e, idx) => {
+                  const isSolo = ev.soloWinnerId === e.playerId;
+                  const signStr = e.signedErrPct > 0 ? `+${e.signedErrPct.toFixed(1)}%` : (e.signedErrPct < 0 ? `${e.signedErrPct.toFixed(1)}%` : '0.0%');
+                  return `
+                    <div class="animate-drop flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-900/80 border ${isSolo ? 'border-gold glow-gold' : (e.isOutlier ? 'border-sideA/60' : 'border-white/10')}">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-7 text-center font-black text-sm ${idx === 0 ? 'text-gold text-base' : 'text-slate-400'}">${idx + 1}</span>
+                        <img src="${e.player.avatar}" class="w-10 h-10 rounded-full object-cover border border-white/15 shrink-0" />
+                        <div class="min-w-0">
+                          <div class="text-sm font-black text-white truncate flex items-center gap-1.5">
+                            <span>${e.player.isHost ? '👑' : ''}${escapeHtml(e.player.name)}</span>
+                            ${isSolo ? `<span class="px-2 py-0.5 rounded-full bg-gold text-bgDark text-[10px] font-black">🎯 단독1등 +1</span>` : ''}
+                            ${e.isOutlier ? `<span class="px-2 py-0.5 rounded-full bg-sideA text-white text-[10px] font-black">💸 세상 물정 모름</span>` : ''}
+                          </div>
+                          <div class="text-xs text-slate-300 tabular-nums">예상가 <b class="text-sideB">${formatWon(e.guess)}</b> · 오차 <b class="${e.absErrPct <= 10 ? 'text-emerald' : (e.absErrPct > 60 ? 'text-sideA' : 'text-white')}">${signStr}</b> (${e.tierLabel})</div>
                         </div>
                       </div>
-                    `).join('')}
-                  </div>
-                `}
-              ` : `
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                  <h2 class="text-lg font-black text-gold">🏆 오차율 근접 순위 & 획득 점수</h2>
-                  <span class="text-xs text-emerald font-bold">📱 모든 스마트폰에 개인 결과가 전송되었습니다!</span>
-                </div>
-                ${ev.entries.length === 0 ? `<div class="py-10 text-center text-slate-400 text-sm">제출된 예상가가 없습니다.</div>` : `
-                  <div class="space-y-2.5">
-                    ${ev.entries.map((e, idx) => {
-                      const signStr = e.signedErrPct > 0 ? `+${e.signedErrPct.toFixed(1)}%` : (e.signedErrPct < 0 ? `${e.signedErrPct.toFixed(1)}%` : '0.0%');
-                      const isSolo = ev.soloWinnerId === e.playerId;
-                      return `
-                        <div class="animate-drop flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 bg-slate-900/90 p-3 rounded-2xl border-2 ${isSolo ? 'border-gold glow-gold' : (e.isOutlier ? 'border-sideA/60' : 'border-white/10')}">
-                          <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-7 text-center font-black ${idx === 0 ? 'text-gold text-lg' : 'text-slate-400 text-sm'}">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}</span>
-                            <img src="${e.player.avatar}" class="w-10 h-10 rounded-full object-cover border-2 ${isSolo ? 'border-gold' : 'border-white/20'} shrink-0" />
-                            <div class="min-w-0">
-                              <div class="font-black text-sm text-white flex flex-wrap items-center gap-1.5">
-                                <span class="truncate">${e.player.isHost ? '👑' : ''}${escapeHtml(e.player.name)}</span>
-                                ${isSolo ? `<span class="px-2 py-0.5 rounded-full bg-gold text-bgDark text-[10px] font-black">🎯 단독 1등 +1</span>` : ''}
-                                ${e.isOutlier ? `<span class="px-2 py-0.5 rounded-full bg-sideA text-white text-[10px] font-black">💸 세상 물정 모름</span>` : ''}
-                              </div>
-                              <div class="text-xs text-slate-300 tabular-nums">
-                                예상 <b class="text-white">${formatWon(e.guess)}</b> · 오차 <b class="${e.absErrPct <= 10 ? 'text-emerald' : (e.absErrPct > 60 ? 'text-sideA' : 'text-sideB')}">${signStr}</b> (${e.tierLabel})
-                              </div>
-                            </div>
-                          </div>
-                          <div class="px-3.5 py-1.5 rounded-xl font-black text-base tabular-nums shrink-0 ${e.points > 0 ? 'bg-emerald/20 text-emerald border border-emerald/40' : 'bg-slate-800 text-slate-400'}">
-                            +${e.points}점
-                          </div>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                `}
-              `}
+                      <span class="px-3 py-1.5 rounded-xl font-black text-sm tabular-nums ${e.points > 0 ? 'bg-emerald/20 text-emerald border border-emerald/40' : 'bg-slate-800 text-slate-400'}">
+                        ${e.points > 0 ? `+${e.points}점` : '0점'}
+                      </span>
+                    </div>
+                  `;
+                }).join('') : `<div class="text-center py-8 text-slate-400 text-sm">제출된 예상가가 없습니다.</div>`}
+              </div>
             </div>
-          </div>
 
-          <div class="flex flex-wrap justify-center gap-3 pt-2">
-            ${stage === 1 ? `
-              <button onclick="window.__app.triggerG2Countup()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
-                🎰 실제 가격 공개하기! (카운트업) →
-              </button>
-            ` : ''}
-            ${stage === 2 ? `
-              <button onclick="window.__app.skipG2Countup()" class="px-7 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">
-                바로 점수 공개하기 →
-              </button>
-            ` : ''}
-            ${stage === 3 ? `
+            <div class="flex justify-center pt-2">
               <button onclick="window.__app.nextG2Round()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
-                ${rIdx < totalRounds - 1 ? `${isPractice ? '연습 ' : ''}ROUND ${rIdx + 2} 다음 물건으로 →` : (isPractice ? '🎯 연습 결과 요약 보기 →' : '🏁 2번 게임 최종 정산 & 추격 레이스로 →')}
+                ${rIdx < totalRounds - 1 ? `${isPractice ? '연습 ' : ''}ROUND ${rIdx + 2} 다음 물건으로 →` : (isPractice ? '🎯 연습 결과 요약 보기 →' : '🏁 2번 게임 최종 정산 & 어워드로 →')}
               </button>
-            ` : ''}
-          </div>
+            </div>
+          ` : ''}
         </div>
       `;
     }
 
     function renderHostG2Settlement(r) {
       const items = getActiveG2Items(r);
-      const totalRounds = items.length;
+      const totalRounds = Math.max(1, items.length);
       const isPractice = !!r.isPractice;
       const step = Math.max(1, Math.min(totalRounds, state.g2SettleStep || 1));
       const rIdx = step - 1;
@@ -4111,22 +5281,21 @@
             `).join('')}
           </div>
 
-          ${item ? `
-            <div class="neon-card rounded-2xl p-4 border border-white/10 flex flex-wrap items-center justify-between gap-2">
-              <div class="text-sm font-black text-white">
-                <span class="text-gold mr-2">${step}라운드</span>${escapeHtml(item.title)}
-              </div>
-              <div class="flex flex-wrap items-center gap-2 text-xs font-black">
-                <span class="px-2.5 py-1 rounded-lg bg-gold/20 text-gold">정답: ${formatWon(item.price)}</span>
-                <span class="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200">출제자: ${escapeHtml(item.authorName)}</span>
-              </div>
+          <div class="neon-card rounded-2xl p-4 border border-white/10 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm font-black text-white">
+              <span class="text-gold mr-2">${step}라운드</span>${escapeHtml(item?.title || '')}
             </div>
-          ` : ''}
+            <div class="flex items-center gap-2 text-xs font-black">
+              <span class="px-2.5 py-1 rounded-lg bg-gold/20 text-gold">정답: ${formatWon(item?.price || 0)}</span>
+              ${item?.authorId ? `<span class="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200">출제: ${escapeHtml(item.authorName)}</span>` : ''}
+            </div>
+          </div>
 
           <div class="neon-card rounded-3xl p-4 sm:p-6 border border-white/10 space-y-3">
             ${list.map((p, idx) => {
               const pct = Math.max(6, Math.round((p.displayScore / maxScore) * 100));
               const rd = p.rd;
+              const signStr = rd?.submitted ? (rd.signedErrPct > 0 ? `+${rd.signedErrPct.toFixed(1)}%` : `${rd.signedErrPct.toFixed(1)}%`) : '';
               return `
                 <div class="grid grid-cols-1 lg:grid-cols-12 items-center gap-2.5 bg-slate-900/70 p-3 rounded-2xl border ${idx === 0 ? 'border-gold/50' : 'border-white/5'}">
                   <div class="lg:col-span-3 flex items-center gap-2.5 min-w-0">
@@ -4141,9 +5310,9 @@
                     <div class="font-black text-base text-gold tabular-nums min-w-[54px] text-right">${p.displayScore}점</div>
                   </div>
                   <div class="lg:col-span-5 flex flex-wrap items-center lg:justify-end gap-1.5 text-[11px]">
-                    ${rd?.isAuthor ? `<span class="px-2.5 py-1 rounded-lg bg-gold/15 text-gold font-black">🤫 이번 라운드 비밀 출제자</span>` : (rd?.submitted ? `
-                      <span class="px-2 py-1 rounded-lg bg-white/10 text-white font-bold tabular-nums">${formatWon(rd.guess)}</span>
-                      <span class="px-2 py-1 rounded-lg bg-slate-800 ${rd.absErrPct <= 10 ? 'text-emerald' : 'text-sideB'} font-bold tabular-nums">오차 ${rd.signedErrPct > 0 ? '+' : ''}${rd.signedErrPct.toFixed(1)}%</span>
+                    ${rd?.isAuthor ? `<span class="px-2.5 py-1 rounded-lg bg-gold/20 text-gold font-black">🤫 출제자 관전</span>` : (rd?.submitted ? `
+                      <span class="px-2 py-1 rounded-lg bg-white/10 text-sideB font-black tabular-nums">${formatWon(rd.guess)}</span>
+                      <span class="px-2 py-1 rounded-lg bg-slate-800 text-slate-200 font-bold tabular-nums">${signStr}</span>
                       ${rd.soloBonus > 0 ? `<span class="px-2 py-1 rounded-lg bg-gold text-bgDark font-black">🎯1등+1</span>` : ''}
                       <span class="px-2.5 py-1 rounded-lg font-black tabular-nums ${rd.points > 0 ? 'bg-emerald/20 text-emerald border border-emerald/40' : 'bg-slate-800 text-slate-400'}">+${rd.points}점</span>
                     ` : `<span class="text-slate-500">미제출</span>`)}
@@ -4183,7 +5352,7 @@
           <div class="flex flex-wrap justify-center gap-3 pt-2">
             ${isPractice ? `
               <button onclick="window.__app.startGame2Submit()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
-                📝 본 게임 비밀 출제 시작하기!
+                📝 전원 비밀 출제 시작하기!
               </button>
               <button onclick="window.__app.startGame2Practice()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">
                 🔄 연습게임 다시 하기
@@ -4203,6 +5372,782 @@
               </button>
             `}
           </div>
+        </div>
+      `;
+    }
+
+    // ---------------------- GAME 3 HOST VIEWS & DRAWING PAD ENGINE ----------------------
+    const drawingPads = {
+      player: { color: '#0f172a', size: 7, isEraser: false, strokes: [], activeStroke: null, boundCanvas: null },
+      host: { color: '#0f172a', size: 7, isEraser: false, strokes: [], activeStroke: null, boundCanvas: null },
+    };
+
+    function resetDrawingPadState(target) {
+      const p = drawingPads[target];
+      if (!p) return;
+      p.color = '#0f172a';
+      p.size = 7;
+      p.isEraser = false;
+      p.strokes = [];
+      p.activeStroke = null;
+      p.boundCanvas = null;
+    }
+
+    function redrawDrawingPadCanvas(target) {
+      const canvas = document.getElementById(`${target}-g3-canvas`);
+      const pad = drawingPads[target];
+      if (!canvas || !pad) return;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const drawStroke = (st) => {
+        if (!st || !st.points || st.points.length === 0) return;
+        ctx.strokeStyle = st.isEraser ? '#ffffff' : st.color;
+        ctx.fillStyle = st.isEraser ? '#ffffff' : st.color;
+        ctx.lineWidth = st.size;
+        if (st.points.length === 1) {
+          ctx.beginPath();
+          ctx.arc(st.points[0].x, st.points[0].y, st.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        ctx.beginPath();
+        ctx.moveTo(st.points[0].x, st.points[0].y);
+        for (let i = 1; i < st.points.length; i++) {
+          ctx.lineTo(st.points[i].x, st.points[i].y);
+        }
+        ctx.stroke();
+      };
+
+      pad.strokes.forEach(drawStroke);
+      if (pad.activeStroke) drawStroke(pad.activeStroke);
+    }
+
+    function mountDrawingPad(target) {
+      const canvas = document.getElementById(`${target}-g3-canvas`);
+      const pad = drawingPads[target];
+      if (!canvas || !pad) return;
+      if (pad.boundCanvas === canvas) {
+        redrawDrawingPadCanvas(target);
+        return;
+      }
+      pad.boundCanvas = canvas;
+      redrawDrawingPadCanvas(target);
+
+      const getPos = (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = canvas.width / rect.width;
+        const sy = canvas.height / rect.height;
+        return {
+          x: Math.max(0, Math.min(canvas.width, (ev.clientX - rect.left) * sx)),
+          y: Math.max(0, Math.min(canvas.height, (ev.clientY - rect.top) * sy)),
+        };
+      };
+
+      canvas.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+        const pt = getPos(ev);
+        pad.activeStroke = {
+          color: pad.color,
+          size: pad.isEraser ? Math.max(14, pad.size * 2) : pad.size,
+          isEraser: pad.isEraser,
+          points: [pt],
+        };
+        redrawDrawingPadCanvas(target);
+      });
+
+      canvas.addEventListener('pointermove', (ev) => {
+        if (!pad.activeStroke) return;
+        ev.preventDefault();
+        const pt = getPos(ev);
+        const pts = pad.activeStroke.points;
+        const last = pts[pts.length - 1];
+        if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 1.5) {
+          pts.push(pt);
+          redrawDrawingPadCanvas(target);
+        }
+      });
+
+      const finishStroke = (ev) => {
+        if (!pad.activeStroke) return;
+        pad.strokes.push(pad.activeStroke);
+        pad.activeStroke = null;
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+        redrawDrawingPadCanvas(target);
+      };
+      canvas.addEventListener('pointerup', finishStroke);
+      canvas.addEventListener('pointercancel', finishStroke);
+    }
+
+    function updateDrawingPadToolbarDOM(target) {
+      const pad = drawingPads[target];
+      if (!pad) return;
+      G3_PALETTE.forEach((c, idx) => {
+        const btn = document.getElementById(`${target}-g3-col-${idx}`);
+        if (!btn) return;
+        const active = !pad.isEraser && pad.color === c.hex;
+        btn.className = `w-8 h-8 rounded-full border-2 transition ${active ? 'border-white scale-110 ring-2 ring-gold' : 'border-white/25 opacity-85 hover:opacity-100'}`;
+      });
+      [3, 7, 14].forEach((sz) => {
+        const btn = document.getElementById(`${target}-g3-sz-${sz}`);
+        if (!btn) return;
+        const active = !pad.isEraser && pad.size === sz;
+        btn.className = `px-2.5 py-1.5 rounded-xl text-[11px] font-black transition ${active ? 'bg-gold text-bgDark' : 'bg-white/10 text-slate-300'}`;
+      });
+      const erBtn = document.getElementById(`${target}-g3-eraser`);
+      if (erBtn) {
+        erBtn.className = `px-3 py-1.5 rounded-xl text-[11px] font-black transition ${pad.isEraser ? 'bg-sideA text-white glow-a' : 'bg-white/10 text-slate-200'}`;
+      }
+    }
+
+    function exportDrawingPadJpeg(target) {
+      const pad = drawingPads[target];
+      const out = document.createElement('canvas');
+      out.width = 300;
+      out.height = 300;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 300, 300);
+
+      const srcCanvas = document.getElementById(`${target}-g3-canvas`);
+      if (srcCanvas) {
+        ctx.drawImage(srcCanvas, 0, 0, 300, 300);
+      } else if (pad && pad.strokes.length > 0) {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        pad.strokes.forEach((st) => {
+          ctx.strokeStyle = st.isEraser ? '#ffffff' : st.color;
+          ctx.lineWidth = st.size * (300 / 360);
+          ctx.beginPath();
+          st.points.forEach((pt, idx) => {
+            const x = pt.x * (300 / 360);
+            const y = pt.y * (300 / 360);
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        });
+      }
+      const usedSet = new Set((pad?.strokes || []).filter((s) => !s.isEraser).map((s) => s.color));
+      return {
+        image: out.toDataURL('image/jpeg', 0.68),
+        colorsUsed: Math.max(1, usedSet.size),
+      };
+    }
+
+    function renderG3DrawingPadHtml({ target, wordObj, rIdx, isPractice }) {
+      const pad = drawingPads[target];
+      return `
+        <div class="space-y-3">
+          <div class="bg-slate-900/85 rounded-2xl p-3 border border-purple-400/40 text-center">
+            <div class="text-[11px] font-black text-purple-300">${isPractice ? '[연습] ' : ''}ROUND ${rIdx + 1} · 카테고리: ${escapeHtml(wordObj.category || '자유')}</div>
+            <div class="text-2xl sm:text-3xl font-black text-gold mt-0.5">${escapeHtml(wordObj.word)}</div>
+          </div>
+
+          <div class="w-full max-w-[360px] mx-auto rounded-2xl overflow-hidden border-2 border-purple-400/60 bg-white shadow-2xl" style="aspect-ratio: 1 / 1;">
+            <canvas id="${target}-g3-canvas" width="360" height="360" class="w-full h-full block touch-none select-none cursor-crosshair"></canvas>
+          </div>
+
+          <!-- 8색 팔레트 -->
+          <div class="flex items-center justify-between gap-1 bg-slate-900/85 p-2.5 rounded-2xl border border-white/10">
+            ${G3_PALETTE.map((c, idx) => {
+              const active = !pad.isEraser && pad.color === c.hex;
+              return `<button id="${target}-g3-col-${idx}" type="button" title="${c.name}" onclick="window.__app.g3PadColor('${target}', '${c.hex}')"
+                style="background:${c.hex}"
+                class="w-8 h-8 rounded-full border-2 transition ${active ? 'border-white scale-110 ring-2 ring-gold' : 'border-white/25 opacity-85 hover:opacity-100'}"></button>`;
+            }).join('')}
+          </div>
+
+          <!-- 펜 굵기 · 지우개 · 되돌리기 · 전체 지우기 -->
+          <div class="flex flex-wrap items-center justify-between gap-1.5 bg-slate-900/85 p-2.5 rounded-2xl border border-white/10">
+            <div class="flex items-center gap-1">
+              <button id="${target}-g3-sz-3" type="button" onclick="window.__app.g3PadSize('${target}', 3)" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black transition ${(!pad.isEraser && pad.size === 3) ? 'bg-gold text-bgDark' : 'bg-white/10 text-slate-300'}">얇게</button>
+              <button id="${target}-g3-sz-7" type="button" onclick="window.__app.g3PadSize('${target}', 7)" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black transition ${(!pad.isEraser && pad.size === 7) ? 'bg-gold text-bgDark' : 'bg-white/10 text-slate-300'}">보통</button>
+              <button id="${target}-g3-sz-14" type="button" onclick="window.__app.g3PadSize('${target}', 14)" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black transition ${(!pad.isEraser && pad.size === 14) ? 'bg-gold text-bgDark' : 'bg-white/10 text-slate-300'}">굵게</button>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="${target}-g3-eraser" type="button" onclick="window.__app.g3PadEraser('${target}')" class="px-3 py-1.5 rounded-xl text-[11px] font-black transition ${pad.isEraser ? 'bg-sideA text-white glow-a' : 'bg-white/10 text-slate-200'}">지우개</button>
+              <button type="button" onclick="window.__app.g3PadUndo('${target}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-black text-slate-200">↶ 취소</button>
+              <button type="button" onclick="window.__app.g3PadClear('${target}')" class="px-2.5 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/30 text-[11px] font-black text-sideA">비우기</button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 pt-1">
+            <p class="text-[11px] text-center text-amber-300 font-bold">⚠️ 제출 버튼을 누르면 수정할 수 없습니다. (시간 종료 시 자동 제출)</p>
+            <button type="button" onclick="window.__app.g3Submit('${target}')" class="w-full py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-emerald transition">
+              🎨 완성 그림 제출하기 (수정 불가)
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderG3BlindVoteSelectorHtml({ target, meId, rIdx, selectedId }) {
+      const order = Array.isArray(state.room?.g3VoteOrder) ? state.room.g3VoteOrder : [];
+      const prefix = target === 'host' ? 'hostG3Vote' : 'playerG3Vote';
+      return `
+        <div class="space-y-3.5">
+          <div class="text-center text-xs font-bold text-slate-300">
+            작가 이름이 가려져 있습니다! 본인 작품을 제외하고 <b class="text-gold">가장 잘 그린 1작품</b>을 선택하세요.
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${order.map((authorId, idx) => {
+              const dr = state.players[authorId]?.g3Drawings?.[rIdx];
+              if (!dr?.image) return '';
+              const isMine = authorId === meId;
+              const isSel = selectedId === authorId;
+              return `
+                <button type="button" ${isMine ? 'disabled' : ''} onclick="window.__app.${prefix}Pick('${authorId}')"
+                  class="p-2 rounded-2xl border-2 text-center space-y-1.5 transition ${isMine ? 'border-white/5 bg-slate-900/40 opacity-45 cursor-not-allowed' : (isSel ? 'border-gold bg-gold/20 glow-gold' : 'border-white/10 bg-slate-900/80 hover:border-purple-400/50')}">
+                  <div class="w-full aspect-square rounded-xl overflow-hidden bg-white">
+                    <img src="${dr.image}" class="w-full h-full object-contain" alt="작품 #${idx + 1}" />
+                  </div>
+                  <div class="text-xs font-black ${isSel ? 'text-gold' : 'text-white'}">
+                    작품 #${idx + 1} ${isMine ? '(내 그림)' : ''}
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <button type="button" onclick="window.__app.${prefix}Lock()" ${!selectedId ? 'disabled' : ''}
+            class="w-full py-3.5 rounded-2xl font-black text-sm transition ${selectedId ? 'bg-emerald text-bgDark glow-emerald hover:brightness-110' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
+            🗳️ 이 작품에 투표 확정하기
+          </button>
+        </div>
+      `;
+    }
+
+    function renderHostG3Intro(r) {
+      const hasKey = !!getStoredGeminiApiKey();
+      return `
+        <div class="max-w-4xl mx-auto space-y-6 py-2">
+          <div class="text-center space-y-2">
+            <span class="px-4 py-1.5 rounded-full bg-purple-500/20 border border-purple-400/50 text-purple-200 text-xs font-black tracking-widest">GAME 3 BRIEFING</span>
+            <h1 class="text-3xl sm:text-5xl font-black text-white">🎨 AI 화백 대결</h1>
+            <p class="text-sm sm:text-base text-slate-300">1분 안에 손가락으로 그리고, AI 심사위원의 냉정하고 웃긴 채점을 받아보세요!</p>
+          </div>
+          <div class="neon-card rounded-3xl p-5 sm:p-7 border border-white/15 space-y-4">
+            ${renderGame3RulesContentHtml()}
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-950/75 p-4 rounded-2xl border border-purple-400/30">
+              <div class="text-xs sm:text-sm">
+                <div class="font-black ${hasKey ? 'text-emerald' : 'text-gold'}">
+                  ${hasKey ? '🟢 Gemini AI 심사위원 API 키가 등록되어 있습니다!' : '🟡 Gemini AI 심사위원 API 키 설정 (무료 키 1분 등록)'}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">
+                  키를 등록하면 AI 점수 + 한줄 독설평이 자동 생성됩니다. (미등록 시에도 비상용 익명 블라인드 투표 가능)
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="window.__app.rerollG3Words()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">🎲 제시어 6개 새로 뽑기</button>
+                <button onclick="window.__app.openG3KeyModal()" class="px-4 py-2 rounded-xl bg-purple-500 hover:brightness-110 text-xs font-black text-white transition">🤖 AI 키 설정</button>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="window.__app.backToLobby()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">← 대기실로</button>
+            <button onclick="window.__app.startGame3Practice()" class="px-7 py-4 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 border-2 border-purple-400 text-purple-200 font-black text-lg shadow-xl transition">
+              🎯 연습게임 (1라운드 · 점수 미반영)
+            </button>
+            <button onclick="window.__app.startGame3Main()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
+              🚀 본 게임 6라운드 시작!
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostG3Draw(r) {
+      const words = getActiveG3Words(r);
+      const totalRounds = words.length;
+      const wordObj = words[r.roundIndex] || { word: '고양이', category: '동물', emoji: '🎨' };
+      const isPractice = !!r.isPractice;
+
+      return `
+        <div class="flex flex-col items-center space-y-6 py-2">
+          <div class="text-center space-y-3">
+            <div class="inline-flex flex-wrap items-center justify-center gap-2.5">
+              ${isPractice ? `<span class="px-3.5 py-1.5 rounded-full bg-sideB/20 border border-sideB text-sideB font-black text-xs sm:text-sm">🎯 연습 모드 (점수 미반영)</span>` : ''}
+              <span class="px-4 py-1.5 rounded-full bg-white/10 text-gold font-black text-sm">${isPractice ? '연습 ' : ''}ROUND ${r.roundIndex + 1} / ${totalRounds}</span>
+              <span class="px-3.5 py-1.5 rounded-full bg-purple-500/20 border border-purple-400/50 text-purple-200 font-black text-xs sm:text-sm">카테고리: ${escapeHtml(wordObj.category || '자유')}</span>
+              <span id="host-g3-count-pill" class="px-4 py-1.5 rounded-full bg-emerald/20 border border-emerald/40 text-emerald font-black text-sm tabular-nums">제출 현황</span>
+            </div>
+
+            <div class="neon-card rounded-3xl px-8 sm:px-14 py-5 border-2 border-purple-400/70 inline-block">
+              <div class="text-xs font-black text-purple-300 tracking-widest mb-1">1분 안에 아래 제시어를 그려주세요!</div>
+              <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black text-gold tracking-tight drop-shadow-lg">
+                "${escapeHtml(wordObj.word)}"
+              </h1>
+            </div>
+
+            <div class="pt-1 flex justify-center">
+              <div id="host-timer-value" class="timer-pill min-w-[200px] px-8 py-4 rounded-3xl bg-slate-900/95 border-2 border-gold/60 text-5xl sm:text-6xl font-black text-white shadow-2xl">${formatMMSS(getRemainingSeconds())}</div>
+            </div>
+          </div>
+
+          <div id="host-g3-players-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 w-full"></div>
+
+          <div class="pt-2 flex flex-wrap justify-center gap-3">
+            <button id="host-g3-judge-btn" onclick="window.__app.forceG3Judging()" class="px-8 py-4 rounded-2xl bg-purple-500 hover:brightness-110 text-white font-black text-lg shadow-xl transition">
+              🤖 마감하고 AI 심사 시작하기 →
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateHostG3DrawPartial() {
+      const grid = document.getElementById('host-g3-players-grid');
+      const pill = document.getElementById('host-g3-count-pill');
+      const btn = document.getElementById('host-g3-judge-btn');
+      if (!grid || !state.room) return;
+      const rIdx = state.room.roundIndex;
+      const players = getPlayersList();
+      const doneCount = players.filter((p) => !!p.g3Drawings?.[rIdx]).length;
+
+      if (pill) pill.textContent = `그림 제출: ${doneCount} / ${players.length}명`;
+      if (btn) {
+        if (players.length > 0 && doneCount === players.length) {
+          btn.className = 'px-10 py-4 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-emerald transition animate-bounce';
+          btn.textContent = '🎉 전원 제출 완료! AI 심사 시작하기 →';
+        } else {
+          btn.className = 'px-8 py-4 rounded-2xl bg-purple-500 hover:brightness-110 text-white font-black text-lg shadow-xl transition';
+          btn.textContent = '🤖 마감하고 AI 심사 시작하기 →';
+        }
+      }
+
+      grid.innerHTML = players.map((p) => {
+        const dr = p.g3Drawings?.[rIdx];
+        const done = !!dr;
+        return `
+          <div class="relative neon-card rounded-3xl p-4 flex flex-col items-center text-center gap-2 border-2 transition ${done ? 'border-emerald glow-emerald' : 'border-white/10 opacity-80'}">
+            <div class="relative">
+              <img src="${p.avatar}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 ${done ? 'border-emerald' : 'border-white/20'}" />
+              ${done ? `<div class="animate-stamp absolute -bottom-1 -right-2 px-2.5 py-0.5 rounded-full bg-emerald text-bgDark font-black text-[11px] shadow-lg border-2 border-bgDark">완성!</div>` : ''}
+            </div>
+            <div class="text-sm font-black text-white truncate w-full">${p.isHost ? '<span class="text-gold">👑 </span>' : ''}${escapeHtml(p.name)}</div>
+            <div class="text-[11px] font-bold ${done ? 'text-emerald' : 'text-slate-400'}">${done ? `🔒 ${(dr.durationMs / 1000).toFixed(1)}초 제출` : '열심히 그리는 중 ✏️'}</div>
+          </div>
+        `;
+      }).join('');
+
+      const floatBtn = document.getElementById('host-floating-g3-draw-btn');
+      if (floatBtn && state.hostPlayerId) {
+        const done = !!state.players[state.hostPlayerId]?.g3Drawings?.[rIdx];
+        floatBtn.textContent = done ? '🔒 방장 그림 제출 완료' : '🎨 방장 내 그림 그리기';
+        floatBtn.className = `px-5 py-3.5 rounded-2xl font-black text-sm shadow-2xl transition flex items-center gap-2 ${done ? 'bg-emerald text-bgDark glow-emerald' : 'bg-gold text-bgDark glow-gold animate-bounce'}`;
+      }
+    }
+
+    function renderHostG3Judging(r) {
+      const rIdx = r.roundIndex;
+      const wordObj = getActiveG3Words(r)[rIdx] || { word: '고양이' };
+      const submittedCount = getPlayersList().filter((p) => !!p.g3Drawings?.[rIdx]?.image).length;
+
+      return `
+        <div class="max-w-3xl mx-auto py-10 text-center space-y-6">
+          <div class="neon-card rounded-3xl p-8 sm:p-10 border-2 border-purple-400/50 space-y-5">
+            <div class="text-6xl ${state.g3JudgingBusy ? 'animate-bounce' : ''}">🤖🎨</div>
+            <h1 class="text-3xl sm:text-4xl font-black text-white">
+              ${state.g3JudgingBusy ? 'AI 심사위원이 꼼꼼히 채점 중...' : '심사 방식 선택 / 재시도'}
+            </h1>
+            <p class="text-sm sm:text-base text-slate-300">
+              제시어 <b class="text-gold">"${escapeHtml(wordObj.word)}"</b> · 제출된 작품 <b class="text-emerald">${submittedCount}점</b>
+            </p>
+
+            ${state.g3JudgingBusy ? `
+              <div class="flex flex-col items-center gap-3 py-4">
+                <div class="w-12 h-12 rounded-full border-4 border-purple-400 border-t-transparent animate-spin"></div>
+                <div class="text-xs sm:text-sm font-bold text-purple-200">Gemini AI가 그림 실력과 유쾌한 독설 심사평을 작성하고 있습니다...</div>
+              </div>
+            ` : `
+              ${state.g3JudgingError ? `
+                <div class="bg-sideA/15 border border-sideA/50 rounded-2xl p-4 text-xs sm:text-sm font-bold text-pink-200 leading-relaxed">
+                  ⚠️ ${escapeHtml(state.g3JudgingError)}
+                </div>
+              ` : ''}
+              <div class="flex flex-wrap justify-center gap-3 pt-2">
+                <button onclick="window.__app.openG3KeyModal()" class="px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-bold text-sm transition">
+                  🔑 AI API 키 설정
+                </button>
+                <button onclick="window.__app.runG3AiJudging()" class="px-7 py-3.5 rounded-2xl bg-purple-500 hover:brightness-110 text-white font-black text-base shadow-xl transition">
+                  🤖 AI 심사위원 채점 실행
+                </button>
+                <button onclick="window.__app.startG3BlindVote()" class="px-7 py-3.5 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-gold transition">
+                  🗳️ 비상용 익명 블라인드 투표로 전환 →
+                </button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostG3Vote(r) {
+      const rIdx = r.roundIndex;
+      const wordObj = getActiveG3Words(r)[rIdx] || { word: '고양이' };
+      const order = Array.isArray(r.g3VoteOrder) ? r.g3VoteOrder : [];
+      return `
+        <div class="space-y-5 py-1">
+          <div class="text-center space-y-2">
+            <div class="inline-flex flex-wrap items-center justify-center gap-2">
+              <span class="px-4 py-1 rounded-full bg-gold/20 text-gold font-black text-xs">🗳️ 비상용 익명 블라인드 투표</span>
+              <span id="host-g3-vote-pill" class="px-4 py-1 rounded-full bg-emerald/20 border border-emerald/40 text-emerald font-black text-xs tabular-nums">투표 현황</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black text-white">제시어: <span class="text-gold">"${escapeHtml(wordObj.word)}"</span> · 최고의 화백은?</h1>
+            <p class="text-xs sm:text-sm text-slate-300">작가 이름이 가려진 작품들을 보고, 스마트폰에서 <b>내 그림 제외 가장 잘 그린 1작품</b>에 투표하세요!</p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
+            ${order.map((authorId, idx) => {
+              const dr = state.players[authorId]?.g3Drawings?.[rIdx];
+              if (!dr?.image) return '';
+              return `
+                <div class="neon-card rounded-2xl p-2.5 border border-white/15 space-y-2 text-center">
+                  <div class="w-full aspect-square rounded-xl overflow-hidden bg-white">
+                    <img src="${dr.image}" class="w-full h-full object-contain" alt="작품 #${idx + 1}" />
+                  </div>
+                  <div class="text-sm font-black text-gold">작품 #${idx + 1}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="flex justify-center pt-2">
+            <button id="host-g3-finish-vote-btn" onclick="window.__app.finishG3Vote()" class="px-9 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
+              🗳️ 투표 마감하고 역순 전시회 시작 →
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateHostG3VotePartial() {
+      const pill = document.getElementById('host-g3-vote-pill');
+      const btn = document.getElementById('host-g3-finish-vote-btn');
+      if (!state.room) return;
+      const rIdx = state.room.roundIndex;
+      const players = getPlayersList();
+      const votedCount = players.filter((p) => !!p.g3Votes?.[rIdx]).length;
+      if (pill) pill.textContent = `투표 완료: ${votedCount} / ${players.length}명`;
+      if (btn && players.length > 0 && votedCount === players.length) {
+        btn.textContent = '🎉 전원 투표 완료! 역순 전시회 시작 →';
+      }
+      const floatBtn = document.getElementById('host-floating-g3-vote-btn');
+      if (floatBtn && state.hostPlayerId) {
+        const done = !!state.players[state.hostPlayerId]?.g3Votes?.[rIdx];
+        floatBtn.textContent = done ? '🗳️ 방장 익명 투표 완료' : '🗳️ 방장 익명 투표하기';
+        floatBtn.className = `px-5 py-3.5 rounded-2xl font-black text-sm shadow-2xl transition flex items-center gap-2 ${done ? 'bg-emerald text-bgDark glow-emerald' : 'bg-gold text-bgDark glow-gold animate-bounce'}`;
+      }
+    }
+
+    // 꼴찌(10등)부터 1등까지 역순 전시회!
+    function renderHostG3Reveal(r) {
+      const rIdx = r.roundIndex;
+      const words = getActiveG3Words(r);
+      const totalRounds = words.length;
+      const isPractice = !!r.isPractice;
+      const ev = evaluateG3Round(rIdx);
+      const revList = ev.reverseExhibition; // 꼴찌 -> 1등
+      const total = revList.length;
+      const revealCount = r.g3RevealAllDone ? total : Math.max(0, Math.min(total, Number(r.g3RevealCount || 0)));
+      const allDone = !!r.g3RevealAllDone || (total > 0 && revealCount >= total);
+      const spotlight = revealCount > 0 ? revList[revealCount - 1] : null;
+      const shownSoFar = revList.slice(0, revealCount).reverse(); // 최근 공개(높은 등수)가 위로 오게 표시
+
+      return `
+        <div class="space-y-5">
+          <div class="text-center space-y-2">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              ${isPractice ? `<span class="px-3.5 py-1 rounded-full bg-sideB/20 border border-sideB text-sideB font-black text-xs">🎯 연습 모드 (점수 미반영)</span>` : ''}
+              <span class="px-4 py-1 rounded-full bg-white/10 text-gold font-black text-xs">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds} · 꼴찌→1등 역순 전시회</span>
+              <span class="px-3.5 py-1 rounded-full bg-purple-500/20 border border-purple-400/50 text-purple-200 font-black text-xs">
+                ${ev.mode === 'vote' ? '🗳️ 익명 투표 심사' : '🤖 Gemini AI 심사'} (${revealCount} / ${total})
+              </span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black text-white">제시어: <span class="text-gold">"${escapeHtml(ev.wordObj.word)}"</span></h1>
+            ${allDone ? `<p class="text-xs sm:text-sm text-emerald font-bold">📱 모든 참가자의 스마트폰에 내 AI 점수와 심사평이 전송되었습니다!</p>` : ''}
+          </div>
+
+          ${spotlight ? `
+            <!-- 현재 스포트라이트 작품 액자 -->
+            <div class="animate-drop max-w-4xl mx-auto neon-card rounded-3xl p-5 sm:p-7 border-2 ${spotlight.rank === 1 ? 'border-gold glow-gold' : (spotlight.rank === total ? 'border-sideA glow-a' : 'border-purple-400/70')}">
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                <div class="md:col-span-5">
+                  <div class="w-full max-w-[300px] mx-auto aspect-square rounded-2xl overflow-hidden border-4 ${spotlight.rank === 1 ? 'border-gold' : 'border-white/25'} bg-white shadow-2xl">
+                    <img src="${spotlight.image}" class="w-full h-full object-contain" alt="전시 작품" />
+                  </div>
+                </div>
+                <div class="md:col-span-7 space-y-4 text-center md:text-left">
+                  <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                    <span class="px-4 py-1.5 rounded-full font-black text-base ${spotlight.rank === 1 ? 'bg-gold text-bgDark' : (spotlight.rank === total ? 'bg-sideA text-white' : 'bg-purple-500 text-white')}">
+                      ${spotlight.rank === 1 ? '👑 영광의 1등!!' : `${spotlight.rank}등`}
+                    </span>
+                    <span class="px-3.5 py-1.5 rounded-full bg-emerald/20 border border-emerald/50 text-emerald font-black text-sm tabular-nums">
+                      +${spotlight.points}점 획득${spotlight.masterpieceBonus > 0 ? ' (✨90점↑ 명작+1)' : ''}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center justify-center md:justify-start gap-3">
+                    <img src="${spotlight.player.avatar}" class="w-14 h-14 rounded-full object-cover border-2 border-gold" />
+                    <div>
+                      <div class="text-2xl sm:text-3xl font-black text-white">${spotlight.player.isHost ? '👑 ' : ''}${escapeHtml(spotlight.player.name)} 화백</div>
+                      <div class="text-xs text-slate-400">소요 ${(spotlight.durationMs / 1000).toFixed(1)}초 · ${spotlight.colorsUsed}색 사용</div>
+                    </div>
+                  </div>
+
+                  <div class="bg-slate-950/85 rounded-2xl p-4 border border-white/10 space-y-2">
+                    <div class="flex items-baseline justify-center md:justify-between gap-3">
+                      <span class="text-xs font-black text-purple-300">${ev.mode === 'vote' ? '🗳️ 투표 환산 점수' : '🤖 AI 심사 점수'}</span>
+                      <span class="text-4xl sm:text-5xl font-black ${spotlight.aiScore >= 90 ? 'text-gold' : (spotlight.aiScore >= 60 ? 'text-emerald' : 'text-sideA')} tabular-nums">${spotlight.aiScore}점</span>
+                    </div>
+                    <div class="text-base sm:text-lg font-black text-white pt-2 border-t border-white/10 leading-snug break-keep">
+                      💬 "${escapeHtml(spotlight.comment)}"
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : `<div class="py-12 text-center text-slate-400">제출된 작품이 없습니다.</div>`}
+
+          <!-- 지금까지 공개된 갤러리 목록 -->
+          ${shownSoFar.length > 1 ? `
+            <div class="space-y-2">
+              <div class="text-xs font-black text-slate-400 px-1">🖼️ 공개된 작품 갤러리 (${shownSoFar.length}점)</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                ${shownSoFar.map((e) => `
+                  <div class="neon-card rounded-2xl p-2.5 border ${e.rank === 1 ? 'border-gold' : 'border-white/10'} space-y-1.5 text-center">
+                    <div class="w-full aspect-square rounded-xl overflow-hidden bg-white">
+                      <img src="${e.image}" class="w-full h-full object-contain" />
+                    </div>
+                    <div class="flex items-center justify-between text-xs font-black px-0.5">
+                      <span class="${e.rank === 1 ? 'text-gold' : 'text-slate-300'}">${e.rank}등 ${escapeHtml(e.player.name)}</span>
+                      <span class="text-purple-300 tabular-nums">${e.aiScore}점</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400 line-clamp-2 leading-tight">"${escapeHtml(e.comment)}"</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
+            ${!allDone ? `
+              <button onclick="window.__app.revealNextG3()" class="px-9 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
+                ${revealCount === total - 1 ? '👑 대망의 1등 작품 공개!! →' : `다음 작품 공개 (${total - revealCount}등) →`}
+              </button>
+              <button onclick="window.__app.toggleG3RevealAuto()" class="px-6 py-4 rounded-2xl bg-purple-500/25 hover:bg-purple-500/35 border border-purple-400 text-purple-200 font-black text-sm transition">
+                ${state.g3RevealAutoTimer ? '⏸ 자동 전시 정지' : '▶ 자동 전시 재생'}
+              </button>
+              <button onclick="window.__app.revealAllG3()" class="px-5 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">
+                한 번에 모두 공개
+              </button>
+            ` : `
+              <button onclick="window.__app.nextG3Round()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
+                ${rIdx < totalRounds - 1 ? `${isPractice ? '연습 ' : ''}ROUND ${rIdx + 2} 다음 제시어로 →` : (isPractice ? '🎯 연습 결과 요약 보기 →' : '🏁 3번 게임 최종 정산 & 어워드로 →')}
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostG3Settlement(r) {
+      const words = getActiveG3Words(r);
+      const totalRounds = words.length;
+      const isPractice = !!r.isPractice;
+      const step = Math.max(1, Math.min(totalRounds, state.g3SettleStep || 1));
+      const rIdx = step - 1;
+      const wordObj = words[rIdx] || { word: '자유 주제' };
+      const summary = computeFullGame3Summary();
+      const curEval = summary.roundEvals[rIdx];
+
+      const list = getPlayersList().map((p) => {
+        const cumPure = getPlayerGame3PointsUpTo(p.id, rIdx);
+        const bonus = (!isPractice && state.g3SettleShowAwards) ? (summary.stats[p.id]?.awardBonus || 0) : 0;
+        const rd = curEval?.byPlayer[p.id];
+        return { ...p, cumPure, bonus, displayScore: cumPure + bonus, rd };
+      }).sort((a, b) => b.displayScore - a.displayScore);
+
+      const maxScore = Math.max(10, ...list.map((p) => p.displayScore));
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="px-3 py-1 rounded-full ${isPractice ? 'bg-sideB/20 text-sideB border border-sideB/40' : 'bg-purple-500/20 text-purple-200 border border-purple-400/40'} text-xs font-black">
+                ${isPractice ? '🎯 PRACTICE SUMMARY · 실제 점수 미반영' : 'GAME 3 FINAL SETTLEMENT'}
+              </span>
+              <h1 class="text-2xl sm:text-4xl font-black text-white mt-1">
+                ${isPractice ? '🎯 3번 게임 연습 정산 체험' : '🏁 3번 게임 최종 정산 · 화백 추격 레이스'}
+              </h1>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="window.__app.g3SettlePrev()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">◀ 이전</button>
+              <button onclick="window.__app.g3SettleNext()" class="px-3.5 py-2 rounded-xl bg-purple-400 text-bgDark text-xs font-black">한 라운드씩 ▶</button>
+              <button onclick="window.__app.g3SettleAutoPlay()" class="px-4 py-2 rounded-xl bg-sideA text-white text-xs font-black">${state.g3SettleAutoTimer ? '⏸ 정지' : '▶ 자동 재생'}</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            ${Array.from({ length: totalRounds }, (_, i) => `
+              <button onclick="window.__app.g3SettleJump(${i + 1})" class="px-3.5 py-2 rounded-xl font-black text-xs transition ${step === i + 1 ? 'bg-gold text-bgDark glow-gold scale-105' : 'bg-slate-900/80 border border-white/10 text-slate-300 hover:border-gold/50'}">
+                ${i + 1}R · ${escapeHtml(words[i]?.word || '')}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="neon-card rounded-2xl p-4 border border-white/10 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm font-black text-white">
+              <span class="text-gold mr-2">${step}라운드 제시어:</span>"${escapeHtml(wordObj.word)}"
+            </div>
+            <div class="text-xs font-bold text-purple-200">
+              ${curEval?.mode === 'vote' ? '🗳️ 익명 블라인드 투표 채점' : '🤖 Gemini AI 심사위원 채점'}
+            </div>
+          </div>
+
+          <div class="neon-card rounded-3xl p-4 sm:p-6 border border-white/10 space-y-3">
+            ${list.map((p, idx) => {
+              const pct = Math.max(6, Math.round((p.displayScore / maxScore) * 100));
+              const rd = p.rd;
+              return `
+                <div class="grid grid-cols-1 lg:grid-cols-12 items-center gap-2.5 bg-slate-900/70 p-3 rounded-2xl border ${idx === 0 ? 'border-gold/50' : 'border-white/5'}">
+                  <div class="lg:col-span-3 flex items-center gap-2.5 min-w-0">
+                    <span class="w-7 text-center font-black ${idx === 0 ? 'text-gold text-lg' : 'text-slate-400 text-sm'}">${idx + 1}</span>
+                    <img src="${p.avatar}" class="w-10 h-10 rounded-full object-cover border-2 ${idx === 0 ? 'border-gold' : 'border-white/15'} shrink-0" />
+                    <div class="font-black text-sm text-white truncate">${p.isHost ? '<span class="text-gold">👑 </span>' : ''}${escapeHtml(p.name)}</div>
+                  </div>
+                  <div class="lg:col-span-4 flex items-center gap-2.5">
+                    <div class="flex-1 h-5 bg-slate-950 rounded-full overflow-hidden border border-white/10">
+                      <div class="race-bar h-full rounded-full ${idx === 0 ? 'bg-gradient-to-r from-gold to-amber-400' : 'bg-gradient-to-r from-purple-500 to-sideA'}" style="width:${pct}%"></div>
+                    </div>
+                    <div class="font-black text-base text-gold tabular-nums min-w-[54px] text-right">${p.displayScore}점</div>
+                  </div>
+                  <div class="lg:col-span-5 flex flex-wrap items-center lg:justify-end gap-1.5 text-[11px]">
+                    ${rd?.submitted ? `
+                      <img src="${rd.image}" class="w-8 h-8 rounded-lg bg-white object-contain border border-white/20 shrink-0" />
+                      <span class="px-2 py-1 rounded-lg bg-purple-500/20 text-purple-200 font-black tabular-nums">${rd.rank}등 (AI ${rd.aiScore}점)</span>
+                      ${rd.masterpieceBonus > 0 ? `<span class="px-2 py-1 rounded-lg bg-gold text-bgDark font-black">✨명작+1</span>` : ''}
+                      <span class="px-2.5 py-1 rounded-lg font-black tabular-nums ${rd.points > 0 ? 'bg-emerald/20 text-emerald border border-emerald/40' : 'bg-slate-800 text-slate-400'}">+${rd.points}점</span>
+                    ` : `<span class="text-slate-500">미제출</span>`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${(!isPractice && state.g3SettleShowAwards) ? `
+            <div class="neon-card rounded-3xl p-5 sm:p-6 border-2 border-gold/50 space-y-4">
+              <div class="text-center">
+                <h2 class="text-2xl font-black text-gold">🏆 3번 게임 특별 어워드 (+3점 보너스 반영 완료!)</h2>
+                <p class="text-xs text-slate-300 mt-1">어워드 점수는 실시간 누적 순위표의 [보너스] 항목에 합산되었습니다. (공동 수상자 모두 +3점)</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                ${summary.awardsList.map((aw) => `
+                  <div class="bg-slate-900/90 rounded-2xl p-4 border border-gold/30 text-center space-y-2">
+                    <div class="text-3xl">${aw.icon}</div>
+                    <div class="font-black text-base text-gold">${aw.title}</div>
+                    <div class="text-[11px] text-slate-400">${aw.desc}</div>
+                    <div class="pt-2 border-t border-white/10 space-y-1">
+                      ${aw.winners.length ? aw.winners.map((w) => `
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gold/15 border border-gold/40 text-xs font-black text-white m-0.5">
+                          <img src="${w.avatar}" class="w-5 h-5 rounded-full object-cover" />
+                          <span>${escapeHtml(w.name)}</span>
+                          <span class="text-emerald">+3</span>
+                        </div>
+                      `).join('') : `<div class="text-xs text-slate-500">해당자 없음</div>`}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
+            ${isPractice ? `
+              <button onclick="window.__app.startGame3Main()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
+                🚀 본 게임 6라운드 바로 시작하기!
+              </button>
+              <button onclick="window.__app.startGame3Practice()" class="px-6 py-4 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-purple-200 font-black text-base transition">
+                🔄 연습게임 다시 하기
+              </button>
+              <button onclick="window.__app.backToLobby()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-base transition">
+                대기실로 돌아가기
+              </button>
+            ` : `
+              <button onclick="window.__app.publishG3Awards()" class="px-8 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
+                🏆 어워드 발표 & 누적 순위 합산 (+3점 보너스)
+              </button>
+              <button onclick="window.__app.openLeaderboard()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">
+                📊 전체 누적 순위표 보기
+              </button>
+              <button onclick="window.__app.backToLobby()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-base transition">
+                대기실로 돌아가기
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderG3PersonalResultCardHtml(me, rIdx) {
+      const ev = evaluateG3Round(rIdx);
+      const res = ev.byPlayer[me.id];
+      const isPractice = !!state.room?.isPractice;
+      const g3SoFar = getPlayerGame3PointsUpTo(me.id, rIdx);
+      const otherGamesAndBonus = me.gameScores.g1 + me.gameScores.g2 + me.gameScores.g4 + me.gameScores.g5 + me.totalBonus;
+      const cumulativeNow = g3SoFar + otherGamesAndBonus;
+
+      if (!res || !res.submitted) {
+        return `<div class="text-center py-6 text-slate-400 text-sm">이번 라운드 제출한 그림이 없습니다. (0점)</div>`;
+      }
+
+      return `
+        <div class="space-y-4 text-center">
+          ${isPractice ? `<div class="inline-block px-3 py-1 rounded-full bg-sideB/20 border border-sideB/50 text-sideB text-[11px] font-black">🎯 연습 모드 결과 (점수 미반영)</div>` : ''}
+          <div class="flex flex-wrap justify-center gap-1.5">
+            <span class="px-4 py-1.5 rounded-full text-xs font-black ${res.rank <= 3 ? 'bg-gold text-bgDark' : 'bg-purple-500/25 border border-purple-400 text-purple-200'}">
+              ${res.rank === 1 ? '👑 1등 화백!' : `${res.rank}등`}
+            </span>
+            ${res.masterpieceBonus > 0 ? `<span class="px-3 py-1.5 rounded-full bg-emerald text-bgDark text-xs font-black">✨ 명작 보너스 +1</span>` : ''}
+          </div>
+          <div class="w-44 h-44 mx-auto rounded-2xl overflow-hidden border-2 border-purple-400 bg-white shadow-xl">
+            <img src="${res.image}" class="w-full h-full object-contain" alt="내 그림" />
+          </div>
+          <h2 class="text-2xl font-black ${res.points > 0 ? 'text-emerald' : 'text-sideA'}">
+            ${res.points > 0 ? `+${res.points}점 획득!` : '이번 라운드는 0점!'}
+          </h2>
+
+          <div class="bg-slate-900/85 rounded-2xl p-4 border border-white/10 text-left space-y-2 text-xs">
+            <div class="flex justify-between">
+              <span class="text-slate-400">제시어</span>
+              <span class="font-black text-white">"${escapeHtml(ev.wordObj.word)}"</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">${ev.mode === 'vote' ? '익명 투표 점수' : 'AI 심사 점수'}</span>
+              <span class="font-black text-gold text-sm">${res.aiScore}점</span>
+            </div>
+            <div class="pt-1.5 border-t border-white/10 text-slate-200 font-bold leading-relaxed">
+              💬 "${escapeHtml(res.comment)}"
+            </div>
+          </div>
+
+          ${isPractice ? `
+            <div class="bg-sideB/15 rounded-2xl p-4 border border-sideB/40">
+              <div class="text-xs font-bold text-sideB">🎯 연습게임 체험 점수</div>
+              <div class="text-3xl font-black text-white mt-1 tabular-nums">${g3SoFar}점</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">연습 점수는 실제 누적 순위에 반영되지 않습니다.</div>
+            </div>
+          ` : `
+            <div class="bg-gradient-to-r from-gold/20 to-amber-500/10 rounded-2xl p-4 border border-gold/40">
+              <div class="text-xs font-bold text-gold">지금까지 획득한 나의 모든 누적 점수</div>
+              <div class="text-3xl font-black text-white mt-1 tabular-nums">${cumulativeNow}점</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">(3번 게임 누적 ${g3SoFar}점 포함)</div>
+            </div>
+          `}
         </div>
       `;
     }
@@ -4711,32 +6656,33 @@
               <h2 class="text-2xl font-black text-white mt-1">🏷️ 물건 가격 맞히기</h2>
             </div>
             ${renderGame2RulesContentHtml()}
-            <div class="text-center text-xs text-gold font-bold pt-1">잠시 후 방장이 연습게임 또는 비밀 출제를 시작합니다!</div>
+            <div class="text-center text-xs text-gold font-bold pt-1">잠시 후 방장이 게임을 시작합니다!</div>
           </div>
         `;
       } else if (r.phase === 'g2_submit') {
-        if (me.g2Item) {
+        const curItem = me.g2Item;
+        if (curItem) {
           body = `
             <div id="player-g2-submitted-card" class="neon-card rounded-3xl p-5 text-center space-y-4 border-2 border-emerald glow-emerald">
-              <div class="text-5xl">🤫</div>
-              <h2 class="text-2xl font-black text-emerald">비밀 출제 완료!</h2>
-              ${renderG2ItemArtwork(me.g2Item, 'max-h-[190px]')}
-              <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10 text-left space-y-1 text-xs">
-                <div class="font-black text-white text-sm">${escapeHtml(me.g2Item.title)}</div>
-                <div class="font-black text-gold">정답 가격: ${formatWon(me.g2Item.price)} (${numberToKoreanWords(me.g2Item.price)})</div>
-                <div class="text-slate-400">힌트: ${escapeHtml(me.g2Item.hint || '없음')}</div>
+              <div class="text-4xl">🤫</div>
+              <h2 class="text-2xl font-black text-emerald">비밀 문제 등록 완료!</h2>
+              ${renderG2ItemArtwork(curItem, 'max-h-[180px]')}
+              <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-white/10 text-left space-y-1 text-xs">
+                <div class="font-black text-white">물건: ${escapeHtml(curItem.title)}</div>
+                <div class="font-black text-gold">실제 가격: ${formatWon(curItem.price)} (${numberToKoreanWords(curItem.price)})</div>
+                <div class="text-slate-400">힌트: ${escapeHtml(curItem.hint || '자동 자릿수 힌트')}</div>
               </div>
-              <p class="text-xs text-slate-300">다른 친구들이 모두 제출할 때까지 비밀을 지켜주세요!</p>
-              <button onclick="window.__app.g2SubEdit()" class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">다른 물건으로 다시 수정하기</button>
+              <p class="text-xs text-slate-400">다른 참가자들이 출제를 마칠 때까지 기다려 주세요.</p>
+              <button onclick="window.__app.g2SubEdit()" class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">다시 수정하기</button>
             </div>
           `;
         } else {
           const numPrice = Math.round(Number(String(state.g2SubmitPrice || '').replace(/[^0-9]/g, '')) || 0);
           body = `
-            <div class="neon-card rounded-3xl p-4 sm:p-5 space-y-4 border border-sideB/40">
+            <div class="neon-card rounded-3xl p-4 sm:p-5 space-y-3 border border-sideB/40">
               <div class="text-center">
-                <span class="px-3 py-1 rounded-full bg-sideB/20 text-sideB text-[11px] font-black">GAME 2 · 비밀 출제</span>
-                <h2 class="text-xl font-black text-white mt-1">🤫 내 비밀 물건 1개 올리기</h2>
+                <span class="px-3 py-1 rounded-full bg-sideB/20 text-sideB text-[11px] font-black">🤫 비밀 문제 출제</span>
+                <h2 class="text-xl font-black text-white mt-1">내 물건 1개 비밀 등록!</h2>
               </div>
               ${renderG2SubmitFormHtml({
                 isHost: false,
@@ -4755,74 +6701,62 @@
         const totalRounds = items.length;
         const item = items[rIdx];
         const isPractice = !!r.isPractice;
+        const isAuthor = !!(item?.authorId && item.authorId === me.id);
 
-        if (!item) {
-          body = `<div class="p-8 text-center text-slate-300 text-sm">문제 정보를 불러오는 중...</div>`;
-        } else if (item.authorId && item.authorId === me.id) {
+        if (isAuthor) {
           const stamped = !!me.g2PokerFace?.[rIdx];
           body = `
-            <div class="space-y-4">
-              <div class="flex items-center justify-between gap-2">
-                <span class="px-3 py-1 rounded-full bg-gold/20 text-gold text-xs font-black">ROUND ${rIdx + 1} / ${totalRounds} · 비밀 출제자</span>
+            <div ${stamped ? 'id="player-g2-poker-done"' : ''} class="neon-card rounded-3xl p-6 text-center space-y-4 border-2 border-gold glow-gold">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">ROUND ${rIdx + 1} / ${totalRounds}</span>
                 <span id="player-timer-value" class="timer-pill min-w-[84px] px-3 py-1 rounded-full bg-slate-900 border border-white/20 text-lg font-black">${formatMMSS(getRemainingSeconds())}</span>
               </div>
-              <div ${stamped ? 'id="player-g2-poker-done"' : ''} class="neon-card rounded-3xl p-6 text-center space-y-4 border-2 border-gold glow-gold">
-                <div class="text-5xl">🤫</div>
-                <h2 class="text-2xl font-black text-gold">내가 출제한 물건입니다!</h2>
-                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  이번 라운드는 출제자이므로 입력하지 않고 관전합니다.<br/>
-                  정답(<b>${formatWon(item.price)}</b>)을 모른 척하고 표정을 숨기세요!
-                </p>
-                <button onclick="window.__app.playerG2Poker()" ${stamped ? 'disabled' : ''} class="w-full py-4 rounded-2xl font-black text-sm transition ${stamped ? 'bg-emerald/25 border border-emerald text-emerald' : 'bg-gold text-bgDark glow-gold'}">
-                  ${stamped ? '🎭 포커페이스 완료 도장 찍힘!' : '🎭 모른 척 "완료!" 도장 찍기 (포커페이스)'}
-                </button>
+              <div class="text-5xl pt-1">🤫</div>
+              <h2 class="text-2xl font-black text-gold">내가 출제한 물건입니다!</h2>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                정답: <b class="text-gold">${formatWon(item.price)}</b><br/>
+                들키지 않게 포커페이스를 유지하고 아래 도장을 찍어주세요!
+              </p>
+              <button onclick="window.__app.playerG2Poker()" ${stamped ? 'disabled' : ''} class="w-full py-4 rounded-2xl font-black text-base transition ${stamped ? 'bg-emerald/25 border border-emerald text-emerald' : 'bg-gold text-bgDark glow-gold'}">
+                ${stamped ? '🎭 포커페이스 도장 완료!' : '🎭 포커페이스 완료 도장 찍기'}
+              </button>
+            </div>
+          `;
+        } else if (me.g2Guesses?.[rIdx]) {
+          const locked = me.g2Guesses[rIdx];
+          body = `
+            <div id="player-g2-locked-card" class="neon-card rounded-3xl p-6 text-center space-y-4 border-2 border-emerald glow-emerald">
+              ${isPractice ? `<div class="py-1 px-3 rounded-xl bg-sideB/20 border border-sideB/40 text-sideB text-[11px] font-black">🎯 연습 모드 (점수 미반영)</div>` : ''}
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds}</span>
+                <span id="player-timer-value" class="timer-pill min-w-[84px] px-3 py-1 rounded-full bg-slate-900 border border-white/20 text-lg font-black">${formatMMSS(getRemainingSeconds())}</span>
               </div>
+              <div class="text-5xl pt-2">🔒</div>
+              <h2 class="text-2xl font-black text-emerald">예상가 결정 완료!</h2>
+              <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10 space-y-1">
+                <div class="text-xs text-slate-400">내가 입력한 예상가 (수정 불가)</div>
+                <div class="text-3xl font-black text-gold tabular-nums">${formatWon(locked.price)}</div>
+                <div class="text-xs font-bold text-sideB">${numberToKoreanWords(locked.price)}</div>
+              </div>
+              <p class="text-xs text-slate-400">다른 참가자들이 결정을 마칠 때까지 기다려 주세요.</p>
             </div>
           `;
         } else {
-          const locked = me.g2Guesses?.[rIdx];
-          if (locked) {
-            body = `
-              <div id="player-g2-locked-card" class="neon-card rounded-3xl p-6 text-center space-y-4 border-2 border-emerald glow-emerald">
-                ${isPractice ? `<div class="py-1 px-3 rounded-xl bg-sideB/20 border border-sideB/40 text-sideB text-[11px] font-black">🎯 연습 모드 (점수 미반영)</div>` : ''}
-                <div class="flex items-center justify-between">
-                  <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds}</span>
-                  <span id="player-timer-value" class="timer-pill min-w-[84px] px-3 py-1 rounded-full bg-slate-900 border border-white/20 text-lg font-black">${formatMMSS(getRemainingSeconds())}</span>
-                </div>
-                <div class="text-5xl pt-1">🔒</div>
-                <h2 class="text-2xl font-black text-emerald">결정 완료! (수정 불가)</h2>
-                <div class="bg-slate-900/85 rounded-2xl p-4 border border-white/10 space-y-1">
-                  <div class="text-xs text-slate-400">내가 제출한 예상 가격</div>
-                  <div class="text-3xl font-black text-gold tabular-nums">${formatWon(locked.price)}</div>
-                  <div class="text-xs font-bold text-sideB">${numberToKoreanWords(locked.price)}</div>
-                </div>
-                <p class="text-xs text-slate-400">다른 참가자들이 결정을 마칠 때까지 기다려 주세요!</p>
+          body = `
+            <div class="space-y-3">
+              ${isPractice ? `<div class="text-center py-1.5 px-3 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB text-xs font-black">🎯 연습 모드 진행 중 (점수 미반영)</div>` : ''}
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds}</span>
+                <span id="player-timer-value" class="timer-pill min-w-[88px] px-3 py-1 rounded-full bg-slate-900 border border-gold/50 text-xl font-black text-gold">${formatMMSS(getRemainingSeconds())}</span>
               </div>
-            `;
-          } else {
-            body = `
-              <div class="space-y-3.5">
-                ${isPractice ? `<div class="text-center py-1.5 px-3 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB text-xs font-black">🎯 연습 모드 진행 중 (점수 미반영)</div>` : ''}
-                <div class="flex items-center justify-between gap-2">
-                  <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds}</span>
-                  <span id="player-timer-value" class="timer-pill min-w-[88px] px-3 py-1 rounded-full bg-slate-900 border border-gold/50 text-xl font-black text-gold">${formatMMSS(getRemainingSeconds())}</span>
-                </div>
-                <div class="neon-card rounded-3xl p-4 border border-white/10">
-                  ${renderG2GuessKeypadHtml({
-                    isHost: false,
-                    item,
-                    rIdx,
-                    priceStr: state.g2DraftPrice,
-                    isPractice,
-                  })}
-                </div>
+              <div class="neon-card rounded-3xl p-4 border border-sideB/30">
+                ${renderG2GuessKeypadHtml({ isHost: false, item, rIdx, priceStr: state.g2DraftPrice, isPractice })}
               </div>
-            `;
-          }
+            </div>
+          `;
         }
       } else if (r.phase === 'g2_reveal') {
-        const stage = Number(r.g2RevealStage || 1);
-        if (stage === 3) {
+        if (r.g2RevealStage === 3) {
           body = `
             <div class="neon-card rounded-3xl p-5 sm:p-6 border border-white/15">
               ${renderG2PersonalResultCardHtml(me, r.roundIndex)}
@@ -4831,12 +6765,12 @@
         } else {
           body = `
             <div class="neon-card rounded-3xl p-8 text-center space-y-4 border border-gold/30">
-              <div class="text-5xl animate-bounce">${stage === 2 ? '🎰' : '📊'}</div>
-              <h2 class="text-2xl font-black text-gold">${stage === 2 ? '실제 가격 카운트업 중!!' : '빔프로젝터를 주목하세요!'}</h2>
+              <div class="text-5xl animate-bounce">${r.g2RevealStage === 2 ? '🎰' : '📊'}</div>
+              <h2 class="text-2xl font-black text-gold">빔프로젝터를 주목하세요!</h2>
               <p class="text-sm text-slate-300">
-                ${stage === 2
-                  ? '잠시 후 정답 가격과 비밀 출제자, 내 획득 점수가 공개됩니다!'
-                  : '최저가~최고가 예상가 스펙트럼이 공개되고 있습니다!'}
+                ${r.g2RevealStage === 2
+                  ? '두근두근! 실제 가격이 카운트업으로 공개되고 있습니다!'
+                  : '모두의 예상가 스펙트럼이 공개되고 있습니다! 잠시 후 실제 가격과 점수가 표시됩니다.'}
               </p>
             </div>
           `;
@@ -4850,7 +6784,115 @@
             <p class="text-sm text-slate-300">
               ${isPractice
                 ? '연습 2라운드가 끝났습니다! (점수 미반영)<br/>잠시 후 방장이 본 게임 비밀 출제를 시작합니다!'
-                : '빔프로젝터에서 추격 레이스와 2번 게임 특별 어워드를 확인하세요!'}
+                : '빔프로젝터에서 라운드별 추격 레이스와 2번 게임 특별 어워드를 확인하세요!'}
+            </p>
+            ${!isPractice ? `<button onclick="window.__app.openLeaderboard()" class="w-full py-3.5 rounded-2xl bg-gold text-bgDark font-black text-sm">📊 전체 누적 순위표 보기</button>` : ''}
+          </div>
+        `;
+      } else if (r.phase === 'g3_intro') {
+        body = `
+          <div class="neon-card rounded-3xl p-5 space-y-4 border border-purple-400/40">
+            <div class="text-center">
+              <span class="px-3 py-1 rounded-full bg-purple-500/20 text-purple-200 text-[11px] font-black">GAME 3 규칙 안내</span>
+              <h2 class="text-2xl font-black text-white mt-1">🎨 AI 화백 대결</h2>
+            </div>
+            ${renderGame3RulesContentHtml()}
+            <div class="text-center text-xs text-gold font-bold pt-1">잠시 후 방장이 게임을 시작합니다! 손가락을 풀어두세요!</div>
+          </div>
+        `;
+      } else if (r.phase === 'g3_draw') {
+        const rIdx = r.roundIndex;
+        const words = getActiveG3Words(r);
+        const totalRounds = words.length;
+        const wordObj = words[rIdx] || { word: '고양이', category: '동물', emoji: '🎨' };
+        const isPractice = !!r.isPractice;
+        const locked = me.g3Drawings?.[rIdx];
+
+        if (locked) {
+          body = `
+            <div id="player-g3-locked-card" class="neon-card rounded-3xl p-6 text-center space-y-4 border-2 border-emerald glow-emerald">
+              ${isPractice ? `<div class="py-1 px-3 rounded-xl bg-sideB/20 border border-sideB/40 text-sideB text-[11px] font-black">🎯 연습 모드 (점수 미반영)</div>` : ''}
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds}</span>
+                <span id="player-timer-value" class="timer-pill min-w-[84px] px-3 py-1 rounded-full bg-slate-900 border border-white/20 text-lg font-black">${formatMMSS(getRemainingSeconds())}</span>
+              </div>
+              <h2 class="text-2xl font-black text-emerald">🎨 그림 제출 완료!</h2>
+              <div class="w-52 h-52 mx-auto rounded-2xl overflow-hidden border-2 border-emerald bg-white shadow-xl">
+                <img src="${locked.image}" class="w-full h-full object-contain" alt="제출 그림" />
+              </div>
+              <p class="text-xs text-slate-400">소요 시간 ${(locked.durationMs / 1000).toFixed(1)}초 · 다른 화백들이 끝날 때까지 기다려 주세요!</p>
+            </div>
+          `;
+        } else {
+          body = `
+            <div class="space-y-3">
+              ${isPractice ? `<div class="text-center py-1.5 px-3 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB text-xs font-black">🎯 연습 모드 진행 중 (점수 미반영)</div>` : ''}
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">${isPractice ? '연습 ' : ''}ROUND ${rIdx + 1} / ${totalRounds}</span>
+                <span id="player-timer-value" class="timer-pill min-w-[88px] px-3 py-1 rounded-full bg-slate-900 border border-gold/50 text-xl font-black text-gold">${formatMMSS(getRemainingSeconds())}</span>
+              </div>
+              <div class="neon-card rounded-3xl p-3.5 border border-purple-400/30">
+                ${renderG3DrawingPadHtml({ target: 'player', wordObj, rIdx, isPractice })}
+              </div>
+            </div>
+          `;
+        }
+      } else if (r.phase === 'g3_judging') {
+        body = `
+          <div class="neon-card rounded-3xl p-8 text-center space-y-4 border border-purple-400/40">
+            <div class="text-5xl animate-bounce">🤖🎨</div>
+            <h2 class="text-2xl font-black text-purple-200">AI 심사위원 채점 중!</h2>
+            <p class="text-sm text-slate-300">방장 노트북에서 모든 작품을 AI가 분석하고 있습니다.<br/>잠시 후 꼴찌부터 1등까지 역순 전시회가 시작됩니다!</p>
+          </div>
+        `;
+      } else if (r.phase === 'g3_vote') {
+        const rIdx = r.roundIndex;
+        const voted = me.g3Votes?.[rIdx];
+        if (voted) {
+          body = `
+            <div id="player-g3-vote-locked" class="neon-card rounded-3xl p-8 text-center space-y-4 border-2 border-emerald glow-emerald">
+              <div class="text-5xl">🗳️</div>
+              <h2 class="text-2xl font-black text-emerald">익명 투표 완료!</h2>
+              <p class="text-sm text-slate-300">다른 친구들의 투표가 끝나면 역순 전시회가 시작됩니다!</p>
+            </div>
+          `;
+        } else {
+          body = `
+            <div class="neon-card rounded-3xl p-4 sm:p-5 space-y-4 border border-gold/40">
+              <div class="text-center">
+                <span class="px-3 py-1 rounded-full bg-gold/20 text-gold text-[11px] font-black">🗳️ 익명 블라인드 투표</span>
+                <h2 class="text-xl font-black text-white mt-1">가장 잘 그린 작품에 투표!</h2>
+              </div>
+              ${renderG3BlindVoteSelectorHtml({ target: 'player', meId: me.id, rIdx, selectedId: state.g3VoteDraft })}
+            </div>
+          `;
+        }
+      } else if (r.phase === 'g3_reveal') {
+        if (r.g3RevealAllDone) {
+          body = `
+            <div class="neon-card rounded-3xl p-5 sm:p-6 border border-white/15">
+              ${renderG3PersonalResultCardHtml(me, r.roundIndex)}
+            </div>
+          `;
+        } else {
+          body = `
+            <div class="neon-card rounded-3xl p-8 text-center space-y-4 border border-purple-400/40">
+              <div class="text-5xl animate-bounce">🖼️</div>
+              <h2 class="text-2xl font-black text-gold">꼴찌→1등 역순 전시회 중!</h2>
+              <p class="text-sm text-slate-300">빔프로젝터를 주목하세요!<br/>1등까지 모두 공개되면 내 AI 점수와 심사평이 여기에 표시됩니다!</p>
+            </div>
+          `;
+        }
+      } else if (r.phase === 'g3_settlement') {
+        const isPractice = !!r.isPractice;
+        body = `
+          <div class="neon-card rounded-3xl p-6 text-center space-y-4 border ${isPractice ? 'border-sideB/40' : 'border-gold/40'}">
+            <div class="text-5xl">${isPractice ? '🎯' : '🏆'}</div>
+            <h2 class="text-2xl font-black ${isPractice ? 'text-sideB' : 'text-gold'}">${isPractice ? '연습게임 완료!' : '3번 게임 최종 정산 중!'}</h2>
+            <p class="text-sm text-slate-300">
+              ${isPractice
+                ? '연습 1라운드가 끝났습니다! (점수 미반영)<br/>잠시 후 방장이 본 게임 6라운드를 시작합니다!'
+                : '빔프로젝터에서 화백 추격 레이스와 3번 게임 특별 어워드를 확인하세요!'}
             </p>
             ${!isPractice ? `<button onclick="window.__app.openLeaderboard()" class="w-full py-3.5 rounded-2xl bg-gold text-bgDark font-black text-sm">📊 전체 누적 순위표 보기</button>` : ''}
           </div>
@@ -5267,6 +7309,14 @@
       }
       const hb = document.getElementById('host-bet-modal');
       if (hb && !hb.classList.contains('hidden')) {
+        // 방장이 그림판·2번 게임 입력 폼 작성 도중 타인 제출로 캔버스/입력값이 초기화되는 것을 방지
+        if (
+          (state.room?.phase === 'g3_draw' && document.getElementById('host-g3-canvas')) ||
+          (state.room?.phase === 'g2_submit' && document.getElementById('g2-host-sub-price-input')) ||
+          (state.room?.phase === 'g2_guess' && document.getElementById('host-g2-guess-input'))
+        ) {
+          return;
+        }
         renderHostBetModalBody();
       }
     }
@@ -5339,6 +7389,25 @@
       document.getElementById('editor-cancel-btn').onclick = () => closeModal('question-editor-modal');
       document.getElementById('close-host-join-btn').onclick = () => closeModal('host-join-modal');
       document.getElementById('close-host-bet-btn').onclick = () => closeModal('host-bet-modal');
+
+      // 3번 게임 Gemini AI API 키 모달 이벤트
+      document.getElementById('close-g3-key-btn').onclick = () => closeModal('g3-ai-key-modal');
+      document.getElementById('g3-key-clear-btn').onclick = () => {
+        saveStoredGeminiApiKey('');
+        const inp = document.getElementById('g3-api-key-input');
+        if (inp) inp.value = '';
+        closeModal('g3-ai-key-modal');
+        renderFull();
+        showToast('저장된 Gemini API 키를 삭제했습니다.', 'info');
+      };
+      document.getElementById('g3-key-save-btn').onclick = () => {
+        const inp = document.getElementById('g3-api-key-input');
+        const val = (inp?.value || '').trim();
+        saveStoredGeminiApiKey(val);
+        closeModal('g3-ai-key-modal');
+        renderFull();
+        showToast(val ? '🤖 Gemini AI 심사위원 키가 저장되었습니다!' : '키를 비워 기본 모드로 설정했습니다.', 'success');
+      };
 
       // 이미지 자르기 모달 컨트롤
       const closeCrop = () => {
@@ -5425,7 +7494,7 @@
     function startTimerLoop() {
       if (state.tickInterval) clearInterval(state.tickInterval);
       state.tickInterval = setInterval(async () => {
-        if (!state.room || (state.room.phase !== 'prompt' && state.room.phase !== 'betting' && state.room.phase !== 'g2_guess')) return;
+        if (!state.room || (state.room.phase !== 'prompt' && state.room.phase !== 'betting' && state.room.phase !== 'g2_guess' && state.room.phase !== 'g3_draw')) return;
         const rem = getRemainingSeconds();
         const secCeil = Math.ceil(rem);
         const txt = formatMMSS(rem);
@@ -5447,8 +7516,24 @@
           sfx.tick(secCeil <= 5);
         }
 
-        // 방장이 타이머 만료 시 자동으로 다음 단계 전환
-        if (state.role === 'host' && rem <= 0 && !state.phaseTransitionLock) {
+        // 3번 게임: 0초 도달 시 아직 제출 안 한 참가자/방장의 그림을 자동 제출 (그리던 그림 보존!)
+        if (state.room.phase === 'g3_draw' && rem <= 0.4) {
+          const autoKey = `${state.roomCode}_${state.room.isPractice ? 'p' : 'm'}_${state.room.roundIndex}`;
+          if (state.g3AutoSubmittedKey !== autoKey) {
+            state.g3AutoSubmittedKey = autoKey;
+            if (state.role === 'player' && state.playerId && !state.players[state.playerId]?.g3Drawings?.[state.room.roundIndex]) {
+              await submitG3DrawingForTarget('player', true);
+            } else if (state.role === 'host' && state.hostPlayerId && !state.players[state.hostPlayerId]?.g3Drawings?.[state.room.roundIndex]) {
+              await submitG3DrawingForTarget('host', true);
+            }
+          }
+        }
+
+        // 방장이 타이머 만료 시 자동으로 다음 단계 전환 (g3_draw는 1.2초 유예 후 마감)
+        const expired = state.room.phase === 'g3_draw'
+          ? (state.room.phaseEndAt > 0 && (Date.now() - state.room.phaseEndAt) >= 1200)
+          : (rem <= 0);
+        if (state.role === 'host' && expired && !state.phaseTransitionLock) {
           state.phaseTransitionLock = true;
           try {
             if (state.room.phase === 'prompt') {
@@ -5457,6 +7542,8 @@
               await forceRevealPhase();
             } else if (state.room.phase === 'g2_guess') {
               await forceG2RevealPhase();
+            } else if (state.room.phase === 'g3_draw') {
+              await forceG3JudgingPhase();
             }
           } finally {
             setTimeout(() => { state.phaseTransitionLock = false; }, 900);
@@ -5722,6 +7809,119 @@
       hostG2Lock: hostLockG2Guess,
       hostG2Poker: hostStampG2PokerFace,
 
+      // Game 3 Host & AI Judging flow
+      openG3KeyModal: () => {
+        const cur = getStoredGeminiApiKey();
+        const inp = document.getElementById('g3-api-key-input');
+        const st = document.getElementById('g3-api-key-status');
+        if (inp) inp.value = cur;
+        if (st) st.textContent = cur ? '🟢 현재 무료 Gemini API 키가 저장되어 있습니다.' : '🟡 저장된 키 없음 (방장 설정 시 AI 심사위원 즉시 활성화)';
+        openModal('g3-ai-key-modal');
+      },
+      startGame3Intro,
+      rerollG3Words,
+      startGame3Practice: () => startGame3Rounds(true),
+      startGame3Main: () => startGame3Rounds(false),
+      forceG3Judging: forceG3JudgingPhase,
+      runG3AiJudging,
+      startG3BlindVote,
+      finishG3Vote: finishG3BlindVote,
+      revealNextG3: revealNextG3Artwork,
+      revealAllG3: revealAllG3Artworks,
+      toggleG3RevealAuto,
+      nextG3Round: nextG3RoundOrSettlement,
+      publishG3Awards: syncGame3ScoresToCumulative,
+
+      // Game 3 Drawing Pad Controls (Player & Host-as-Player)
+      g3PadColor: (target, hex) => {
+        const pad = drawingPads[target];
+        if (!pad) return;
+        pad.color = hex;
+        pad.isEraser = false;
+        sfx.pop();
+        updateDrawingPadToolbarDOM(target);
+      },
+      g3PadSize: (target, sz) => {
+        const pad = drawingPads[target];
+        if (!pad) return;
+        pad.size = sz;
+        pad.isEraser = false;
+        sfx.pop();
+        updateDrawingPadToolbarDOM(target);
+      },
+      g3PadEraser: (target) => {
+        const pad = drawingPads[target];
+        if (!pad) return;
+        pad.isEraser = !pad.isEraser;
+        sfx.pop();
+        updateDrawingPadToolbarDOM(target);
+      },
+      g3PadUndo: (target) => {
+        const pad = drawingPads[target];
+        if (!pad || pad.strokes.length === 0) return;
+        pad.strokes.pop();
+        sfx.pop();
+        redrawDrawingPadCanvas(target);
+      },
+      g3PadClear: (target) => {
+        const pad = drawingPads[target];
+        if (!pad) return;
+        pad.strokes = [];
+        pad.activeStroke = null;
+        sfx.pop();
+        redrawDrawingPadCanvas(target);
+      },
+      g3Submit: (target) => submitG3DrawingForTarget(target, false),
+
+      // Game 3 Blind Vote Controls
+      playerG3VotePick: (authorId) => { state.g3VoteDraft = authorId; sfx.pop(); renderFull(); },
+      playerG3VoteLock: () => submitG3VoteForTarget('player'),
+      hostG3VotePick: (authorId) => { state.g3HostVoteDraft = authorId; sfx.pop(); renderHostBetModalBody(); },
+      hostG3VoteLock: () => submitG3VoteForTarget('host'),
+
+      // Game 3 Settlement Controls
+      g3SettleJump: (n) => {
+        if (state.g3SettleAutoTimer) { clearInterval(state.g3SettleAutoTimer); state.g3SettleAutoTimer = null; }
+        state.g3SettleStep = n;
+        sfx.pop();
+        renderFull();
+      },
+      g3SettlePrev: () => {
+        state.g3SettleStep = Math.max(1, (state.g3SettleStep || 1) - 1);
+        sfx.pop();
+        renderFull();
+      },
+      g3SettleNext: () => {
+        const maxR = Math.max(1, getActiveG3Words().length);
+        state.g3SettleStep = Math.min(maxR, (state.g3SettleStep || 1) + 1);
+        sfx.pop();
+        renderFull();
+      },
+      g3SettleAutoPlay: () => {
+        if (state.g3SettleAutoTimer) {
+          clearInterval(state.g3SettleAutoTimer);
+          state.g3SettleAutoTimer = null;
+          renderFull();
+          return;
+        }
+        const maxR = Math.max(1, getActiveG3Words().length);
+        if ((state.g3SettleStep || 1) >= maxR) state.g3SettleStep = 1;
+        renderFull();
+        state.g3SettleAutoTimer = setInterval(() => {
+          const curMax = Math.max(1, getActiveG3Words().length);
+          if ((state.g3SettleStep || 1) >= curMax) {
+            clearInterval(state.g3SettleAutoTimer);
+            state.g3SettleAutoTimer = null;
+            sfx.fanfare();
+            renderFull();
+            return;
+          }
+          state.g3SettleStep++;
+          sfx.pop();
+          renderFull();
+        }, 1200);
+      },
+
       // Player betting
       selectChoice: (c) => { state.draftChoice = c; sfx.pop(); renderFull(); },
       selectBet: (b) => { state.draftBet = b; sfx.pop(); renderFull(); },
@@ -5778,10 +7978,19 @@
         openModal('leaderboard-modal');
       },
       openRules: () => {
-        const isG2 = Number(state.room?.selectedGame || 1) === 2 || String(state.room?.phase || '').startsWith('g2_');
+        const phase = String(state.room?.phase || '');
+        const sel = Number(state.room?.selectedGame || 1);
+        const isG3 = sel === 3 || phase.startsWith('g3_');
+        const isG2 = !isG3 && (sel === 2 || phase.startsWith('g2_'));
         const titleEl = document.getElementById('rules-modal-title');
-        if (titleEl) titleEl.textContent = isG2 ? '📖 2번 게임 · 물건 가격 맞히기 규칙' : '📖 1번 게임 · 밸런스 배팅 게임 규칙';
-        document.getElementById('rules-modal-body').innerHTML = isG2 ? renderGame2RulesContentHtml() : renderRulesContentHtml();
+        if (titleEl) {
+          titleEl.textContent = isG3
+            ? '📖 3번 게임 · AI 화백 대결 규칙'
+            : (isG2 ? '📖 2번 게임 · 물건 가격 맞히기 규칙' : '📖 1번 게임 · 밸런스 배팅 게임 규칙');
+        }
+        document.getElementById('rules-modal-body').innerHTML = isG3
+          ? renderGame3RulesContentHtml()
+          : (isG2 ? renderGame2RulesContentHtml() : renderRulesContentHtml());
         openModal('rules-modal');
       },
       openEditor: openQuestionEditor,
