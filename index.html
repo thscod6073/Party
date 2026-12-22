@@ -2837,15 +2837,25 @@
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
 
         const parts = [{
-          text: `당신은 한국 연말 파티의 유쾌하고 재치 넘치는 'AI 미술 심사위원'입니다.
+          text: `당신은 한국 연말 파티의 초고속 매운맛 '독설가 겸 미술 평론가 AI 심사위원'입니다.
 이번 라운드 제시어는 "${wordObj.word}" (${wordObj.category || '사물'}) 입니다.
 아래에 참가자 ${submitted.length}명이 1분 안에 손가락으로 그린 그림들이 순서대로 주어집니다.
 
 [채점 기준]
 1. 제시어("${wordObj.word}")와 얼마나 닮았고 특징을 잘 잡았는지 객관적이고 깐깐하게 0~100점 사이 정수로 채점하세요.
 2. 참가자들 간의 실력 차이를 분명하게 변별력 있게 채점하세요 (동점이 너무 많이 나오지 않도록 세밀하게 점수 부여).
-3. 정말 잘 그린 명작은 90~98점, 알아볼 수 있으면 65~88점, 애매하면 35~64점, 전혀 못 알아보거나 대충 그렸으면 5~34점을 주세요.
-4. 각 그림마다 연말 파티 현장이 빵 터질 수 있는 유쾌한 한국어 한줄 심사평(20~48자 이내)을 작성하세요. 칭찬은 극찬으로, 못 그린 그림은 애정 어린 유쾌한 독설로!
+3. 정말 잘 그린 명작은 90~98점, 알아볼 수 있고 잘 그렸으면 70~89점, 어설프면 40~69점, 전혀 못 알아보거나 대충 그렸으면 5~39점을 주세요.
+
+[심사평 작성 스타일 — 극단적인 온도차 필수!]
+- 절대 금지: 욕설, 비속어, 외모/인격 비하 등 인신공격은 절대 금지합니다. 오직 '그림 실력과 결과물'만 가지고 평가하세요.
+- 못 그린 그림 (0~59점) — 아주 독하고 찰진 매운맛 팩폭 (1~2문장, 35~90자):
+  * 눈치 보지 말고 현장이 빵 터질 정도로 매섭게 까주세요!
+  * 말투 예시: "이게 그림이냐? 혹시 그릴 때 손가락 부러졌냐?", "제시어 안 알려줬으면 외계 문명 상형문자인 줄 알았겠네. 1분 동안 화면을 그냥 닦은 건가?", "고양이를 그리라는데 정체불명의 감자 괴물을 소환해 버렸네. 발로 그려도 이것보단 낫겠다!"
+  * 그림에서 실제로 이상한 부분(삐뚤어진 선, 이상한 비율, 엉뚱한 형태 등)을 콕 집어서 유쾌하게 팩폭하세요.
+- 잘 그린 그림 (75~100점) — 무한 디테일 극찬 (2~3문장, 80~180자):
+  * 미술관 큐레이터가 감탄하듯 그림 속 구체적인 디테일(특징 포착, 비율, 선의 강약과 깔끔함, 색감 조합, 표정이나 소품 묘사 등)을 하나하나 짚어가며 숨 쉴 틈 없이 극찬하세요!
+  * 말투 예시: "1분 손가락 그림 맞나요?! 전체 비율부터 핵심 특징까지 완벽하게 잡아낸 데다, 색감 포인트와 디테일한 선 처리까지 미쳤습니다. 당장 루브르 박물관에 걸어도 손색없는 오늘의 압도적 명작!"
+- 애매한 중간 그림 (60~74점) — 칭찬하는 척 뼈 때리는 밀당 평가 (1~2문장, 45~100자).
 
 아래 모든 참가자(playerId)를 빠짐없이 JSON 배열로 평가해 주세요.`,
         }];
@@ -2890,7 +2900,17 @@
           if (row && row.playerId) {
             scoresMap[row.playerId] = {
               score: Math.max(0, Math.min(100, Math.round(Number(row.score) || 0))),
-              comment: String(row.comment || '심사 완료!').slice(0, 80),
+              comment: String(row.comment || '심사 완료!').slice(0, 220),
+            };
+          }
+        });
+        // 혹시 AI가 일부 ID를 누락한 경우 방어 보완
+        submitted.forEach((p, idx) => {
+          if (!scoresMap[p.id]) {
+            const fallbackRow = parsed[idx];
+            scoresMap[p.id] = {
+              score: Math.max(0, Math.min(100, Math.round(Number(fallbackRow?.score) || 50))),
+              comment: String(fallbackRow?.comment || '개성 넘치는 터치가 돋보이는 작품이네요!').slice(0, 220),
             };
           }
         });
@@ -5761,7 +5781,7 @@
             ${state.g3JudgingBusy ? `
               <div class="flex flex-col items-center gap-3 py-4">
                 <div class="w-12 h-12 rounded-full border-4 border-purple-400 border-t-transparent animate-spin"></div>
-                <div class="text-xs sm:text-sm font-bold text-purple-200">Gemini AI가 그림 실력과 유쾌한 독설 심사평을 작성하고 있습니다...</div>
+                <div class="text-xs sm:text-sm font-bold text-purple-200">Gemini AI가 매운맛 독설과 무한 디테일 칭찬을 작성하고 있습니다...</div>
               </div>
             ` : `
               ${state.g3JudgingError ? `
@@ -5904,7 +5924,7 @@
                       <span class="text-xs font-black text-purple-300">${ev.mode === 'vote' ? '🗳️ 투표 환산 점수' : '🤖 AI 심사 점수'}</span>
                       <span class="text-4xl sm:text-5xl font-black ${spotlight.aiScore >= 90 ? 'text-gold' : (spotlight.aiScore >= 60 ? 'text-emerald' : 'text-sideA')} tabular-nums">${spotlight.aiScore}점</span>
                     </div>
-                    <div class="text-base sm:text-lg font-black text-white pt-2 border-t border-white/10 leading-snug break-keep">
+                    <div class="text-sm sm:text-base font-bold text-white pt-2 border-t border-white/10 leading-relaxed break-keep">
                       💬 "${escapeHtml(spotlight.comment)}"
                     </div>
                   </div>
