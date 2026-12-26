@@ -1792,6 +1792,12 @@
       if (state.room.phase === 'g3_reveal' && state.room.g3RevealAllDone && !prevG3RevealAllDone) {
         playG3PersonalResultSoundIfNeeded();
       }
+     
+      // [4번 게임 연동] 방장이 4번 게임을 열면 참가자 폰 자동 이동
+      if (state.role === 'player' && String(newRoom.phase || '').startsWith('g4_')) {
+        window.location.href = `game4.html?room=${encodeURIComponent(state.roomCode)}&role=player&pid=${encodeURIComponent(state.playerId || '')}`;
+        return;
+      }
 
       renderFull();
       updateOpenModals();
@@ -2254,7 +2260,27 @@
       await writePlayerDoc(playerId, { bonusScore: next }, true);
       sfx.pop();
     }
-
+  
+    // [4번 게임 연동] 방장 & 참가자 전원 game4.html로 자동 이동
+    async function launchGame4() {
+      if (!state.room) return;
+      if (Number(state.room.unlockedGames || 1) < 4) {
+        const ok = await showConfirm('4번 게임 미리 열기', '3번 게임 완료 전입니다.\n4번 게임(🦊 소수게임)으로 바로 이동할까요?');
+        if (!ok) return;
+      }
+      await writeRoomMeta({
+        selectedGame: 4,
+        unlockedGames: Math.max(Number(state.room.unlockedGames || 1), 4),
+        phase: 'g4_lobby',
+        isPractice: false,
+        phaseEndAt: 0,
+      });
+      // Firestore 동기화 후 방장 화면도 0.4초 뒤 자동 이동
+      setTimeout(() => {
+        window.location.href = `game4.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+      }, 400);
+    }
+        
     async function backToLobby() {
       if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
       if (state.g2SettleAutoTimer) { clearInterval(state.g2SettleAutoTimer); state.g2SettleAutoTimer = null; }
@@ -4447,12 +4473,27 @@
                     <span class="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[10px] font-bold">SECRET</span>
                   </button>
                 `}
-                ${[4, 5].map((n) => `
-                  <div class="p-2.5 rounded-2xl bg-slate-900/50 border border-white/5 flex items-center justify-between opacity-55">
-                    <span class="text-xs font-bold text-slate-400">${n}. 🔒 잠시 후 공개</span>
-                    <span class="text-[10px] text-slate-500 font-bold">SECRET</span>
-                  </div>
-                `).join('')}
+                 ${unlockedGames >= 4 ? `
+                  <button onclick="window.__app.launchGame4()" class="w-full text-left p-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border-2 border-amber-400 flex items-center justify-between shadow-lg transition">
+                    <div>
+                      <div class="text-sm font-black text-white">4. 🦊 소수게임</div>
+                      <div class="text-[11px] text-amber-200">10라운드 딜레마 · 갈아타기 3회 역전 대결</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-400 text-bgDark text-[10px] font-black">이동 →</span>
+                  </button>
+                ` : `
+                  <button onclick="window.__app.launchGame4()" class="w-full text-left p-3 rounded-2xl bg-slate-900/50 border border-white/5 hover:border-white/20 flex items-center justify-between opacity-65 transition">
+                    <div>
+                      <div class="text-xs font-bold text-slate-400">4. 🔒 잠시 후 공개</div>
+                      <div class="text-[10px] text-slate-500">3번 게임을 완료하면 공개됩니다 (클릭 시 미리 열기)</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[10px] font-bold">SECRET</span>
+                  </button>
+                `}
+                <div class="p-2.5 rounded-2xl bg-slate-900/50 border border-white/5 flex items-center justify-between opacity-55">
+                  <span class="text-xs font-bold text-slate-400">5. 🔒 잠시 후 공개</span>
+                  <span class="text-[10px] text-slate-500 font-bold">SECRET</span>
+                </div>
               </div>
             </div>
           </div>
@@ -7576,6 +7617,7 @@
     // 16. Public Action Bridge (window.__app) & Bootstrapping
     // =========================================================================
     window.__app = {
+      launchGame4,
       hostCreate: hostCreateRoom,
       hostReconnect: hostReconnectRoom,
       onJoinCode: (v) => { state.joinCodeInput = v.toUpperCase(); },
