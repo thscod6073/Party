@@ -1,0 +1,2824 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2026 연말 파티 게임 5 · 몸으로 말해요</title>
+  <!-- Tailwind CSS & QRCode 라이브러리 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            bgDark: '#0b0e1d',
+            cardDark: '#12172e',
+            sideA: '#ff2e93',
+            sideB: '#00f0ff',
+            gold: '#ffd166',
+            emerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 20% 10%, #1d1842 0%, #0b0e1d 50%, #060812 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .neon-card {
+      background: rgba(18, 23, 46, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(14px);
+    }
+    .glow-a { box-shadow: 0 0 28px rgba(255, 46, 147, 0.4), inset 0 0 18px rgba(255, 46, 147, 0.14); }
+    .glow-b { box-shadow: 0 0 28px rgba(0, 240, 255, 0.35), inset 0 0 18px rgba(0, 240, 255, 0.12); }
+    .glow-gold { box-shadow: 0 0 34px rgba(255, 209, 102, 0.48), inset 0 0 18px rgba(255, 209, 102, 0.16); }
+    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.45), inset 0 0 16px rgba(16, 185, 129, 0.16); }
+
+    .timer-pill {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes pulseDanger {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .animate-pulse-danger { animation: pulseDanger 0.6s ease-in-out infinite; }
+
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float { animation: floatSoft 2.4s ease-in-out infinite; }
+
+    #qr-container img, #qr-container canvas {
+      margin: 0 auto;
+      border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
+
+  <!-- 컨페티 캔버스 -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- 글로벌 토스트 -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- 커스텀 확인 모달 (confirm 대체) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[85] bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="neon-card rounded-3xl p-6 w-full max-w-sm text-center border border-white/15">
+      <h3 id="confirm-title" class="text-xl font-black text-white mb-2">확인</h3>
+      <p id="confirm-message" class="text-sm text-slate-300 mb-6 whitespace-pre-line"></p>
+      <div class="flex gap-3">
+        <button id="confirm-cancel" class="flex-1 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 font-bold text-slate-200 transition">취소</button>
+        <button id="confirm-ok" class="flex-1 py-3 rounded-2xl bg-sideA hover:brightness-110 font-bold text-white transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🏆 5개 게임 실시간 누적 순위표 모달 -->
+  <div id="leaderboard-modal" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-gold/30 overflow-hidden">
+      <div class="px-5 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-gold flex items-center gap-2">🏆 5개 게임 실시간 최종 누적 순위표</h2>
+          <p class="text-xs text-slate-400 mt-0.5">1~4번 게임 누적 점수와 5번 게임(몸으로 말해요) 점수·어워드 보너스가 실시간 합산됩니다.</p>
+        </div>
+        <button id="close-leaderboard-btn" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold text-lg">✕</button>
+      </div>
+      <div id="leaderboard-modal-body" class="p-4 sm:p-6 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- 📖 5번 게임 규칙 모달 -->
+  <div id="rules-modal" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-emerald/35 overflow-hidden">
+      <div class="px-5 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+        <h2 class="text-xl font-black text-white flex items-center gap-2">📖 5번 게임 · 몸으로 말해요 규칙</h2>
+        <button id="close-rules-btn" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold text-lg">✕</button>
+      </div>
+      <div id="rules-modal-body" class="p-4 sm:p-6 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ✎ 5번 게임 제시어 편집 모달 -->
+  <div id="g5-editor-modal" class="hidden fixed inset-0 z-[76] bg-black/85 backdrop-blur-sm items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-emerald/35 overflow-hidden">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+        <div>
+          <h2 class="text-xl font-black text-white flex items-center gap-2"><span class="text-emerald">🕺</span> 5번 게임 제시어 목록 관리</h2>
+          <p class="text-xs text-slate-400 mt-0.5">한 줄에 하나씩 [카테고리 | 제시어] 형식으로 자유롭게 추가·수정할 수 있습니다.</p>
+        </div>
+        <button id="close-g5-editor-btn" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold text-lg">✕</button>
+      </div>
+      <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 p-3 rounded-2xl border border-white/10">
+          <span id="g5-editor-count" class="text-xs font-black text-gold">총 100개 제시어</span>
+          <button id="g5-editor-reset-btn" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-200 transition">기본 제시어 100개로 초기화</button>
+        </div>
+        <textarea id="g5-editor-textarea" rows="16"
+          class="w-full rounded-2xl bg-slate-950 border border-white/15 p-4 text-xs sm:text-sm font-mono text-slate-200 leading-relaxed focus:outline-none focus:border-emerald"
+          placeholder="🐾 동물 | 캥거루"></textarea>
+      </div>
+      <div class="px-6 py-4 border-t border-white/10 bg-slate-900/70 flex justify-end gap-3">
+        <button id="g5-editor-cancel-btn" class="px-5 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 transition">닫기</button>
+        <button id="g5-editor-save-btn" class="px-6 py-2.5 rounded-2xl bg-emerald hover:brightness-110 text-sm font-black text-bgDark transition glow-emerald">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🤖 Gemini AI 실시간 블라인드 출제 API 키 설정 모달 (3번 게임과 키 자동 공유) -->
+  <div id="g5-ai-key-modal" class="hidden fixed inset-0 z-[79] bg-black/85 backdrop-blur-sm items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-sideB/40 overflow-hidden">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+        <h2 class="text-lg font-black text-sideB flex items-center gap-2">🤖 AI 실시간 블라인드 출제 설정</h2>
+        <button id="close-g5-ai-key-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-300 leading-relaxed">
+          3번 게임(AI 화백 대결)에서 저장한 <b>Gemini API 키</b>가 자동으로 연동됩니다. 키가 등록되어 있으면 게임 시작 시 AI가 <b>방장도 모르는 완전히 새로운 제시어 65개</b>를 즉석에서 생성해 100% 공정하게 출제합니다!
+        </p>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">Gemini API Key</label>
+          <input id="g5-ai-key-input" type="password" placeholder="AIzaSy..."
+            class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-sideB" />
+        </div>
+        <div class="flex gap-2">
+          <button id="g5-ai-key-clear-btn" type="button" class="px-4 py-3 rounded-2xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/40 text-sideA font-black text-xs transition">키 삭제</button>
+          <button id="g5-ai-key-save-btn" type="button" class="flex-1 py-3 rounded-2xl bg-sideB hover:brightness-110 text-bgDark font-black text-sm shadow-lg glow-b transition">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🙋 방장 플레이어 참여 모달 -->
+  <div id="host-join-modal" class="hidden fixed inset-0 z-[78] bg-black/80 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-gold/40 overflow-hidden">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+        <h2 class="text-lg font-black text-gold flex items-center gap-2">👑 방장도 플레이어로 참여</h2>
+        <button id="close-host-join-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="host-join-modal-body" class="p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 루트 -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. Firebase Modular SDK v11 Direct Firestore Connection (Shared with Hub)
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      collection,
+      setDoc,
+      getDoc,
+      getDocs,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLUS1yBS8R0KLGvv2W9Xs8aNJ6SV40Vss",
+      authDomain: "partygame-34f81.firebaseapp.com",
+      projectId: "partygame-34f81",
+      storageBucket: "partygame-34f81.firebasestorage.app",
+      messagingSenderId: "889426328625",
+      appId: "1:889426328625:web:b6689646d80001a0e72910"
+    };
+
+    let db = null;
+    let connectionMode = 'connecting'; // 'live' | 'local'
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      connectionMode = 'live';
+    } catch (err) {
+      console.warn('Firebase 초기화 실패 - 로컬 데모 모드:', err);
+      connectionMode = 'local';
+    }
+
+    function markLocalFallback(err) {
+      if (connectionMode !== 'local') {
+        console.warn('Firestore 연결 오류, 로컬 데모 모드로 전환:', err);
+        connectionMode = 'local';
+        showToast('실시간 서버 연결에 실패해 로컬 데모 모드로 전환되었습니다.', 'warn');
+        renderFull();
+      }
+    }
+
+    // =========================================================================
+    // 2. Constants, Shared Session Keys & 100 Curated Charades Words
+    // =========================================================================
+    const G5_MAIN_DURATION_SEC = 600;     // 본 게임: 10분 (600초) 릴레이
+    const G5_PRACTICE_DURATION_SEC = 120; // 연습 게임: 2분 (120초)
+    const G5_TURN_LIMIT_SEC = 60;         // 1인당 설명 제한 시간: 1분 (60초)
+    const G5_HANDOFF_SEC = 5;             // 정답/패스 후 자리 교대 5초 (스포일러 가림)
+    const G5_GUESSER_POINTS = 2;          // 정답자: +2점
+    const G5_ACTOR_POINTS = 1;            // 설명자: +1점
+    const G5_TIMEOUT_PENALTY = -1;        // 1분 시간 초과 자동 패스 시 설명자 패널티: -1점
+    const AWARD_BONUS_POINT = 3;          // 어워드 보너스: +3점 (공동 수상 전원)
+
+    const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_HOST_PLAYER = 'party2026_host_player_session';
+    const LS_PLAYER_SESSION = 'party2026_player_session';
+    const LS_G5_WORDS = 'party2026_charades_words_v3';
+    const LS_GEMINI_API_KEY = 'party2026_gemini_api_key'; // 3번 게임과 동일 키 공유
+
+    const BOT_NAMES = ['민수', '지현', '태훈', '서연', '도윤', '하은', '준호', '유진', '승우', '채원'];
+    const BOT_COLORS = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'];
+
+    // 5개 확정 카테고리 (사물 · 동물 · 직업 · 한국 속담 · 감정) 보통 난이도 100개 (AI 미사용 시 백업용)
+    const DEFAULT_G5_WORDS = [
+      // 📦 사물 (20개)
+      { cat: '📦 사물', word: '우산' }, { cat: '📦 사물', word: '선풍기' }, { cat: '📦 사물', word: '진공청소기' },
+      { cat: '📦 사물', word: '칫솔' }, { cat: '📦 사물', word: '가위' }, { cat: '📦 사물', word: '기타' },
+      { cat: '📦 사물', word: '카메라' }, { cat: '📦 사물', word: '헤어드라이어' }, { cat: '📦 사물', word: '엘리베이터' },
+      { cat: '📦 사물', word: '세탁기' }, { cat: '📦 사물', word: '자전거' }, { cat: '📦 사물', word: '망원경' },
+      { cat: '📦 사물', word: '손톱깎이' }, { cat: '📦 사물', word: '텀블러' }, { cat: '📦 사물', word: '프라이팬' },
+      { cat: '📦 사물', word: '체중계' }, { cat: '📦 사물', word: '알람시계' }, { cat: '📦 사물', word: '에스컬레이터' },
+      { cat: '📦 사물', word: '아령' }, { cat: '📦 사물', word: '돋보기' },
+
+      // 🐾 동물 (20개)
+      { cat: '🐾 동물', word: '캥거루' }, { cat: '🐾 동물', word: '펭귄' }, { cat: '🐾 동물', word: '나무늘보' },
+      { cat: '🐾 동물', word: '기린' }, { cat: '🐾 동물', word: '문어' }, { cat: '🐾 동물', word: '카멜레온' },
+      { cat: '🐾 동물', word: '고릴라' }, { cat: '🐾 동물', word: '코끼리' }, { cat: '🐾 동물', word: '플라밍고' },
+      { cat: '🐾 동물', word: '미어캣' }, { cat: '🐾 동물', word: '타조' }, { cat: '🐾 동물', word: '개구리' },
+      { cat: '🐾 동물', word: '악어' }, { cat: '🐾 동물', word: '다람쥐' }, { cat: '🐾 동물', word: '공작새' },
+      { cat: '🐾 동물', word: '물개' }, { cat: '🐾 동물', word: '원숭이' }, { cat: '🐾 동물', word: '상어' },
+      { cat: '🐾 동물', word: '독수리' }, { cat: '🐾 동물', word: '거북이' },
+
+      // 💼 직업 (20개)
+      { cat: '💼 직업', word: '소방관' }, { cat: '💼 직업', word: '오케스트라 지휘자' }, { cat: '💼 직업', word: '마술사' },
+      { cat: '💼 직업', word: '치과의사' }, { cat: '💼 직업', word: '바리스타' }, { cat: '💼 직업', word: '미용사' },
+      { cat: '💼 직업', word: '클럽 DJ' }, { cat: '💼 직업', word: '교통경찰' }, { cat: '💼 직업', word: '우주비행사' },
+      { cat: '💼 직업', word: '요가 강사' }, { cat: '💼 직업', word: '요리사' }, { cat: '💼 직업', word: '사진작가' },
+      { cat: '💼 직업', word: '파일럿' }, { cat: '💼 직업', word: '경호원' }, { cat: '💼 직업', word: '화가' },
+      { cat: '💼 직업', word: '승무원' }, { cat: '💼 직업', word: '택배기사' }, { cat: '💼 직업', word: '피아니스트' },
+      { cat: '💼 직업', word: '잠수부' }, { cat: '💼 직업', word: '카레이서' },
+
+      // 📜 한국 속담 (20개)
+      { cat: '📜 한국 속담', word: '원숭이도 나무에서 떨어진다' }, { cat: '📜 한국 속담', word: '가는 말이 고와야 오는 말이 곱다' },
+      { cat: '📜 한국 속담', word: '소 잃고 외양간 고친다' }, { cat: '📜 한국 속담', word: '낮말은 새가 듣고 밤말은 쥐가 듣는다' },
+      { cat: '📜 한국 속담', word: '뛰는 놈 위에 나는 놈 있다' }, { cat: '📜 한국 속담', word: '우물 안 개구리' },
+      { cat: '📜 한국 속담', word: '개구리 올챙이 적 생각 못 한다' }, { cat: '📜 한국 속담', word: '그림의 떡' },
+      { cat: '📜 한국 속담', word: '바늘 도둑이 소 도둑 된다' }, { cat: '📜 한국 속담', word: '고래 싸움에 새우 등 터진다' },
+      { cat: '📜 한국 속담', word: '꿩 대신 닭' }, { cat: '📜 한국 속담', word: '돌다리도 두들겨 보고 건너라' },
+      { cat: '📜 한국 속담', word: '식은 죽 먹기' }, { cat: '📜 한국 속담', word: '벼는 익을수록 고개를 숙인다' },
+      { cat: '📜 한국 속담', word: '호랑이도 제 말 하면 온다' }, { cat: '📜 한국 속담', word: '누워서 떡 먹기' },
+      { cat: '📜 한국 속담', word: '하늘의 별 따기' }, { cat: '📜 한국 속담', word: '발 없는 말이 천 리 간다' },
+      { cat: '📜 한국 속담', word: '눈 가리고 아웅' }, { cat: '📜 한국 속담', word: '세 살 버릇 여든까지 간다' },
+
+      // 😄 감정 (20개)
+      { cat: '😄 감정', word: '억울함' }, { cat: '😄 감정', word: '질투' }, { cat: '😄 감정', word: '설렘' },
+      { cat: '😄 감정', word: '당황' }, { cat: '😄 감정', word: '뿌듯함' }, { cat: '😄 감정', word: '지루함' },
+      { cat: '😄 감정', word: '황당함' }, { cat: '😄 감정', word: '후회' }, { cat: '😄 감정', word: '안도감' },
+      { cat: '😄 감정', word: '긴장' }, { cat: '😄 감정', word: '감동' }, { cat: '😄 감정', word: '분노' },
+      { cat: '😄 감정', word: '부끄러움' }, { cat: '😄 감정', word: '서운함' }, { cat: '😄 감정', word: '짜증' },
+      { cat: '😄 감정', word: '외로움' }, { cat: '😄 감정', word: '기대감' }, { cat: '😄 감정', word: '공포' },
+      { cat: '😄 감정', word: '허탈함' }, { cat: '😄 감정', word: '민망함' },
+    ];
+
+    // =========================================================================
+    // 3. Global App State
+    // =========================================================================
+    const state = {
+      role: 'landing', // 'landing' | 'host' | 'player'
+      roomCode: '',
+      room: null,
+      players: {},
+      playerId: null,
+      hostPlayerId: null,
+      unsubRoom: null,
+      unsubPlayers: null,
+
+      // 대기실 & AI 블라인드 출제 상태
+      hostJoinAvatarTemp: '',
+      playerJoinAvatarTemp: '',
+      customQueueOrder: [], // 대기실에서 방장이 조정한 자리 순서
+      useAiBlindMode: true, // AI 실시간 블라인드 출제 (방장도 제시어 모름!)
+      aiGenerating: false,  // 게임 시작 시 실시간 생성 로딩 상태
+      botAutoSim: false,    // 봇 혼자 테스트 자동 시뮬레이션 토글
+
+      // UI & 정산 상태
+      actionBusy: false,
+      settleShowAwards: false,
+      tickInterval: null,
+      lastTickSec: -1,
+      lastTurnTickSec: -1,
+      lastHandoffSec: -1,
+      autoFinishBusy: false,
+    };
+
+    // =========================================================================
+    // 4. Web Audio SFX & Confetti Engine
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+
+    const sfx = {
+      pop: () => playTone(560, 0.08, 'triangle', 0.11),
+      tick: () => playTone(880, 0.05, 'sine', 0.06),
+      warnTick: () => playTone(660, 0.07, 'square', 0.06),
+      go: () => { playTone(523, 0.08, 'triangle', 0.12, 0); playTone(784, 0.16, 'triangle', 0.14, 0.08); },
+      correct: () => { playTone(523, 0.1, 'triangle', 0.14, 0); playTone(659, 0.1, 'triangle', 0.14, 0.08); playTone(784, 0.18, 'triangle', 0.16, 0.16); },
+      pass: () => { playTone(320, 0.12, 'sawtooth', 0.08, 0); playTone(230, 0.2, 'sawtooth', 0.08, 0.11); },
+      timeout: () => { playTone(260, 0.14, 'sawtooth', 0.11, 0); playTone(200, 0.14, 'sawtooth', 0.11, 0.14); playTone(150, 0.26, 'sawtooth', 0.12, 0.28); },
+      fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, idx) => playTone(f, 0.22, 'triangle', 0.14, idx * 0.08)); },
+    };
+
+    let confettiPieces = [];
+    let confettiRaf = null;
+    function launchConfetti(count = 95) {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#ffffff', '#a855f7'];
+      for (let i = 0; i < count; i++) {
+        confettiPieces.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 140,
+          w: 7 + Math.random() * 7,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length],
+        });
+      }
+      if (!confettiRaf) animateConfetti();
+    }
+
+    function animateConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces = confettiPieces.filter((p) => p.y < canvas.height + 40);
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.07;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (confettiPieces.length > 0) confettiRaf = requestAnimationFrame(animateConfetti);
+      else confettiRaf = null;
+    }
+
+    // =========================================================================
+    // 5. General Helpers (Toast, Confirm, Words Storage, Avatar)
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        info: 'bg-slate-800/95 border-sideB/50 text-white',
+        success: 'bg-emerald/95 border-white/40 text-bgDark',
+        warn: 'bg-gold/95 border-white/40 text-bgDark',
+        error: 'bg-sideA/95 border-white/40 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        const cleanup = (res) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          resolve(res);
+        };
+        document.getElementById('confirm-cancel').onclick = () => cleanup(false);
+        document.getElementById('confirm-ok').onclick = () => cleanup(true);
+      });
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function isModalOpen(id) {
+      const el = document.getElementById(id);
+      return !!(el && !el.classList.contains('hidden'));
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('클립보드에 복사되었습니다!', 'success');
+      } catch (_) {
+        showToast('복사에 실패했습니다.', 'error');
+      }
+      ta.remove();
+    }
+
+    function genRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function genId(prefix = 'p') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function makeInitialAvatar(name, color = '#10b981') {
+      const c = document.createElement('canvas');
+      c.width = 200;
+      c.height = 200;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#12172e';
+      ctx.fillRect(0, 0, 200, 200);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(100, 100, 84, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0b0e1d';
+      ctx.font = '900 76px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((name || '?').slice(0, 2), 100, 106);
+      return c.toDataURL('image/jpeg', 0.8);
+    }
+
+    function compressSquareAvatar(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const size = 240;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadSavedG5Words() {
+      try {
+        const raw = localStorage.getItem(LS_G5_WORDS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length >= 10) return parsed;
+        }
+      } catch (_) {}
+      return DEFAULT_G5_WORDS.map((w) => ({ ...w }));
+    }
+
+    function saveG5WordsLocal(words) {
+      try { localStorage.setItem(LS_G5_WORDS, JSON.stringify(words)); } catch (_) {}
+    }
+
+    function getGeminiApiKey() {
+      try { return (localStorage.getItem(LS_GEMINI_API_KEY) || '').trim(); } catch (_) { return ''; }
+    }
+
+    // 🤖 Gemini AI 실시간 블라인드 제시어 생성 (방장도 전혀 모르는 완전히 새로운 제시어 65개 즉석 출제!)
+    async function fetchRealtimeAiWords(count = 65) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) return null;
+
+      const seed = `${Date.now()}_${Math.floor(Math.random() * 99999)}`;
+      const prompt = [
+        `한국 연말 파티 '몸으로 말해요(Charades)' 게임을 위해 완전히 새로운 제시어 정확히 ${count}개를 생성해 주세요. (랜덤 시드: ${seed})`,
+        `규칙:`,
+        `1. 카테고리는 반드시 아래 5가지만 균등하게 섞어 사용하세요: "📦 사물", "🐾 동물", "💼 직업", "📜 한국 속담", "😄 감정"`,
+        `2. 난이도는 '보통 수준'으로 맞춰주세요. 너무 쉬워서 시시하거나 너무 추상적·마이너해서 몸과 표정으로 도저히 설명할 수 없는 단어는 피하고, 한국 성인이면 누구나 알면서 몸짓·표정으로 재밌게 표현할 수 있는 제시어만 고르세요.`,
+        `3. 한국 속담은 누구나 아는 대중적인 속담(예: 소 잃고 외양간 고친다, 그림의 떡, 우물 안 개구리 등) 위주로 출제하세요.`,
+        `4. 중복 없이 구성하고, 설명이나 마크다운 없이 오직 순수 JSON 배열 형식으로만 응답하세요. 예시: [{"cat":"📦 사물","word":"진공청소기"},{"cat":"📜 한국 속담","word":"그림의 떡"},{"cat":"😄 감정","word":"억울함"}]`
+      ].join('\n');
+
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      for (const model of models) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 1.0, responseMimeType: 'application/json' },
+            }),
+          });
+          if (!res.ok) continue;
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = rawText.replace(/```json|```/gi, '').trim();
+          const parsed = JSON.parse(cleaned);
+          if (Array.isArray(parsed)) {
+            const valid = parsed
+              .map((item) => ({
+                cat: String(item?.cat || '🎯 제시어').trim(),
+                word: String(item?.word || '').trim(),
+              }))
+              .filter((item) => item.word.length >= 1 && item.word.length <= 34);
+            if (valid.length >= 20) return shuffleArray(valid);
+          }
+        } catch (err) {
+          console.warn(`AI 제시어 생성 실패 (${model}):`, err);
+        }
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 6. Player Normalization, Ranking & Game 5 Scoring / Awards Engine
+    // =========================================================================
+    function normalizePlayer(p) {
+      if (!p) return null;
+      const gs = {
+        g1: Number(p.gameScores?.g1 || 0),
+        g2: Number(p.gameScores?.g2 || 0),
+        g3: Number(p.gameScores?.g3 || 0),
+        g4: Number(p.gameScores?.g4 || 0),
+        g5: Number(p.gameScores?.g5 || 0),
+      };
+      const gb = {
+        g1: Number(p.gameBonuses?.g1 || 0),
+        g2: Number(p.gameBonuses?.g2 || 0),
+        g3: Number(p.gameBonuses?.g3 || 0),
+        g4: Number(p.gameBonuses?.g4 || 0),
+        g5: Number(p.gameBonuses?.g5 || 0),
+      };
+      const manualBonus = Number(p.manualBonus || 0);
+      const awardBonusTotal = gb.g1 + gb.g2 + gb.g3 + gb.g4 + gb.g5;
+      const totalBonus = awardBonusTotal + manualBonus;
+      const totalScore = gs.g1 + gs.g2 + gs.g3 + gs.g4 + gs.g5 + totalBonus;
+
+      return {
+        ...p,
+        id: p.id,
+        name: p.name || '참가자',
+        avatar: p.avatar || makeInitialAvatar(p.name || '?', '#10b981'),
+        isBot: !!p.isBot,
+        isHostPlayer: !!(p.isHostPlayer || p.isHost),
+        isHost: !!(p.isHost || p.isHostPlayer),
+        joinedAt: Number(p.joinedAt || 0),
+        gameScores: gs,
+        gameBonuses: gb,
+        manualBonus,
+        awardBonusTotal,
+        totalBonus,
+        totalScore,
+      };
+    }
+
+    function getPlayersList() {
+      return Object.values(state.players)
+        .map((p) => normalizePlayer(p))
+        .filter(Boolean)
+        .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0) || a.name.localeCompare(b.name, 'ko'));
+    }
+
+    function getOrderedQueue() {
+      const list = getPlayersList();
+      const ids = new Set(list.map((p) => p.id));
+      const kept = state.customQueueOrder.filter((id) => ids.has(id));
+      for (const p of list) {
+        if (!kept.includes(p.id)) kept.push(p.id);
+      }
+      state.customQueueOrder = kept;
+      return kept;
+    }
+
+    function getSortedLeaderboard() {
+      return getPlayersList().sort((a, b) =>
+        b.totalScore - a.totalScore ||
+        b.gameScores.g5 - a.gameScores.g5 ||
+        (a.joinedAt || 0) - (b.joinedAt || 0)
+      );
+    }
+
+    function getMyRankInfo(pid) {
+      const sorted = getSortedLeaderboard();
+      const idx = sorted.findIndex((p) => p.id === pid);
+      if (idx === -1) return { rank: '-', score: 0 };
+      return { rank: idx + 1, score: sorted[idx].totalScore };
+    }
+
+    // 5번 게임 실시간 로그 기반 점수 & 4종 특별 어워드 계산
+    function computeG5Summary(g5 = state.room?.g5) {
+      const list = getPlayersList();
+      const logs = Array.isArray(g5?.logs) ? g5.logs : [];
+      const stats = {};
+
+      for (const p of list) {
+        stats[p.id] = {
+          player: p,
+          purePoints: 0,
+          awardBonus: 0,
+          guessCount: 0,
+          actSuccessCount: 0,
+          passCount: 0,
+          timeoutCount: 0,
+          fastestSec: Infinity,
+        };
+      }
+
+      let fastestEvent = null;
+      for (const lg of logs) {
+        if (lg.type === 'correct') {
+          if (stats[lg.guesserId]) {
+            stats[lg.guesserId].purePoints += G5_GUESSER_POINTS;
+            stats[lg.guesserId].guessCount += 1;
+            if (lg.elapsedSec > 0 && lg.elapsedSec < stats[lg.guesserId].fastestSec) {
+              stats[lg.guesserId].fastestSec = lg.elapsedSec;
+            }
+          }
+          if (stats[lg.actorId]) {
+            stats[lg.actorId].purePoints += G5_ACTOR_POINTS;
+            stats[lg.actorId].actSuccessCount += 1;
+            if (lg.elapsedSec > 0 && lg.elapsedSec < stats[lg.actorId].fastestSec) {
+              stats[lg.actorId].fastestSec = lg.elapsedSec;
+            }
+          }
+          if (lg.elapsedSec > 0 && (!fastestEvent || lg.elapsedSec < fastestEvent.elapsedSec)) {
+            fastestEvent = lg;
+          }
+        } else if (lg.type === 'pass') {
+          if (stats[lg.actorId]) {
+            stats[lg.actorId].passCount += 1;
+          }
+        } else if (lg.type === 'timeout') {
+          if (stats[lg.actorId]) {
+            stats[lg.actorId].purePoints += G5_TIMEOUT_PENALTY; // -1점 패널티
+            stats[lg.actorId].timeoutCount += 1;
+          }
+        }
+      }
+
+      function pickMaxWinners(metricFn) {
+        let best = 0;
+        for (const p of list) {
+          const v = metricFn(stats[p.id]);
+          if (v > best) best = v;
+        }
+        if (best <= 0) return [];
+        return list.filter((p) => metricFn(stats[p.id]) === best);
+      }
+
+      // 최단 시간 텔레파시 콤비 (설명자 + 정답자 동시 수상!)
+      const telepathyWinners = [];
+      if (fastestEvent) {
+        const aP = list.find((p) => p.id === fastestEvent.actorId);
+        const gP = list.find((p) => p.id === fastestEvent.guesserId);
+        if (aP) telepathyWinners.push(aP);
+        if (gP && gP.id !== aP?.id) telepathyWinners.push(gP);
+      }
+
+      const awardsList = [
+        { key: 'actor', icon: '🎭', title: '천의 얼굴', desc: '몸으로 설명 성공 최다 (최고의 연기력!)', winners: pickMaxWinners((s) => s.actSuccessCount) },
+        { key: 'guesser', icon: '👁️', title: '독심술사', desc: '정답 최다 적중 (눈치 100단!)', winners: pickMaxWinners((s) => s.guessCount) },
+        {
+          key: 'telepathy',
+          icon: '⚡',
+          title: '빛의 텔레파시',
+          desc: fastestEvent ? `최단 ${fastestEvent.elapsedSec.toFixed(1)}초 정답 콤비 (${fastestEvent.word})` : '가장 빠르게 정답 성공한 설명자·정답자',
+          winners: telepathyWinners,
+        },
+        { key: 'pass', icon: '🙈', title: '침묵의 연기자', desc: '패스·시간초과 최다 기록 (유쾌한 예능상!)', winners: pickMaxWinners((s) => s.passCount + s.timeoutCount) },
+      ];
+
+      for (const aw of awardsList) {
+        for (const w of aw.winners) {
+          if (stats[w.id]) stats[w.id].awardBonus += AWARD_BONUS_POINT;
+        }
+      }
+
+      const totalCorrect = logs.filter((l) => l.type === 'correct').length;
+      const totalPass = logs.filter((l) => l.type === 'pass').length;
+      const totalTimeout = logs.filter((l) => l.type === 'timeout').length;
+
+      return { logs, stats, awardsList, fastestEvent, totalCorrect, totalPass, totalTimeout };
+    }
+
+    function getG5RemainingGameSec(g5 = state.room?.g5) {
+      if (!g5) return 0;
+      if (g5.isPaused) return Math.max(0, Number(g5.pausedRemainingSec || 0));
+      if (!g5.gameEndAt) return 0;
+      return Math.max(0, (g5.gameEndAt - Date.now()) / 1000);
+    }
+
+    function getG5TurnRemainingSec(g5 = state.room?.g5) {
+      if (!g5 || g5.subPhase !== 'playing') return G5_TURN_LIMIT_SEC;
+      if (g5.isPaused) return Math.max(0, Number(g5.pausedTurnRemainingSec ?? G5_TURN_LIMIT_SEC));
+      if (g5.turnEndAt) return Math.max(0, (g5.turnEndAt - Date.now()) / 1000);
+      return Math.max(0, G5_TURN_LIMIT_SEC - (Date.now() - (g5.turnStartedAt || Date.now())) / 1000);
+    }
+
+    function getG5HandoffRemainingSec(g5 = state.room?.g5) {
+      if (!g5 || g5.subPhase !== 'handoff' || !g5.handoffEndAt) return 0;
+      return Math.max(0, (g5.handoffEndAt - Date.now()) / 1000);
+    }
+
+    // =========================================================================
+    // 7. Data Sync Layer (Live Firestore + Seamless Local Fallback)
+    // =========================================================================
+    function cleanupSubscriptions() {
+      if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
+      if (state.unsubPlayers) { state.unsubPlayers(); state.unsubPlayers = null; }
+    }
+
+    async function writeRoomMeta(patch) {
+      if (!state.roomCode) return;
+      const merged = { ...(state.room || {}), ...patch };
+      if (connectionMode === 'live' && db) {
+        try {
+          await setDoc(doc(db, 'rooms', state.roomCode), patch, { merge: true });
+          return;
+        } catch (err) {
+          markLocalFallback(err);
+        }
+      }
+      handleRoomUpdated(merged);
+    }
+
+    async function writePlayerDoc(playerId, data, merge = true) {
+      if (!state.roomCode || !playerId) return;
+      if (connectionMode === 'live' && db) {
+        try {
+          await setDoc(doc(db, 'rooms', state.roomCode, 'players', playerId), data, { merge });
+          return;
+        } catch (err) {
+          markLocalFallback(err);
+        }
+      }
+      const prev = state.players[playerId] || {};
+      state.players[playerId] = merge ? { ...prev, ...data } : data;
+      handlePlayersUpdated();
+    }
+
+    async function removePlayerDoc(playerId) {
+      if (!state.roomCode || !playerId) return;
+      if (connectionMode === 'live' && db) {
+        try {
+          await deleteDoc(doc(db, 'rooms', state.roomCode, 'players', playerId));
+          return;
+        } catch (err) {
+          markLocalFallback(err);
+        }
+      }
+      delete state.players[playerId];
+      handlePlayersUpdated();
+    }
+
+    function attachRoomListeners(roomCode) {
+      cleanupSubscriptions();
+      if (connectionMode !== 'live' || !db) {
+        renderFull();
+        return;
+      }
+
+      state.unsubRoom = onSnapshot(
+        doc(db, 'rooms', roomCode),
+        (snap) => {
+          if (!snap.exists()) {
+            showToast('방이 종료되었거나 존재하지 않습니다.', 'error');
+            leaveToLanding();
+            return;
+          }
+          handleRoomUpdated(snap.data());
+        },
+        (err) => markLocalFallback(err)
+      );
+
+      state.unsubPlayers = onSnapshot(
+        collection(db, 'rooms', roomCode, 'players'),
+        (qs) => {
+          const map = {};
+          qs.forEach((d) => { map[d.id] = { id: d.id, ...d.data() }; });
+          state.players = map;
+          if (state.role === 'player' && state.playerId && !map[state.playerId]) {
+            localStorage.removeItem(LS_PLAYER_SESSION);
+            showToast('방에서 퇴장 처리되었습니다.', 'warn');
+            leaveToLanding();
+            return;
+          }
+          handlePlayersUpdated();
+        },
+        (err) => markLocalFallback(err)
+      );
+    }
+
+    function handleRoomUpdated(newRoom) {
+      const prevEventAt = state.room?.g5?.lastEvent?.at || 0;
+      const nextEventAt = newRoom?.g5?.lastEvent?.at || 0;
+      const prevSub = state.room?.g5?.subPhase;
+      const nextSub = newRoom?.g5?.subPhase;
+      state.room = newRoom;
+
+      // 새로운 정답/패스/시간초과 이벤트가 발생하면 효과음 & 컨페티
+      if (nextEventAt && nextEventAt !== prevEventAt) {
+        const ev = newRoom.g5.lastEvent;
+        if (ev.type === 'correct') {
+          sfx.correct();
+          launchConfetti(85);
+        } else if (ev.type === 'timeout') {
+          sfx.timeout();
+        } else if (ev.type === 'pass') {
+          sfx.pass();
+        }
+      }
+      if (prevSub === 'handoff' && nextSub === 'playing') {
+        sfx.go();
+      }
+
+      renderFull();
+      if (isModalOpen('leaderboard-modal')) renderLeaderboardModalBody();
+    }
+
+    function handlePlayersUpdated() {
+      renderFull();
+      if (isModalOpen('leaderboard-modal')) renderLeaderboardModalBody();
+    }
+
+    // =========================================================================
+    // 8. Host Room & Game 5 Relay Control Actions
+    // =========================================================================
+    async function hostCreateRoom() {
+      const code = genRoomCode();
+      const newRoom = {
+        code,
+        selectedGame: 5,
+        unlockedGames: 5,
+        maxPlayers: 10,
+        isOpen: true,
+        isPractice: false,
+        phase: 'g5_lobby',
+        g5: null,
+        createdAt: Date.now(),
+      };
+      state.role = 'host';
+      state.roomCode = code;
+      state.room = newRoom;
+      state.players = {};
+      state.hostPlayerId = null;
+      state.customQueueOrder = [];
+
+      localStorage.setItem(LS_HOST_ROOM, code);
+      await writeRoomMeta(newRoom);
+      attachRoomListeners(code);
+      sfx.pop();
+      showToast(`🕺 5번 게임 새 방 [${code}]이 생성되었습니다!`, 'success');
+    }
+
+    async function hostConnectRoom(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code || code.length < 3) { showToast('연결할 방 코드를 입력해 주세요!', 'warn'); return; }
+
+      if (connectionMode === 'live' && db) {
+        try {
+          const snap = await getDoc(doc(db, 'rooms', code));
+          if (!snap.exists()) { showToast(`방 코드 [${code}]를 찾을 수 없습니다.`, 'error'); return; }
+          const existing = snap.data();
+          state.role = 'host';
+          state.roomCode = code;
+          state.room = existing;
+          localStorage.setItem(LS_HOST_ROOM, code);
+
+          try {
+            const rawHp = localStorage.getItem(LS_HOST_PLAYER);
+            if (rawHp) {
+              const hp = JSON.parse(rawHp);
+              if (hp.roomCode === code && hp.playerId) state.hostPlayerId = hp.playerId;
+            }
+          } catch (_) {}
+
+          const curPhase = String(existing.phase || '');
+          const nextPhase = curPhase.startsWith('g5_') ? curPhase : 'g5_lobby';
+
+          await writeRoomMeta({
+            selectedGame: 5,
+            unlockedGames: 5,
+            phase: nextPhase,
+          });
+          attachRoomListeners(code);
+          sfx.pop();
+          showToast(`🔗 기존 파티 방 [${code}]에 연결되었습니다!`, 'success');
+          return;
+        } catch (err) {
+          markLocalFallback(err);
+        }
+      }
+      showToast('로컬 데모 모드에서는 [새 5번 게임 방 만들기]를 눌러 테스트해 주세요.', 'warn');
+    }
+
+    async function toggleRoomOpen() {
+      if (!state.room) return;
+      await writeRoomMeta({ isOpen: !state.room.isOpen });
+      sfx.pop();
+    }
+
+    async function updateMaxPlayers(n) {
+      const clamped = Math.max(2, Math.min(20, Number(n) || 10));
+      await writeRoomMeta({ maxPlayers: clamped });
+      sfx.pop();
+    }
+
+    async function kickPlayer(pid) {
+      const p = state.players[pid];
+      if (!p) return;
+      const ok = await showConfirm('참가자 퇴장', `[${p.name}] 님을 방에서 내보낼까요?`);
+      if (!ok) return;
+      if (state.hostPlayerId === pid) {
+        state.hostPlayerId = null;
+        localStorage.removeItem(LS_HOST_PLAYER);
+      }
+      await removePlayerDoc(pid);
+      showToast(`${p.name} 님이 퇴장 처리되었습니다.`, 'info');
+    }
+
+    async function fillBots() {
+      if (!state.room) return;
+      const maxP = Number(state.room.maxPlayers || 10);
+      const curList = getPlayersList();
+      const needed = Math.max(0, maxP - curList.length);
+      if (needed <= 0) { showToast('이미 정원이 가득 찼습니다!', 'info'); return; }
+      const usedNames = new Set(curList.map((p) => p.name));
+      let created = 0;
+      for (let i = 0; i < BOT_NAMES.length && created < needed; i++) {
+        const name = BOT_NAMES[i];
+        if (usedNames.has(name)) continue;
+        const pid = genId('bot');
+        await writePlayerDoc(pid, {
+          id: pid,
+          name,
+          avatar: makeInitialAvatar(name, BOT_COLORS[i % BOT_COLORS.length]),
+          isBot: true,
+          isHostPlayer: false,
+          isHost: false,
+          joinedAt: Date.now() + created,
+          gameScores: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+          gameBonuses: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+          manualBonus: 0,
+        }, false);
+        created++;
+      }
+      sfx.pop();
+      showToast(`🤖 테스트 봇 ${created}명이 입장했습니다!`, 'success');
+    }
+
+    async function clearBots() {
+      const bots = getPlayersList().filter((p) => p.isBot);
+      if (!bots.length) { showToast('제거할 봇이 없습니다.', 'info'); return; }
+      for (const b of bots) await removePlayerDoc(b.id);
+      sfx.pop();
+      showToast(`봇 ${bots.length}명을 모두 비웠습니다.`, 'info');
+    }
+
+    async function adjustManualBonus(pid, delta) {
+      const p = normalizePlayer(state.players[pid]);
+      if (!p) return;
+      await writePlayerDoc(pid, { manualBonus: p.manualBonus + delta }, true);
+      sfx.pop();
+    }
+
+    function shuffleQueueOrder() {
+      state.customQueueOrder = shuffleArray(getOrderedQueue());
+      sfx.pop();
+      renderFull();
+      showToast('🔄 자리 순서를 랜덤으로 섞었습니다!', 'info');
+    }
+
+    function moveQueueItem(pid, dir) {
+      const q = [...getOrderedQueue()];
+      const idx = q.indexOf(pid);
+      const next = idx + dir;
+      if (idx === -1 || next < 0 || next >= q.length) return;
+      [q[idx], q[next]] = [q[next], q[idx]];
+      state.customQueueOrder = q;
+      sfx.pop();
+      renderFull();
+    }
+
+    async function startGame5Intro() {
+      if (getPlayersList().length < 2) {
+        showToast('최소 2명 이상 입장해야 시작할 수 있습니다! [🤖 봇 채우기]를 눌러보세요.', 'warn');
+        return;
+      }
+      await writeRoomMeta({ phase: 'g5_intro', isPractice: false });
+      sfx.pop();
+    }
+
+    async function startGame5Relay(isPractice = false) {
+      if (state.aiGenerating) return;
+      const queue = getOrderedQueue();
+      if (queue.length < 2) {
+        showToast('최소 2명 이상 입장해야 시작할 수 있습니다!', 'warn');
+        return;
+      }
+
+      let words = null;
+      let isAiBlind = false;
+      const hasKey = !!getGeminiApiKey();
+
+      // AI 실시간 블라인드 출제 모드: 방장도 전혀 모르는 새 제시어를 즉석 생성!
+      if (state.useAiBlindMode && hasKey) {
+        state.aiGenerating = true;
+        renderFull();
+        showToast('🤖 AI가 방장도 모르는 새 제시어를 실시간 생성 중입니다...', 'info');
+        try {
+          words = await fetchRealtimeAiWords(isPractice ? 25 : 65);
+          if (words && words.length >= 20) {
+            isAiBlind = true;
+          } else {
+            showToast('AI 출제 응답이 지연되어 기본 5개 카테고리(보통 난이도)로 시작합니다.', 'warn');
+          }
+        } finally {
+          state.aiGenerating = false;
+        }
+      }
+
+      if (!words) {
+        words = shuffleArray(loadSavedG5Words());
+      }
+
+      const durSec = isPractice ? G5_PRACTICE_DURATION_SEC : G5_MAIN_DURATION_SEC;
+      const now = Date.now();
+      state.settleShowAwards = false;
+
+      const g5 = {
+        subPhase: 'handoff', // 첫 설명자 준비 5초 카운트다운부터 시작!
+        isAiBlind,
+        queue,
+        actorIdx: 0,
+        wordList: words,
+        wordIdx: 0,
+        durationSec: durSec,
+        gameEndAt: now + (durSec + G5_HANDOFF_SEC) * 1000,
+        turnStartedAt: now + G5_HANDOFF_SEC * 1000,
+        turnEndAt: now + (G5_HANDOFF_SEC + G5_TURN_LIMIT_SEC) * 1000,
+        handoffEndAt: now + G5_HANDOFF_SEC * 1000,
+        isPaused: false,
+        pausedRemainingSec: durSec,
+        pausedTurnRemainingSec: G5_TURN_LIMIT_SEC,
+        lastEvent: { type: 'start', at: now },
+        logs: [],
+      };
+
+      await writeRoomMeta({
+        selectedGame: 5,
+        isPractice: !!isPractice,
+        phase: 'g5_play',
+        g5,
+      });
+      sfx.go();
+      showToast(
+        isAiBlind
+          ? `🛡️ AI 실시간 블라인드 제시어 ${words.length}개 출제 완료! (방장도 모름!)`
+          : (isPractice ? '🎯 연습 2분 릴레이 시작! 첫 설명자 준비하세요!' : '🕺 본 게임 10분 릴레이 시작! 첫 설명자 나오세요!'),
+        'success'
+      );
+    }
+
+    // 핵심 액션 1: 정답자 셀프 원터치 (+2점 정답자, +1점 설명자, 다음 사람 교대 + 새 제시어)
+    async function triggerCorrectClaim(guesserId) {
+      if (state.actionBusy) return;
+      const r = state.room;
+      const g5 = r?.g5;
+      if (!r || r.phase !== 'g5_play' || !g5 || g5.subPhase !== 'playing' || g5.isPaused) return;
+      const queue = g5.queue || [];
+      const actorId = queue[g5.actorIdx % queue.length];
+      if (!actorId || guesserId === actorId) {
+        showToast('현재 설명자는 정답 버튼을 누를 수 없습니다!', 'warn');
+        return;
+      }
+
+      state.actionBusy = true;
+      try {
+        const now = Date.now();
+        const actor = state.players[actorId];
+        const guesser = state.players[guesserId];
+        const curWordObj = g5.wordList?.[g5.wordIdx % g5.wordList.length] || { cat: '', word: '?' };
+        const elapsedSec = Math.max(0.5, Number(((now - (g5.turnStartedAt || now)) / 1000).toFixed(1)));
+
+        const ev = {
+          type: 'correct',
+          actorId,
+          actorName: actor?.name || '설명자',
+          guesserId,
+          guesserName: guesser?.name || '정답자',
+          word: curWordObj.word,
+          cat: curWordObj.cat,
+          elapsedSec,
+          at: now,
+        };
+
+        const nextG5 = {
+          ...g5,
+          subPhase: 'handoff',
+          actorIdx: g5.actorIdx + 1,
+          wordIdx: g5.wordIdx + 1,
+          handoffEndAt: now + G5_HANDOFF_SEC * 1000,
+          turnStartedAt: now + G5_HANDOFF_SEC * 1000,
+          turnEndAt: now + (G5_HANDOFF_SEC + G5_TURN_LIMIT_SEC) * 1000,
+          lastEvent: ev,
+          logs: [...(g5.logs || []), ev],
+        };
+        await writeRoomMeta({ g5: nextG5 });
+      } finally {
+        setTimeout(() => { state.actionBusy = false; }, 350);
+      }
+    }
+
+    // 핵심 액션 2: 수동 패스(1분 내 패널티 없음) & 1분 시간 초과 자동 패스(설명자 -1점 패널티)
+    async function triggerPassAction(byName = '참가자', isTimeout = false) {
+      if (state.actionBusy) return;
+      const r = state.room;
+      const g5 = r?.g5;
+      if (!r || r.phase !== 'g5_play' || !g5 || g5.subPhase !== 'playing' || g5.isPaused) return;
+      const queue = g5.queue || [];
+      const actorId = queue[g5.actorIdx % queue.length];
+      if (!actorId) return;
+
+      state.actionBusy = true;
+      try {
+        const now = Date.now();
+        const actor = state.players[actorId];
+        const curWordObj = g5.wordList?.[g5.wordIdx % g5.wordList.length] || { cat: '', word: '?' };
+        const elapsedSec = isTimeout
+          ? G5_TURN_LIMIT_SEC
+          : Math.max(0.5, Number(((now - (g5.turnStartedAt || now)) / 1000).toFixed(1)));
+
+        const ev = {
+          type: isTimeout ? 'timeout' : 'pass',
+          actorId,
+          actorName: actor?.name || '설명자',
+          byName,
+          word: curWordObj.word,
+          cat: curWordObj.cat,
+          elapsedSec,
+          at: now,
+        };
+
+        const nextG5 = {
+          ...g5,
+          subPhase: 'handoff',
+          actorIdx: g5.actorIdx + 1,
+          wordIdx: g5.wordIdx + 1,
+          handoffEndAt: now + G5_HANDOFF_SEC * 1000,
+          turnStartedAt: now + G5_HANDOFF_SEC * 1000,
+          turnEndAt: now + (G5_HANDOFF_SEC + G5_TURN_LIMIT_SEC) * 1000,
+          lastEvent: ev,
+          logs: [...(g5.logs || []), ev],
+        };
+        await writeRoomMeta({ g5: nextG5 });
+      } finally {
+        setTimeout(() => { state.actionBusy = false; }, 350);
+      }
+    }
+
+    // 오터치 방어: 방금 기록 1건 즉시 취소 (Undo)
+    async function undoLastEvent() {
+      const g5 = state.room?.g5;
+      if (!g5 || !Array.isArray(g5.logs) || g5.logs.length === 0) {
+        showToast('취소할 직전 기록이 없습니다.', 'info');
+        return;
+      }
+      const last = g5.logs[g5.logs.length - 1];
+      const desc = last.type === 'correct'
+        ? `${last.guesserName} 정답 · ${last.word}`
+        : (last.type === 'timeout'
+            ? `시간초과 자동 패스(-1점) · ${last.word}`
+            : `수동 패스(0점) · ${last.word}`);
+      const ok = await showConfirm(
+        '방금 기록 취소 (Undo)',
+        `직전 기록 [${desc}]을 취소하고 이전 제시어와 설명자로 되돌릴까요?`
+      );
+      if (!ok) return;
+
+      const now = Date.now();
+      const nextG5 = {
+        ...g5,
+        subPhase: 'playing',
+        actorIdx: Math.max(0, g5.actorIdx - 1),
+        wordIdx: Math.max(0, g5.wordIdx - 1),
+        turnStartedAt: now,
+        turnEndAt: now + G5_TURN_LIMIT_SEC * 1000,
+        handoffEndAt: 0,
+        lastEvent: { type: 'undo', at: now },
+        logs: g5.logs.slice(0, -1),
+      };
+      await writeRoomMeta({ g5: nextG5 });
+      showToast('↩️ 방금 기록이 취소되고 이전 차례로 복구되었습니다!', 'warn');
+    }
+
+    // 5초 자리 교대 완료 → 새 제시어 즉시 오픈 & 1분 턴 타이머 시작
+    async function finishHandoffNow() {
+      const g5 = state.room?.g5;
+      if (!g5 || g5.subPhase !== 'handoff') return;
+      const now = Date.now();
+      await writeRoomMeta({
+        g5: {
+          ...g5,
+          subPhase: 'playing',
+          turnStartedAt: now,
+          turnEndAt: now + G5_TURN_LIMIT_SEC * 1000,
+          handoffEndAt: 0,
+        },
+      });
+    }
+
+    async function togglePauseRelay() {
+      const g5 = state.room?.g5;
+      if (!g5) return;
+      const now = Date.now();
+      if (g5.isPaused) {
+        const remGame = Number(g5.pausedRemainingSec || 0);
+        const remTurn = Number(g5.pausedTurnRemainingSec ?? G5_TURN_LIMIT_SEC);
+        await writeRoomMeta({
+          g5: {
+            ...g5,
+            isPaused: false,
+            gameEndAt: now + remGame * 1000,
+            turnStartedAt: now - (G5_TURN_LIMIT_SEC - remTurn) * 1000,
+            turnEndAt: now + remTurn * 1000,
+          },
+        });
+        sfx.go();
+      } else {
+        const remGame = getG5RemainingGameSec(g5);
+        const remTurn = getG5TurnRemainingSec(g5);
+        await writeRoomMeta({
+          g5: {
+            ...g5,
+            isPaused: true,
+            pausedRemainingSec: remGame,
+            pausedTurnRemainingSec: remTurn,
+          },
+        });
+        sfx.pop();
+      }
+    }
+
+    async function finishGame5Now(askConfirm = false) {
+      if (askConfirm) {
+        const ok = await showConfirm('릴레이 종료', '지금 바로 5번 게임 릴레이를 종료하고 최종 정산 화면으로 이동할까요?');
+        if (!ok) return;
+      }
+      state.botAutoSim = false;
+      state.settleShowAwards = false;
+      await writeRoomMeta({ phase: 'g5_settlement' });
+      sfx.fanfare();
+      launchConfetti(140);
+    }
+
+    async function syncGame5ScoresToCumulative() {
+      if (state.room?.isPractice) {
+        showToast('연습게임 점수는 실제 누적 순위에 반영되지 않습니다.', 'info');
+        return;
+      }
+      const { stats } = computeG5Summary();
+      for (const p of getPlayersList()) {
+        const st = stats[p.id];
+        if (!st) continue;
+        const nextGameScores = { ...(p.gameScores || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g5: st.purePoints };
+        const nextGameBonuses = { ...(p.gameBonuses || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 }), g5: st.awardBonus };
+        await writePlayerDoc(p.id, { gameScores: nextGameScores, gameBonuses: nextGameBonuses }, true);
+      }
+      state.settleShowAwards = true;
+      launchConfetti(180);
+      sfx.fanfare();
+      renderFull();
+      showToast('🏆 5번 게임 점수(G5)와 어워드 보너스(+3점)가 최종 순위표에 합산되었습니다!', 'success');
+    }
+
+    async function backToG5Lobby() {
+      state.botAutoSim = false;
+      await writeRoomMeta({ isPractice: false, phase: 'g5_lobby' });
+      sfx.pop();
+    }
+
+    async function goBackToHub() {
+      state.botAutoSim = false;
+      if (state.role === 'host' && state.room) {
+        await writeRoomMeta({ phase: 'lobby', isPractice: false });
+      }
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 허브 페이지 이동이 제한됩니다. GitHub/Vercel 배포 환경에서 자동 이동됩니다!', 'info');
+        return;
+      }
+      window.location.href = 'index.html';
+    }
+
+    function leaveToLanding() {
+      cleanupSubscriptions();
+      state.botAutoSim = false;
+      state.role = 'landing';
+      state.roomCode = '';
+      state.room = null;
+      state.players = {};
+      state.playerId = null;
+      renderFull();
+    }
+
+    // 봇 테스트용 원클릭 시뮬레이션
+    function simulateRandomBotCorrect() {
+      const g5 = state.room?.g5;
+      if (!g5 || g5.subPhase !== 'playing' || g5.isPaused) return;
+      const queue = g5.queue || [];
+      const actorId = queue[g5.actorIdx % queue.length];
+      const candidates = getPlayersList().filter((p) => p.id !== actorId);
+      if (!candidates.length) return;
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      triggerCorrectClaim(pick.id);
+    }
+
+    function toggleBotAutoSim() {
+      state.botAutoSim = !state.botAutoSim;
+      sfx.pop();
+      renderFull();
+      showToast(state.botAutoSim ? '🤖 봇 자동 릴레이 테스트 ON (3~6초마다 자동 정답/패스)' : '🤖 봇 자동 릴레이 테스트 OFF', 'info');
+    }
+
+    // =========================================================================
+    // 9. Player Join & Host-as-Player Profile
+    // =========================================================================
+    async function playerJoinRoom() {
+      const code = (document.getElementById('join-room-code')?.value || '').trim().toUpperCase();
+      const name = (document.getElementById('join-player-name')?.value || '').trim();
+      if (!code || code.length < 3) { showToast('방 코드를 입력해 주세요!', 'warn'); return; }
+      if (!name) { showToast('닉네임을 입력해 주세요!', 'warn'); return; }
+
+      if (connectionMode !== 'live' || !db) {
+        showToast('로컬 데모 모드에서는 방장 화면에서 [🤖 봇 채우기] + [🙋 방장 참여]로 테스트해 주세요.', 'warn');
+        return;
+      }
+
+      try {
+        const rSnap = await getDoc(doc(db, 'rooms', code));
+        if (!rSnap.exists()) { showToast(`방 [${code}]을 찾을 수 없습니다.`, 'error'); return; }
+        const rData = rSnap.data();
+        if (rData.isOpen === false) { showToast('방이 닫혀 있어 입장할 수 없습니다.', 'error'); return; }
+
+        const pSnap = await getDocs(collection(db, 'rooms', code, 'players'));
+        const maxP = Number(rData.maxPlayers || 10);
+        if (pSnap.size >= maxP) { showToast(`정원(${maxP}명)이 가득 찼습니다.`, 'error'); return; }
+
+        const pid = genId('p');
+        const avatar = state.playerJoinAvatarTemp || makeInitialAvatar(name, BOT_COLORS[pSnap.size % BOT_COLORS.length]);
+        await setDoc(doc(db, 'rooms', code, 'players', pid), {
+          id: pid,
+          name,
+          avatar,
+          isBot: false,
+          isHostPlayer: false,
+          isHost: false,
+          joinedAt: Date.now(),
+          gameScores: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+          gameBonuses: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+          manualBonus: 0,
+        });
+
+        state.role = 'player';
+        state.roomCode = code;
+        state.playerId = pid;
+        state.room = rData;
+        localStorage.setItem(LS_PLAYER_SESSION, JSON.stringify({ roomCode: code, playerId: pid }));
+        attachRoomListeners(code);
+        sfx.correct();
+        showToast(`🕺 ${name}님, 방 [${code}] 입장 완료!`, 'success');
+      } catch (err) {
+        markLocalFallback(err);
+      }
+    }
+
+    function openHostJoinModal() {
+      const existing = state.hostPlayerId ? state.players[state.hostPlayerId] : null;
+      state.hostJoinAvatarTemp = existing?.avatar || '';
+      renderHostJoinModalBody();
+      openModal('host-join-modal');
+    }
+
+    function renderHostJoinModalBody() {
+      const body = document.getElementById('host-join-modal-body');
+      if (!body) return;
+      const existing = state.hostPlayerId ? state.players[state.hostPlayerId] : null;
+      const curName = existing?.name || '방장';
+      const curAvatar = state.hostJoinAvatarTemp || existing?.avatar || makeInitialAvatar(curName, '#ffd166');
+
+      body.innerHTML = `
+        <div class="flex flex-col items-center gap-3">
+          <img src="${curAvatar}" class="w-24 h-24 rounded-3xl object-cover border-2 border-gold shadow-xl" />
+          <label class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer transition">
+            📷 방장 프로필 사진 변경
+            <input type="file" accept="image/*" class="hidden" onchange="window.__g5.handleHostJoinPhoto(this)" />
+          </label>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">방장 닉네임</label>
+          <input id="host-join-name-input" value="${escapeHtml(curName)}" maxlength="12"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-900 border border-white/15 text-white font-bold focus:outline-none focus:border-gold" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          ${existing ? `<button onclick="window.__g5.hostLeaveAsPlayer()" class="px-4 py-3 rounded-2xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-sideA font-black text-xs transition">참여 해제</button>` : ''}
+          <button onclick="window.__g5.hostSaveAsPlayer()" class="flex-1 py-3 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm shadow-lg glow-gold transition">
+            ${existing ? '👑 방장 프로필 저장' : '👑 방장도 플레이어로 참여하기'}
+          </button>
+        </div>
+      `;
+    }
+
+    async function hostSaveAsPlayer() {
+      const name = (document.getElementById('host-join-name-input')?.value || '').trim() || '방장';
+      const existing = state.hostPlayerId ? state.players[state.hostPlayerId] : null;
+      const pid = existing?.id || genId('host');
+      const avatar = state.hostJoinAvatarTemp || existing?.avatar || makeInitialAvatar(name, '#ffd166');
+
+      if (existing) {
+        await writePlayerDoc(pid, { name, avatar, isHostPlayer: true, isHost: true }, true);
+      } else {
+        await writePlayerDoc(pid, {
+          id: pid,
+          name,
+          avatar,
+          isBot: false,
+          isHostPlayer: true,
+          isHost: true,
+          joinedAt: Date.now(),
+          gameScores: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+          gameBonuses: { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 },
+          manualBonus: 0,
+        }, false);
+      }
+
+      state.hostPlayerId = pid;
+      localStorage.setItem(LS_HOST_PLAYER, JSON.stringify({ roomCode: state.roomCode, playerId: pid }));
+      closeModal('host-join-modal');
+      sfx.correct();
+      showToast(`👑 ${name} 방장님이 플레이어로 참여했습니다!`, 'success');
+    }
+
+    async function hostLeaveAsPlayer() {
+      if (!state.hostPlayerId) return;
+      const pid = state.hostPlayerId;
+      state.hostPlayerId = null;
+      localStorage.removeItem(LS_HOST_PLAYER);
+      await removePlayerDoc(pid);
+      closeModal('host-join-modal');
+      showToast('방장 플레이어 참여를 해제했습니다.', 'info');
+    }
+
+    // =========================================================================
+    // 10. Shared UI Renderers (Connection Badge, Rules, Cumulative Table, Editor)
+    // =========================================================================
+    function renderConnectionBadge() {
+      return connectionMode === 'live'
+        ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald/15 border border-emerald/40 text-emerald text-xs font-black">🟢 실시간 서버 연결됨</span>`
+        : `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 border border-gold/40 text-gold text-xs font-black">🟡 로컬 데모 모드</span>`;
+    }
+
+    function renderRulesContentHtml() {
+      return `
+        <div class="space-y-4">
+          <div class="rounded-2xl p-5 bg-gradient-to-r from-emerald/15 via-slate-900 to-sideB/15 border border-emerald/35 text-center space-y-2">
+            <div class="text-3xl sm:text-4xl">🕺 ◀ 🪑 🪑 🪑 🪑 🪑 🪑 🪑 🪑 🪑</div>
+            <div class="text-sm sm:text-base font-black text-gold">대형 스크린을 등지고 9명이 앉고, 1명이 맨손으로 몸으로 설명하는 10분 무한 릴레이!</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-emerald mb-1">1단계 · 정답자 셀프 원터치 (설명자 맨손!)</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">설명자는 폰 없이 대형 스크린의 제시어를 몸으로만 설명합니다! 앉아 있는 사람 중 정답을 맞힌 사람이 자기 폰의 <b>[🎉 내가 맞혔다!]</b> 버튼을 딱 1번 누릅니다.</p>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-gold mb-1">2단계 · 1분 턴 제한 & 패스 패널티 규칙 ⏱️</div>
+              <ul class="text-xs sm:text-sm text-slate-300 space-y-1">
+                <li>• 한 사람당 설명 제한 시간은 <b>딱 1분(60초)</b>입니다!</li>
+                <li>• <b>⏭️ 1분 내 수동 패스:</b> <span class="text-sideB font-black">패널티 없음 (0점)</span> · 다음 사람 교대</li>
+                <li>• <b>⏰ 1분 경과 자동 패스:</b> <span class="text-sideA font-black">설명자 -1점 패널티!</span> · 강제 교대</li>
+              </ul>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-sideB mb-1">3단계 · 10분 릴레이 점수 & 5초 자리 교대</div>
+              <ul class="text-xs sm:text-sm text-slate-300 space-y-0.5">
+                <li>• <b>🎉 정답 맞힌 사람:</b> <span class="text-emerald font-black">+2점</span></li>
+                <li>• <b>🕺 몸으로 설명한 사람:</b> <span class="text-gold font-black">+1점</span></li>
+                <li>• 정답·패스 즉시 <b>5초 자리 교대 타임</b>으로 스포일러를 차단합니다!</li>
+              </ul>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-sideA mb-1">4단계 · 특별 어워드 4종 (+3점) & 최종 우승 시상식</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed"><b>🎭 천의 얼굴 · 👁️ 독심술사 · ⚡ 빛의 텔레파시 · 🙈 침묵의 연기자</b> 보너스(+3점) 합산 후 5개 게임 최종 우승자가 결정됩니다!</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCumulativeTableHtml(allowAdjust = false) {
+      const sorted = getSortedLeaderboard();
+      if (!sorted.length) return `<div class="text-center py-10 text-slate-400 text-sm">아직 입장한 참가자가 없습니다.</div>`;
+      return `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[560px]">
+            <thead>
+              <tr class="border-b border-white/10 text-[11px] text-slate-400 uppercase">
+                <th class="py-2.5 px-2">순위</th>
+                <th class="py-2.5 px-2">참가자</th>
+                <th class="py-2.5 px-2 text-center text-sideA">G1</th>
+                <th class="py-2.5 px-2 text-center text-sideB">G2</th>
+                <th class="py-2.5 px-2 text-center text-purple-300">G3</th>
+                <th class="py-2.5 px-2 text-center text-amber-300">G4</th>
+                <th class="py-2.5 px-2 text-center text-emerald">G5</th>
+                <th class="py-2.5 px-2 text-center text-gold">보너스</th>
+                <th class="py-2.5 px-2 text-right text-gold">총점</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5 text-sm">
+              ${sorted.map((p, idx) => {
+                const badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+                return `
+                  <tr class="hover:bg-white/5 transition">
+                    <td class="py-2.5 px-2 font-black text-base">${badge}</td>
+                    <td class="py-2.5 px-2">
+                      <div class="flex items-center gap-2.5">
+                        <img src="${p.avatar}" class="w-9 h-9 rounded-xl object-cover border ${p.isHostPlayer ? 'border-gold' : 'border-white/15'}" />
+                        <div class="font-bold text-white flex items-center gap-1">
+                          ${escapeHtml(p.name)}
+                          ${p.isHostPlayer ? '<span class="px-1.5 py-0.5 rounded bg-gold/20 text-gold text-[10px] font-black">👑방장</span>' : ''}
+                          ${p.isBot ? '<span class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px]">BOT</span>' : ''}
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-2.5 px-2 text-center font-bold text-slate-200 tabular-nums">${p.gameScores.g1}</td>
+                    <td class="py-2.5 px-2 text-center font-bold ${p.gameScores.g2 > 0 ? 'text-sideB' : 'text-slate-500'} tabular-nums">${p.gameScores.g2}</td>
+                    <td class="py-2.5 px-2 text-center font-bold ${p.gameScores.g3 > 0 ? 'text-purple-300' : 'text-slate-500'} tabular-nums">${p.gameScores.g3}</td>
+                    <td class="py-2.5 px-2 text-center font-bold ${p.gameScores.g4 > 0 ? 'text-amber-300' : 'text-slate-500'} tabular-nums">${p.gameScores.g4}</td>
+                    <td class="py-2.5 px-2 text-center font-black ${p.gameScores.g5 > 0 ? 'text-emerald' : (p.gameScores.g5 < 0 ? 'text-sideA' : 'text-slate-500')} tabular-nums">${p.gameScores.g5}</td>
+                    <td class="py-2.5 px-2 text-center">
+                      <div class="flex items-center justify-center gap-1">
+                        ${allowAdjust ? `<button onclick="window.__g5.adjustBonus('${p.id}', -1)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-300">-</button>` : ''}
+                        <span class="min-w-[28px] font-black text-emerald tabular-nums">${p.totalBonus > 0 ? `+${p.totalBonus}` : p.totalBonus}</span>
+                        ${allowAdjust ? `<button onclick="window.__g5.adjustBonus('${p.id}', 1)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-emerald">+</button>` : ''}
+                      </div>
+                      ${p.awardBonusTotal > 0 ? `<div class="text-[10px] text-gold font-bold mt-0.5">어워드 +${p.awardBonusTotal}</div>` : ''}
+                    </td>
+                    <td class="py-2.5 px-2 text-right font-black text-lg text-gold tabular-nums">${p.totalScore}점</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderLeaderboardModalBody() {
+      const body = document.getElementById('leaderboard-modal-body');
+      if (body) body.innerHTML = renderCumulativeTableHtml(state.role === 'host');
+    }
+
+    function openG5Editor() {
+      const words = loadSavedG5Words();
+      const ta = document.getElementById('g5-editor-textarea');
+      const cnt = document.getElementById('g5-editor-count');
+      if (ta) ta.value = words.map((w) => `${w.cat} | ${w.word}`).join('\n');
+      if (cnt) cnt.textContent = `총 ${words.length}개 제시어`;
+      openModal('g5-editor-modal');
+    }
+
+    // =========================================================================
+    // 11. View Renderers (Landing, Host Views, Player Views)
+    // =========================================================================
+    function renderLanding() {
+      const urlRoom = new URLSearchParams(window.location.search).get('room') || '';
+      const savedHostRoom = localStorage.getItem(LS_HOST_ROOM) || '';
+      return `
+        <div class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
+          <div class="w-full max-w-4xl space-y-6">
+            <div class="text-center space-y-3">
+              <div class="flex items-center justify-center gap-2 flex-wrap">
+                ${renderConnectionBadge()}
+                <a href="index.html" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">← 메인 허브(1~4번 게임)</a>
+              </div>
+              <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white">
+                🕺 5번 게임 · <span class="text-emerald">몸으로 말해요</span>
+              </h1>
+              <p class="text-sm sm:text-base text-slate-300">10분 무한 릴레이! 1분 턴 제한(시간초과 -1점) · 정답자 폰 원터치 자동 교대!</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <!-- 방장 카드 -->
+              <div class="neon-card rounded-3xl p-6 sm:p-7 border border-emerald/40 flex flex-col justify-between space-y-5">
+                <div class="space-y-2">
+                  <div class="inline-flex px-3 py-1 rounded-full bg-emerald/15 text-emerald text-xs font-black">HOST · 대형 스크린용</div>
+                  <h2 class="text-2xl font-black text-white">방장 (노트북)</h2>
+                  <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">기존 파티 허브 방 코드로 바로 이어서 진행하거나, 테스트용 새 방을 열어 10분 릴레이를 미리 체험해 보세요.</p>
+                </div>
+                <div class="space-y-3">
+                  <div class="bg-slate-900/75 p-3.5 rounded-2xl border border-white/10 space-y-2">
+                    <div class="text-xs font-black text-gold">🔗 기존 파티 허브 방 이어서 연결</div>
+                    <div class="flex gap-2">
+                      <input id="host-connect-code" value="${escapeHtml(savedHostRoom)}" maxlength="6" placeholder="방 코드 (예: AB12)"
+                        class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-black uppercase tracking-widest text-center text-sm focus:outline-none focus:border-gold" />
+                      <button onclick="window.__g5.connectHostInput()" class="px-4 py-2.5 rounded-xl bg-gold hover:brightness-110 text-bgDark font-black text-xs shrink-0 transition">연결하기</button>
+                    </div>
+                  </div>
+                  <button onclick="window.__g5.createHostRoom()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-emerald transition">
+                    🚀 새 5번 게임 방 만들기 (바로 테스트)
+                  </button>
+                  <button onclick="window.__g5.openAiKey()" class="w-full py-2.5 rounded-2xl bg-sideB/15 hover:bg-sideB/25 border border-sideB/40 text-sideB font-black text-xs transition">
+                    🤖 AI 실시간 블라인드 출제 설정 (${getGeminiApiKey() ? '✅ 키 연동됨' : '키 입력'})
+                  </button>
+                </div>
+              </div>
+
+              <!-- 참가자 카드 -->
+              <div class="neon-card rounded-3xl p-6 sm:p-7 border border-sideB/35 space-y-4">
+                <div class="space-y-1">
+                  <div class="inline-flex px-3 py-1 rounded-full bg-sideB/15 text-sideB text-xs font-black">PLAYER · 스마트폰용</div>
+                  <h2 class="text-2xl font-black text-white">참가자 입장</h2>
+                  <p class="text-xs text-slate-300">방 코드와 이름을 입력하고 5번 게임 릴레이에 참여하세요!</p>
+                </div>
+                <div class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">방 코드 (4자리)</label>
+                    <input id="join-room-code" value="${escapeHtml(urlRoom.toUpperCase())}" maxlength="6" placeholder="예: AB12"
+                      class="w-full px-4 py-3 rounded-2xl bg-slate-900 border border-white/15 text-white font-black tracking-widest uppercase text-center text-lg focus:outline-none focus:border-sideB" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">내 이름 (닉네임)</label>
+                    <input id="join-player-name" maxlength="12" placeholder="이름을 입력하세요"
+                      class="w-full px-4 py-3 rounded-2xl bg-slate-900 border border-white/15 text-white font-bold focus:outline-none focus:border-sideB" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">프로필 사진 (선택)</label>
+                    <div class="flex items-center gap-3">
+                      <div id="join-avatar-preview" class="w-14 h-14 rounded-2xl bg-slate-900 border border-sideB/40 overflow-hidden flex items-center justify-center shrink-0">
+                        ${state.playerJoinAvatarTemp ? `<img src="${state.playerJoinAvatarTemp}" class="w-full h-full object-cover" />` : `<span class="text-xl">📸</span>`}
+                      </div>
+                      <label class="flex-1 py-3 px-4 rounded-2xl bg-sideB/15 hover:bg-sideB/25 border border-sideB/40 text-sideB text-xs font-black text-center cursor-pointer transition">
+                        📷 갤러리 / 카메라 사진 선택
+                        <input type="file" accept="image/*" class="hidden" onchange="window.__g5.handlePlayerJoinPhoto(this)" />
+                      </label>
+                    </div>
+                  </div>
+                  <button onclick="window.__g5.joinRoom()" class="w-full py-4 rounded-2xl bg-sideB hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-b transition">
+                    🕺 방에 입장하기
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------------------- HOST VIEWS ----------------------
+    function renderHostShell() {
+      const r = state.room;
+      if (!r) return `<div class="p-10 text-center text-slate-300">방 정보를 불러오는 중...</div>`;
+      let content = '';
+      if (r.phase === 'g5_intro') content = renderHostIntro();
+      else if (r.phase === 'g5_play') content = renderHostPlay(r);
+      else if (r.phase === 'g5_settlement') content = renderHostSettlement(r);
+      else content = renderHostLobby(r);
+
+      return `
+        <header class="sticky top-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-3">
+          <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button onclick="window.__g5.backToLobby()" class="text-base sm:text-lg font-black text-white hover:text-emerald transition">🕺 5번 게임 · 몸으로 말해요</button>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald/20 border border-emerald/40 text-emerald font-black text-xs tracking-widest">ROOM ${escapeHtml(state.roomCode)}</span>
+              ${renderConnectionBadge()}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="window.__g5.openRules()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition">📖 규칙</button>
+              <button onclick="window.__g5.openAiKey()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">🤖 AI 출제 ${getGeminiApiKey() ? 'ON' : '설정'}</button>
+              <button onclick="window.__g5.openEditor()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-xs font-black text-emerald transition">✎ 백업 제시어</button>
+              <button onclick="window.__g5.openLeaderboard()" class="px-3.5 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-xs font-black text-gold transition">🏆 실시간 누적 순위</button>
+              <button onclick="window.__g5.goHub()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">🏠 허브로</button>
+              <button onclick="window.__g5.leaveHome()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">나가기</button>
+            </div>
+          </div>
+        </header>
+        <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+          ${content}
+        </main>
+      `;
+    }
+
+    function renderHostLobby(r) {
+      const queueIds = getOrderedQueue();
+      const sorted = getSortedLeaderboard();
+      const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
+      const isHostPlaying = !!(state.hostPlayerId && state.players[state.hostPlayerId]);
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 좌측: 방 제어 & QR -->
+          <div class="lg:col-span-4 space-y-4">
+            <div class="neon-card rounded-3xl p-5 border border-emerald/30 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs text-slate-400 font-bold">입장 방 코드</div>
+                  <div class="text-4xl font-black text-emerald tracking-widest">${escapeHtml(state.roomCode)}</div>
+                </div>
+                <button onclick="window.__g5.toggleOpen()" class="px-4 py-2.5 rounded-2xl font-black text-xs transition ${r.isOpen ? 'bg-emerald text-bgDark glow-emerald' : 'bg-sideA text-white glow-a'}">
+                  ${r.isOpen ? '🔓 방 열림' : '🔒 방 닫힘'}
+                </button>
+              </div>
+              <div class="bg-white p-3 rounded-2xl flex flex-col items-center">
+                <div id="qr-container" class="w-[152px] h-[152px] flex items-center justify-center"></div>
+                <div class="text-[11px] font-bold text-slate-700 mt-1.5">스마트폰 카메라로 스캔해 5번 게임 입장!</div>
+              </div>
+              <button onclick="window.__g5.copyInvite('${escapeHtml(inviteUrl)}')" class="w-full py-2.5 rounded-xl bg-sideB/15 hover:bg-sideB/25 border border-sideB/40 text-sideB font-black text-xs transition">
+                🔗 5번 게임 참가 링크 복사
+              </button>
+              <div class="flex items-center justify-between bg-slate-900/70 p-3 rounded-2xl border border-white/10">
+                <span class="text-xs font-bold text-slate-300">참여 정원 설정</span>
+                <div class="flex items-center gap-2">
+                  <button onclick="window.__g5.setMax(${(r.maxPlayers || 10) - 1})" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 font-black text-white">-</button>
+                  <span class="w-12 text-center font-black text-gold text-lg tabular-nums">${r.maxPlayers || 10}명</span>
+                  <button onclick="window.__g5.setMax(${(r.maxPlayers || 10) + 1})" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 font-black text-white">+</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="window.__g5.openHostJoin()" class="col-span-2 py-2.5 rounded-xl font-black text-xs transition border ${isHostPlaying ? 'bg-gold/20 border-gold text-gold' : 'bg-white/10 hover:bg-white/15 border-white/20 text-white'}">
+                  ${isHostPlaying ? '👑 방장 참여 중 (프로필 수정 / 해제)' : '🙋 방장도 플레이어로 참여'}
+                </button>
+                <button onclick="window.__g5.fillBots()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🤖 봇 채우기</button>
+                <button onclick="window.__g5.clearBots()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-400 transition">봇 비우기</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 중앙: 자리 순환 순서 세팅 & 시작 버튼 -->
+          <div class="lg:col-span-5">
+            <div class="neon-card rounded-3xl p-5 min-h-[520px] flex flex-col justify-between border border-emerald/25">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h2 class="text-xl font-black text-white">🕺 설명 로테이션 순서</h2>
+                    <p class="text-[11px] text-slate-400">1인당 1분 제한! 1번부터 차례대로 나와 설명하고 끝자리로 순환합니다.</p>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="window.__g5.shuffleQueue()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-black text-gold transition">🔀 순서 섞기</button>
+                    <span class="px-3 py-1 rounded-full bg-white/10 font-black text-xs text-emerald tabular-nums">${queueIds.length} / ${r.maxPlayers || 10}</span>
+                  </div>
+                </div>
+
+                ${queueIds.length === 0 ? `
+                  <div class="py-20 text-center space-y-2 text-slate-400">
+                    <div class="text-4xl">📱</div>
+                    <div class="font-bold">QR 코드를 스캔해 입장하거나 [🤖 봇 채우기]로 바로 테스트해 보세요!</div>
+                  </div>
+                ` : `
+                  <div class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                    ${queueIds.map((pid, idx) => {
+                      const p = normalizePlayer(state.players[pid]);
+                      if (!p) return '';
+                      return `
+                        <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-2xl border ${idx === 0 ? 'border-emerald glow-emerald' : 'border-white/10'}">
+                          <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs ${idx === 0 ? 'bg-emerald text-bgDark' : 'bg-white/10 text-slate-300'}">${idx + 1}</span>
+                            <img src="${p.avatar}" class="w-9 h-9 rounded-xl object-cover border ${p.isHostPlayer ? 'border-gold' : 'border-white/20'}" />
+                            <div class="min-w-0">
+                              <div class="text-xs sm:text-sm font-black text-white truncate">
+                                ${escapeHtml(p.name)}
+                                ${p.isHostPlayer ? '<span class="text-gold text-[10px] ml-1">👑방장</span>' : ''}
+                                ${idx === 0 ? '<span class="px-1.5 py-0.5 ml-1 rounded bg-emerald/25 text-emerald text-[10px]">첫 설명자</span>' : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="window.__g5.moveQueue('${pid}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black text-white">▲</button>
+                            <button onclick="window.__g5.moveQueue('${pid}', 1)" ${idx === queueIds.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black text-white">▼</button>
+                            <button onclick="window.__g5.kick('${pid}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs font-black text-slate-400 hover:text-white ml-1">✕</button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
+              </div>
+
+              <div class="pt-5 mt-5 border-t border-white/10 space-y-2.5">
+                <!-- 🛡️ 공정성 보장: AI 실시간 블라인드 출제 토글 -->
+                <div class="flex items-center justify-between gap-2 bg-slate-900/85 px-3.5 py-2.5 rounded-2xl border ${state.useAiBlindMode && getGeminiApiKey() ? 'border-sideB/60' : 'border-white/10'}">
+                  <div class="min-w-0">
+                    <div class="text-xs font-black ${state.useAiBlindMode && getGeminiApiKey() ? 'text-sideB' : 'text-slate-300'}">
+                      🛡️ AI 실시간 블라인드 출제 (방장도 모름!)
+                    </div>
+                    <div class="text-[10px] text-slate-400 truncate">
+                      ${getGeminiApiKey()
+                        ? '시작 즉시 사물·동물·직업·한국 속담·감정(보통 난이도) 65개 AI 생성'
+                        : '3번 게임과 동일한 Gemini API 키를 넣으면 AI 즉석 출제 활성화'}
+                    </div>
+                  </div>
+                  ${getGeminiApiKey() ? `
+                    <button onclick="window.__g5.toggleAiBlind()" class="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 transition ${state.useAiBlindMode ? 'bg-sideB text-bgDark' : 'bg-slate-700 text-slate-300'}">
+                      ${state.useAiBlindMode ? 'ON' : 'OFF'}
+                    </button>
+                  ` : `
+                    <button onclick="window.__g5.openAiKey()" class="px-3 py-1.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB text-[11px] font-black shrink-0">키 등록</button>
+                  `}
+                </div>
+
+                <button onclick="window.__g5.startIntro()" ${state.aiGenerating ? 'disabled' : ''} class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB text-bgDark font-black text-lg shadow-2xl hover:brightness-110 disabled:opacity-50 transition">
+                  🕺 5번 게임 규칙 브리핑 & 시작하기 →
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="window.__g5.startPractice()" ${state.aiGenerating ? 'disabled' : ''} class="py-3 rounded-2xl bg-sideB/15 hover:bg-sideB/25 border border-sideB/50 text-sideB font-black text-xs sm:text-sm disabled:opacity-50 transition">
+                    ${state.aiGenerating ? '🤖 AI 생성 중...' : '🎯 연습게임 (2분 릴레이)'}
+                  </button>
+                  <button onclick="window.__g5.startMain()" ${state.aiGenerating ? 'disabled' : ''} class="py-3 rounded-2xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-gold font-black text-xs sm:text-sm disabled:opacity-50 transition">
+                    ${state.aiGenerating ? '🤖 AI 제시어 출제 중...' : '🚀 본 게임 바로 시작 (10분)'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 우측: 실시간 누적 순위 사이드바 -->
+          <div class="lg:col-span-3">
+            <div class="neon-card rounded-3xl p-4 space-y-3 border border-gold/20">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black text-gold">🏆 실시간 누적 순위</h3>
+                <button onclick="window.__g5.openLeaderboard()" class="text-[11px] font-bold text-sideB hover:underline">전체 보기</button>
+              </div>
+              <div class="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+                ${sorted.length === 0 ? `<div class="text-xs text-slate-500 text-center py-8">참가자 입장 대기 중</div>` : sorted.map((p, idx) => `
+                  <div class="flex items-center justify-between bg-slate-900/75 p-2.5 rounded-2xl border border-white/5">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-5 text-center font-black text-xs ${idx < 3 ? 'text-gold' : 'text-slate-400'}">${idx + 1}</span>
+                      <img src="${p.avatar}" class="w-8 h-8 rounded-xl object-cover shrink-0" />
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-white truncate">${escapeHtml(p.name)}${p.isHostPlayer ? ' 👑' : ''}</div>
+                        <div class="text-[10px] text-slate-400">G5 ${p.gameScores.g5} · 보너스 ${p.totalBonus >= 0 ? `+${p.totalBonus}` : p.totalBonus}</div>
+                      </div>
+                    </div>
+                    <span class="font-black text-sm text-gold tabular-nums shrink-0">${p.totalScore}점</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostIntro() {
+      return `
+        <div class="max-w-4xl mx-auto space-y-6 py-2">
+          <div class="text-center space-y-2">
+            <span class="px-4 py-1.5 rounded-full bg-emerald/20 border border-emerald/50 text-emerald text-xs font-black tracking-widest">GAME 5 GRAND FINALE</span>
+            <h1 class="text-3xl sm:text-5xl font-black text-white">🕺 몸으로 말해요 (10분 릴레이)</h1>
+            <p class="text-sm sm:text-base text-slate-300">설명 시간 1분 제한(초과 시 -1점)! 1분 안에 수동 패스하면 패널티 없이 교대합니다!</p>
+          </div>
+          <div class="neon-card rounded-3xl p-5 sm:p-7 border border-white/15">
+            ${renderRulesContentHtml()}
+          </div>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="window.__g5.backToLobby()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">← 대기실로</button>
+            <button onclick="window.__g5.openAiKey()" class="px-6 py-4 rounded-2xl bg-sideB/15 hover:bg-sideB/25 border border-sideB/40 text-sideB font-black text-sm">🤖 AI 실시간 출제 ${getGeminiApiKey() ? '연동됨' : '키 설정'}</button>
+            <button onclick="window.__g5.startPractice()" ${state.aiGenerating ? 'disabled' : ''} class="px-7 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border-2 border-sideB text-sideB font-black text-lg shadow-xl disabled:opacity-50 transition">
+              ${state.aiGenerating ? '🤖 생성 중...' : '🎯 연습게임 (2분 릴레이)'}
+            </button>
+            <button onclick="window.__g5.startMain()" ${state.aiGenerating ? 'disabled' : ''} class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold disabled:opacity-50 transition">
+              ${state.aiGenerating ? '🤖 AI가 새 제시어 출제 중...' : '🚀 본 게임 10분 릴레이 시작!'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // 대형 스크린 핵심 화면: 제시어 + 10분 전체 타이머 + 1분 턴 제한 타이머 + 5초 자리 교대
+    function renderHostPlay(r) {
+      const g5 = r.g5;
+      if (!g5) return renderHostLobby(r);
+
+      const isPractice = !!r.isPractice;
+      const queue = g5.queue || [];
+      const qLen = Math.max(1, queue.length);
+      const curActorId = queue[g5.actorIdx % qLen];
+      const nextActorId = queue[(g5.actorIdx + 1) % qLen];
+      const curActor = normalizePlayer(state.players[curActorId]);
+      const nextActor = normalizePlayer(state.players[nextActorId]);
+      const curWordObj = g5.wordList?.[g5.wordIdx % g5.wordList.length] || { cat: '제시어', word: '준비 중' };
+      const summary = computeG5Summary(g5);
+      const remGame = getG5RemainingGameSec(g5);
+      const remTurn = getG5TurnRemainingSec(g5);
+      const remHandoff = getG5HandoffRemainingSec(g5);
+      const turnPct = Math.max(0, Math.min(100, Math.round((remTurn / G5_TURN_LIMIT_SEC) * 100)));
+      const ev = g5.lastEvent;
+
+      // 현재 로테이션 순서대로 표시 (0번 = 현재 설명자, 1번 = 다음 대기 끝자리 ...)
+      const rotatedQueue = [];
+      for (let i = 0; i < queue.length; i++) {
+        const pid = queue[(g5.actorIdx + i) % qLen];
+        const p = normalizePlayer(state.players[pid]);
+        if (p) rotatedQueue.push({ p, offset: i, pts: summary.stats[p.id]?.purePoints || 0 });
+      }
+
+      const hostIsPlaying = !!(state.hostPlayerId && state.players[state.hostPlayerId]);
+      const hostIsCurActor = hostIsPlaying && state.hostPlayerId === curActorId;
+      const hasBots = getPlayersList().some((p) => p.isBot);
+
+      return `
+        <div class="space-y-4">
+          <!-- 상단 상태 바 -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              ${isPractice ? `<span class="px-3.5 py-1.5 rounded-full bg-sideB/20 border border-sideB text-sideB font-black text-xs">🎯 연습 2분 모드</span>` : `<span class="px-3.5 py-1.5 rounded-full bg-emerald/20 border border-emerald text-emerald font-black text-xs">🕺 10분 무한 릴레이</span>`}
+              ${g5.isAiBlind ? `<span class="px-3.5 py-1.5 rounded-full bg-sideB/20 border border-sideB/60 text-sideB font-black text-xs">🛡️ AI 실시간 블라인드 출제</span>` : ''}
+              <span class="px-3.5 py-1.5 rounded-full bg-white/10 text-gold font-black text-xs tabular-nums">🎉 정답 ${summary.totalCorrect} · ⏭️ 패스 ${summary.totalPass} · ⏰ 초과 ${summary.totalTimeout}</span>
+              ${g5.isPaused ? `<span class="px-3.5 py-1.5 rounded-full bg-sideA text-white font-black text-xs animate-pulse">⏸ 일시정지 중</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="flex flex-col items-end">
+                <span class="text-[10px] font-bold text-slate-400 pr-1">전체 남은 시간</span>
+                <div id="host-game-timer" class="timer-pill min-w-[130px] px-4 py-1.5 rounded-2xl bg-slate-900 border-2 ${remGame <= 30 ? 'border-sideA text-sideA' : 'border-gold/60 text-white'} text-2xl sm:text-3xl font-black">
+                  ${formatMMSS(remGame)}
+                </div>
+              </div>
+              <button onclick="window.__g5.togglePause()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-black text-white transition">
+                ${g5.isPaused ? '▶ 재개' : '⏸ 정지'}
+              </button>
+              <button onclick="window.__g5.undoLast()" class="px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-xs font-black text-amber-300 transition" title="실수로 눌렀을 때 직전 기록 취소">
+                ↩️ 오터치 취소
+              </button>
+              <button onclick="window.__g5.finishNow(true)" class="px-3.5 py-2.5 rounded-xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-xs font-black text-pink-200 transition">
+                🏁 종료
+              </button>
+            </div>
+          </div>
+
+          <!-- 중앙 초대형 메인 보드 (교대 중 vs 제시어 공개) -->
+          ${g5.subPhase === 'handoff' ? `
+            <div class="neon-card rounded-3xl p-6 sm:p-10 border-2 border-gold glow-gold text-center space-y-5 min-h-[370px] flex flex-col items-center justify-center animate-pop">
+              ${ev?.type === 'correct' ? `
+                <div class="px-5 py-2 rounded-full bg-emerald/25 border border-emerald text-emerald font-black text-sm sm:text-lg">
+                  🎉 [${escapeHtml(ev.word)}] 정답! · ${escapeHtml(ev.guesserName)} (+2점) & ${escapeHtml(ev.actorName)} (+1점) · ${ev.elapsedSec}초!
+                </div>
+              ` : (ev?.type === 'timeout' ? `
+                <div class="px-5 py-2 rounded-full bg-sideA/30 border-2 border-sideA text-white font-black text-sm sm:text-lg">
+                  ⏰ 1분 시간 초과! 자동 패스 (${escapeHtml(ev.actorName)} -1점 패널티) · 정답: ${escapeHtml(ev.word)}
+                </div>
+              ` : (ev?.type === 'pass' ? `
+                <div class="px-5 py-2 rounded-full bg-sideB/20 border border-sideB text-sideB font-black text-sm sm:text-lg">
+                  ⏭️ 수동 PASS (패널티 없음 · 정답: ${escapeHtml(ev.word)}) · 다음 설명자로 교대합니다!
+                </div>
+              ` : `
+                <div class="px-5 py-2 rounded-full bg-sideB/25 border border-sideB text-sideB font-black text-sm sm:text-lg">
+                  🚀 릴레이 출발! 9명은 스크린을 등지고 앉아 주세요!
+                </div>
+              `))}
+
+              <div class="space-y-2">
+                <div class="text-sm sm:text-base font-black text-slate-300">🔒 다음 제시어 스포일러 차단 중 · 자리 교대하세요!</div>
+                <div class="flex items-center justify-center gap-4 pt-2">
+                  ${curActor ? `<img src="${curActor.avatar}" class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl object-cover border-4 border-gold shadow-2xl animate-float" />` : ''}
+                  <div class="text-left">
+                    <div class="text-xs font-black text-gold uppercase">NEXT PRESENTER</div>
+                    <div class="text-3xl sm:text-5xl font-black text-white">${escapeHtml(curActor?.name || '설명자')}님 나오세요!</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-center gap-4 pt-2">
+                <div id="host-handoff-timer" class="timer-pill px-8 py-3 rounded-2xl bg-slate-950 border-2 border-gold text-5xl font-black text-gold">
+                  ${Math.max(1, Math.ceil(remHandoff))}
+                </div>
+                <button onclick="window.__g5.skipHandoff()" class="px-6 py-4 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-emerald transition">
+                  ⚡ 교대 완료 · 바로 제시어 열기 →
+                </button>
+              </div>
+            </div>
+          ` : `
+            <div class="neon-card rounded-3xl p-6 sm:p-9 border-2 border-emerald glow-emerald text-center space-y-5 min-h-[370px] flex flex-col items-center justify-center relative overflow-hidden">
+              <!-- 상단 설명자 배지 + 1분(60초) 턴 제한 타이머 -->
+              <div class="w-full max-w-3xl flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 px-4 py-2.5 rounded-2xl border border-emerald/40">
+                <div class="flex items-center gap-2.5">
+                  ${curActor ? `<img src="${curActor.avatar}" class="w-10 h-10 rounded-full object-cover border-2 border-emerald" />` : ''}
+                  <div class="text-left">
+                    <div class="text-sm sm:text-base font-black text-white">🕺 현재 설명자: <span class="text-emerald">${escapeHtml(curActor?.name || '-')}</span></div>
+                    <div class="text-[11px] font-bold text-slate-400">다음 대기: ${escapeHtml(nextActor?.name || '-')}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <div class="text-right">
+                    <div class="text-[10px] font-black text-slate-400">⏱️ 이번 턴 제한 (초과 시 -1점)</div>
+                    <div class="w-32 sm:w-40 h-2.5 bg-slate-950 rounded-full overflow-hidden border border-white/10 mt-1">
+                      <div id="host-turn-bar" class="h-full transition-all duration-200 ${remTurn <= 10 ? 'bg-sideA' : (remTurn <= 20 ? 'bg-gold' : 'bg-emerald')}" style="width:${turnPct}%"></div>
+                    </div>
+                  </div>
+                  <div id="host-turn-timer" class="timer-pill min-w-[74px] px-3.5 py-1.5 rounded-xl bg-slate-950 border-2 ${remTurn <= 10 ? 'border-sideA text-sideA' : 'border-emerald/60 text-gold'} text-2xl font-black">
+                    ${Math.ceil(remTurn)}초
+                  </div>
+                </div>
+              </div>
+
+              <!-- 카테고리 & 초대형 제시어 -->
+              <div class="space-y-3 py-1">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-gold/20 border border-gold/50 text-gold text-sm sm:text-base font-black tracking-wide">
+                  ${escapeHtml(curWordObj.cat || '제시어')}
+                </span>
+                <div class="text-5xl sm:text-7xl lg:text-8xl font-black text-white tracking-tight break-keep drop-shadow-[0_6px_24px_rgba(16,185,129,0.35)] px-2">
+                  ${escapeHtml(curWordObj.word)}
+                </div>
+              </div>
+
+              <div class="text-xs sm:text-sm font-bold text-slate-300">
+                📱 정답자는 <b class="text-emerald">[🎉 내가 맞혔다!]</b> 터치 · 1분 내 <b class="text-sideB">[⏭️ 수동 패스]</b>는 패널티 없음! (시간초과 시 <b class="text-sideA">-1점</b>)
+              </div>
+
+              <!-- 방장 참여 & 테스트 퀵 컨트롤 -->
+              <div class="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-white/10 w-full max-w-2xl">
+                ${(hostIsPlaying && !hostIsCurActor) ? `
+                  <button onclick="window.__g5.claimCorrect('${state.hostPlayerId}')" class="px-6 py-3 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-sm shadow-lg glow-emerald transition">
+                    👑 방장 정답! (+2점)
+                  </button>
+                ` : ''}
+                <button onclick="window.__g5.triggerPass('방장')" class="px-5 py-3 rounded-2xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-pink-200 font-black text-xs sm:text-sm transition">
+                  ⏭️ 설명자 패스 (패널티 없음 · 교대)
+                </button>
+                ${hasBots ? `
+                  <button onclick="window.__g5.simBotCorrect()" class="px-4 py-3 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">
+                    🤖 봇 정답 시뮬레이션
+                  </button>
+                  <button onclick="window.__g5.toggleBotAuto()" class="px-4 py-3 rounded-2xl border font-black text-xs transition ${state.botAutoSim ? 'bg-gold text-bgDark border-gold' : 'bg-slate-800 text-slate-300 border-white/15'}">
+                    ${state.botAutoSim ? '🤖 자동 시뮬 ON' : '🤖 자동 시뮬 OFF'}
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `}
+
+          <!-- 하단 실시간 자리 로테이션 바 -->
+          <div class="neon-card rounded-3xl p-4 border border-white/10 space-y-2.5">
+            <div class="flex items-center justify-between text-xs font-black">
+              <span class="text-gold">🔄 실시간 자리 로테이션 순서 (왼쪽 → 오른쪽 순으로 교대)</span>
+              <span class="text-slate-400">정답자 +2점 · 설명자 +1점 · 시간초과 -1점</span>
+            </div>
+            <div class="flex gap-2.5 overflow-x-auto pb-1">
+              ${rotatedQueue.map(({ p, offset, pts }) => `
+                <div class="shrink-0 w-24 rounded-2xl p-2.5 text-center border-2 transition ${offset === 0 ? 'bg-emerald/20 border-emerald glow-emerald' : (offset === 1 ? 'bg-gold/15 border-gold/60' : 'bg-slate-900/80 border-white/10')}">
+                  <div class="text-[10px] font-black mb-1 ${offset === 0 ? 'text-emerald' : (offset === 1 ? 'text-gold' : 'text-slate-400')}">
+                    ${offset === 0 ? '🕺 설명 중' : (offset === 1 ? '🔜 다음 차례' : `${offset}번 대기`)}
+                  </div>
+                  <img src="${p.avatar}" class="w-11 h-11 rounded-full object-cover mx-auto border-2 ${offset === 0 ? 'border-emerald' : 'border-white/20'}" />
+                  <div class="text-xs font-black text-white truncate mt-1">${p.isHostPlayer ? '👑' : ''}${escapeHtml(p.name)}</div>
+                  <div class="text-[11px] font-black ${pts < 0 ? 'text-sideA' : 'text-gold'} tabular-nums">${pts}점</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 5번 게임 최종 정산 + 어워드 4종 + 5개 게임 최종 우승자 시상대 (그랜드 피날레!)
+    function renderHostSettlement(r) {
+      const isPractice = !!r.isPractice;
+      const summary = computeG5Summary(r.g5);
+
+      const g5Ranked = getPlayersList().map((p) => {
+        const st = summary.stats[p.id] || { purePoints: 0, awardBonus: 0, guessCount: 0, actSuccessCount: 0, passCount: 0, timeoutCount: 0 };
+        const bonus = (!isPractice && state.settleShowAwards) ? st.awardBonus : 0;
+        return { ...p, st, displayScore: st.purePoints + bonus };
+      }).sort((a, b) => b.displayScore - a.displayScore || b.st.guessCount - a.st.guessCount);
+
+      const maxG5 = Math.max(8, ...g5Ranked.map((p) => Math.max(0, p.displayScore)));
+      const grandSorted = getSortedLeaderboard();
+
+      return `
+        <div class="space-y-6">
+          <div class="text-center space-y-2">
+            <span class="px-4 py-1.5 rounded-full ${isPractice ? 'bg-sideB/20 text-sideB border border-sideB/50' : 'bg-gold/20 text-gold border border-gold/50'} text-xs font-black">
+              ${isPractice ? '🎯 PRACTICE SUMMARY · 점수 미반영' : '🏁 GAME 5 FINAL SETTLEMENT'}
+            </span>
+            <h1 class="text-3xl sm:text-5xl font-black text-white">
+              ${isPractice ? '🎯 몸으로 말해요 연습 완료!' : '🕺 5번 게임(몸으로 말해요) 최종 결과'}
+            </h1>
+            <p class="text-sm text-slate-300">
+              총 <b class="text-emerald">${summary.totalCorrect}문제 정답</b> · <b class="text-sideB">${summary.totalPass}회 수동패스</b> · <b class="text-sideA">${summary.totalTimeout}회 시간초과(-1점)</b>
+            </p>
+          </div>
+
+          <!-- 5번 게임 개인별 성적표 -->
+          <div class="neon-card rounded-3xl p-4 sm:p-6 border border-white/10 space-y-3">
+            ${g5Ranked.map((p, idx) => {
+              const pct = Math.max(6, Math.round((Math.max(0, p.displayScore) / maxG5) * 100));
+              return `
+                <div class="grid grid-cols-1 lg:grid-cols-12 items-center gap-2.5 bg-slate-900/75 p-3 rounded-2xl border ${idx === 0 ? 'border-gold/60' : 'border-white/5'}">
+                  <div class="lg:col-span-3 flex items-center gap-2.5 min-w-0">
+                    <span class="w-7 text-center font-black ${idx === 0 ? 'text-gold text-lg' : 'text-slate-400 text-sm'}">${idx + 1}</span>
+                    <img src="${p.avatar}" class="w-10 h-10 rounded-full object-cover border-2 ${idx === 0 ? 'border-gold' : 'border-white/15'} shrink-0" />
+                    <div class="font-black text-sm text-white truncate">${p.isHostPlayer ? '<span class="text-gold">👑 </span>' : ''}${escapeHtml(p.name)}</div>
+                  </div>
+                  <div class="lg:col-span-4 flex items-center gap-2.5">
+                    <div class="flex-1 h-5 bg-slate-950 rounded-full overflow-hidden border border-white/10">
+                      <div class="h-full rounded-full ${idx === 0 ? 'bg-gradient-to-r from-gold to-amber-400' : 'bg-gradient-to-r from-emerald to-sideB'}" style="width:${pct}%"></div>
+                    </div>
+                    <div class="font-black text-base ${p.displayScore < 0 ? 'text-sideA' : 'text-gold'} tabular-nums min-w-[54px] text-right">${p.displayScore}점</div>
+                  </div>
+                  <div class="lg:col-span-5 flex flex-wrap items-center lg:justify-end gap-1.5 text-[11px] font-black">
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald/20 text-emerald">🎉 정답 ${p.st.guessCount} (+${p.st.guessCount * 2})</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-sideB/20 text-sideB">🕺 설명 ${p.st.actSuccessCount} (+${p.st.actSuccessCount})</span>
+                    <span class="px-2 py-1 rounded-lg bg-slate-800 text-slate-400">⏭️ 패스 ${p.st.passCount}</span>
+                    ${p.st.timeoutCount > 0 ? `<span class="px-2 py-1 rounded-lg bg-sideA/25 text-pink-200">⏰ 초과 ${p.st.timeoutCount} (-${p.st.timeoutCount})</span>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${(!isPractice && state.settleShowAwards) ? `
+            <!-- 5번 게임 특별 어워드 4종 -->
+            <div class="neon-card rounded-3xl p-5 sm:p-6 border-2 border-emerald/50 space-y-4">
+              <div class="text-center">
+                <h2 class="text-2xl font-black text-emerald">🏆 5번 게임 특별 어워드 (+3점 보너스 합산 완료!)</h2>
+                <p class="text-xs text-slate-300 mt-1">공동 수상자 전원에게 +3점이 최종 순위표에 반영되었습니다.</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                ${summary.awardsList.map((aw) => `
+                  <div class="bg-slate-900/90 rounded-2xl p-4 border border-emerald/30 text-center space-y-2">
+                    <div class="text-3xl">${aw.icon}</div>
+                    <div class="font-black text-base text-gold">${aw.title}</div>
+                    <div class="text-[11px] text-slate-400 break-keep">${escapeHtml(aw.desc)}</div>
+                    <div class="pt-2 border-t border-white/10 space-y-1">
+                      ${aw.winners.length ? aw.winners.map((w) => `
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gold/15 border border-gold/40 text-xs font-black text-white m-0.5">
+                          <img src="${w.avatar}" class="w-5 h-5 rounded-full object-cover" />
+                          <span>${escapeHtml(w.name)}</span>
+                          <span class="text-emerald">+3</span>
+                        </div>
+                      `).join('') : `<div class="text-xs text-slate-500">해당자 없음</div>`}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- 👑 2026 연말 파티 5개 게임 최종 우승자 그랜드 피날레 시상대 -->
+            <div class="neon-card rounded-3xl p-6 sm:p-8 border-2 border-gold glow-gold space-y-6 text-center">
+              <div>
+                <span class="px-4 py-1 rounded-full bg-gold text-bgDark text-xs font-black tracking-widest">2026 YEAR-END PARTY GRAND CHAMPION</span>
+                <h2 class="text-3xl sm:text-4xl font-black text-white mt-2">👑 5개 게임 최종 종합 우승 시상대 👑</h2>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end max-w-3xl mx-auto pt-2">
+                ${[1, 0, 2].map((rankIdx) => {
+                  const p = grandSorted[rankIdx];
+                  if (!p) return '<div></div>';
+                  const isFirst = rankIdx === 0;
+                  const medal = rankIdx === 0 ? '🥇 1위 · 최종 우승' : (rankIdx === 1 ? '🥈 2위' : '🥉 3위');
+                  return `
+                    <div class="rounded-3xl p-5 border-2 ${isFirst ? 'bg-gold/20 border-gold glow-gold sm:py-8 order-first sm:order-none' : 'bg-slate-900/90 border-white/15'} space-y-2.5">
+                      <div class="text-xs font-black ${isFirst ? 'text-gold' : 'text-slate-300'}">${medal}</div>
+                      <img src="${p.avatar}" class="${isFirst ? 'w-24 h-24 border-4 border-gold' : 'w-16 h-16 border-2 border-white/30'} rounded-full object-cover mx-auto shadow-2xl" />
+                      <div class="${isFirst ? 'text-2xl' : 'text-lg'} font-black text-white truncate">${escapeHtml(p.name)}</div>
+                      <div class="${isFirst ? 'text-3xl text-gold' : 'text-xl text-emerald'} font-black tabular-nums">${p.totalScore}점</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
+            ${isPractice ? `
+              <button onclick="window.__g5.startMain()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
+                🚀 본 게임 10분 릴레이 시작하기!
+              </button>
+              <button onclick="window.__g5.startPractice()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">
+                🔄 연습게임 다시 하기
+              </button>
+              <button onclick="window.__g5.backToLobby()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-base transition">
+                대기실로 돌아가기
+              </button>
+            ` : `
+              <button onclick="window.__g5.publishAwards()" class="px-8 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
+                🏆 5번 게임 어워드 발표 & 최종 우승자 시상식!
+              </button>
+              <button onclick="window.__g5.openLeaderboard()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">
+                📊 전체 5게임 최종 순위표 보기
+              </button>
+              <button onclick="window.__g5.goHub()" class="px-6 py-4 rounded-2xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-emerald font-black text-base transition">
+                🏠 허브 대기실로 돌아가기
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------------------- PLAYER VIEWS (방식 A: 정답자 셀프 원터치!) ----------------------
+    function renderPlayerShell() {
+      const r = state.room;
+      const me = normalizePlayer(state.players[state.playerId]);
+      if (!r || !me) {
+        return `<div class="flex-1 flex items-center justify-center p-8 text-slate-300 text-sm">방 정보를 불러오는 중...</div>`;
+      }
+
+      const rankInfo = getMyRankInfo(me.id);
+      let body = '';
+
+      if (r.phase === 'g5_lobby' || r.phase === 'lobby') {
+        const players = getPlayersList();
+        body = `
+          <div class="neon-card rounded-3xl p-6 text-center space-y-4 border border-emerald/35">
+            <img src="${me.avatar}" class="w-24 h-24 rounded-3xl object-cover mx-auto border-2 border-emerald shadow-xl" />
+            <div>
+              <span class="px-3 py-1 rounded-full bg-emerald/20 text-emerald text-[11px] font-black">입장 완료</span>
+              <h2 class="text-2xl font-black text-white mt-1">${escapeHtml(me.name)}님 환영합니다!</h2>
+              <p class="text-xs text-slate-400 mt-1">방장이 5번 게임(몸으로 말해요)을 시작할 때까지 잠시 기다려 주세요.</p>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-3 border border-white/10 text-xs text-slate-300">
+              현재 입장 인원 <b class="text-emerald">${players.length} / ${r.maxPlayers || 10}명</b>
+            </div>
+            <button onclick="window.__g5.openRules()" class="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-black text-gold transition">📖 몸으로 말해요 규칙 미리 보기</button>
+          </div>
+        `;
+      } else if (r.phase === 'g5_intro') {
+        body = `
+          <div class="neon-card rounded-3xl p-5 space-y-4 border border-emerald/40">
+            <div class="text-center">
+              <span class="px-3 py-1 rounded-full bg-emerald/20 text-emerald text-[11px] font-black">GAME 5 규칙 안내</span>
+              <h2 class="text-2xl font-black text-white mt-1">🕺 몸으로 말해요</h2>
+            </div>
+            ${renderRulesContentHtml()}
+            <div class="text-center text-xs text-gold font-bold pt-1">잠시 후 10분 릴레이가 시작됩니다!</div>
+          </div>
+        `;
+      } else if (r.phase === 'g5_play' && r.g5) {
+        const g5 = r.g5;
+        const queue = g5.queue || [];
+        const qLen = Math.max(1, queue.length);
+        const curActorId = queue[g5.actorIdx % qLen];
+        const curActor = normalizePlayer(state.players[curActorId]);
+        const myIdxInQueue = queue.indexOf(me.id);
+        const turnsUntilMe = myIdxInQueue === -1 ? 99 : ((myIdxInQueue - (g5.actorIdx % qLen) + qLen) % qLen);
+        const isMeActor = curActorId === me.id;
+        const summary = computeG5Summary(g5);
+        const myG5Pts = summary.stats[me.id]?.purePoints || 0;
+        const remGame = getG5RemainingGameSec(g5);
+        const remTurn = getG5TurnRemainingSec(g5);
+        const remHandoff = getG5HandoffRemainingSec(g5);
+
+        if (g5.subPhase === 'handoff') {
+          body = `
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-gold/20 text-gold text-xs font-black">🔄 5초 자리 교대 중</span>
+                <span id="player-game-timer" class="timer-pill px-3.5 py-1 rounded-full bg-slate-900 border border-white/20 text-lg font-black text-white">${formatMMSS(remGame)}</span>
+              </div>
+              <div class="neon-card rounded-3xl p-7 text-center space-y-4 border-2 ${isMeActor ? 'border-gold glow-gold' : 'border-white/15'}">
+                <div class="text-5xl">${isMeActor ? '🕺🔥' : '🪑➡️'}</div>
+                <h2 class="text-2xl font-black ${isMeActor ? 'text-gold' : 'text-white'}">
+                  ${isMeActor ? '지금 당신이 다음 설명자입니다!' : `${escapeHtml(curActor?.name || '다음 설명자')}님 차례!`}
+                </h2>
+                <p class="text-sm text-slate-300">
+                  ${isMeActor
+                    ? '스마트폰은 내려놓고 지금 바로 앞으로 나와 대형 스크린을 봐주세요!'
+                    : '앉아 계신 분들은 한 칸씩 자리를 옮겨 주세요!'}
+                </p>
+                <div id="player-handoff-timer" class="text-5xl font-black text-gold tabular-nums">${Math.max(1, Math.ceil(remHandoff))}</div>
+              </div>
+            </div>
+          `;
+        } else if (isMeActor) {
+          // 내가 현재 설명자 → 완전 핸즈프리 화면!
+          body = `
+            <div class="space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full bg-emerald/25 text-emerald text-xs font-black">🕺 현재 설명자!</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="player-turn-timer" class="timer-pill px-3 py-1 rounded-full bg-slate-900 border ${remTurn <= 10 ? 'border-sideA text-sideA' : 'border-gold text-gold'} text-sm font-black">⏱️ ${Math.ceil(remTurn)}초</span>
+                  <span id="player-game-timer" class="timer-pill px-3 py-1 rounded-full bg-slate-900 border border-emerald text-sm font-black text-emerald">${formatMMSS(remGame)}</span>
+                </div>
+              </div>
+              <div class="neon-card rounded-3xl p-8 text-center space-y-5 border-2 border-emerald glow-emerald">
+                <div class="text-6xl animate-float">🕺</div>
+                <h2 class="text-2xl font-black text-emerald">당신이 설명자입니다!</h2>
+                <p class="text-sm text-slate-200 leading-relaxed">
+                  폰은 주머니나 바닥에 내려놓고 <b>두 손 자유롭게 대형 스크린의 제시어</b>를 몸으로 설명하세요!
+                </p>
+                <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10 text-xs text-slate-300 space-y-1">
+                  <div>• 누군가 맞히면 <b>"정답!!"</b> 외쳐주세요! (설명 성공 +1점)</div>
+                  <div>• <b>1분 내 ❌(패스)</b>는 패널티 없음 · <b>시간초과 시 -1점!</b></div>
+                </div>
+              </div>
+            </div>
+          `;
+        } else {
+          // 내가 앉아 있는 9명 중 1명 → 방식 A 초대형 원터치 버튼!
+          body = `
+            <div class="space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-black">
+                  ${turnsUntilMe === 1 ? '🔜 다음 설명 대기!' : `${turnsUntilMe}턴 뒤 내 차례`}
+                </span>
+                <div class="flex items-center gap-1.5">
+                  <span id="player-turn-timer" class="timer-pill px-3 py-1 rounded-full bg-slate-900 border ${remTurn <= 10 ? 'border-sideA text-sideA' : 'border-sideB text-sideB'} text-sm font-black">⏱️ ${Math.ceil(remTurn)}초</span>
+                  <span id="player-game-timer" class="timer-pill px-3 py-1 rounded-full bg-slate-900 border border-gold/50 text-sm font-black text-gold">${formatMMSS(remGame)}</span>
+                </div>
+              </div>
+
+              <div class="bg-slate-900/80 rounded-2xl px-4 py-3 border border-white/10 flex items-center justify-between text-xs">
+                <span class="text-slate-300">현재 설명자: <b class="text-emerald">${escapeHtml(curActor?.name || '-')}</b></span>
+                <span class="font-black ${myG5Pts < 0 ? 'text-sideA' : 'text-gold'}">내 5번 점수: ${myG5Pts}점</span>
+              </div>
+
+              <!-- 초대형 정답 원터치 버튼 -->
+              <button type="button" onclick="window.__g5.claimCorrect('${me.id}')" ${g5.isPaused ? 'disabled' : ''}
+                class="w-full py-12 px-6 rounded-3xl bg-gradient-to-b from-emerald via-emerald to-teal-500 active:scale-95 hover:brightness-110 disabled:opacity-40 text-bgDark font-black shadow-2xl glow-emerald transition flex flex-col items-center justify-center gap-2 border-4 border-white/30">
+                <span class="text-5xl">🎉</span>
+                <span class="text-3xl tracking-tight">내가 맞혔다!</span>
+                <span class="text-sm font-extrabold bg-bgDark/20 px-3.5 py-1 rounded-full">정답자 +2점 · 설명자 +1점 · 즉시 교대</span>
+              </button>
+
+              <p class="text-[11px] text-center text-slate-400">
+                ⚠️ 설명자가 <b>"정답!"</b>을 인정했을 때만 눌러주세요! (실수 시 방장이 바로 취소 가능)
+              </p>
+
+              <!-- 패스 보조 버튼 -->
+              <button type="button" onclick="window.__g5.triggerPass('${escapeHtml(me.name)}')" ${g5.isPaused ? 'disabled' : ''}
+                class="w-full py-4 rounded-2xl bg-sideA/20 hover:bg-sideA/30 active:scale-95 border-2 border-sideA/60 text-pink-200 font-black text-sm transition">
+                ⏭️ 설명자 패스 요청 (1분 내 패널티 없음 · 즉시 교대)
+              </button>
+            </div>
+          `;
+        }
+      } else if (r.phase === 'g5_settlement') {
+        const isPractice = !!r.isPractice;
+        const summary = computeG5Summary(r.g5);
+        const mySt = summary.stats[me.id] || { purePoints: 0, guessCount: 0, actSuccessCount: 0, timeoutCount: 0 };
+        body = `
+          <div class="neon-card rounded-3xl p-6 text-center space-y-4 border ${isPractice ? 'border-sideB/40' : 'border-gold/50'}">
+            <div class="text-5xl">${isPractice ? '🎯' : '👑'}</div>
+            <h2 class="text-2xl font-black ${isPractice ? 'text-sideB' : 'text-gold'}">${isPractice ? '연습 2분 릴레이 완료!' : '5번 게임 종료 · 최종 시상식!'}</h2>
+            <div class="bg-slate-900/85 rounded-2xl p-4 border border-white/10 space-y-1 text-sm">
+              <div class="font-black ${mySt.purePoints < 0 ? 'text-sideA' : 'text-emerald'} text-xl">내 5번 게임 점수: ${mySt.purePoints >= 0 ? `+${mySt.purePoints}` : mySt.purePoints}점</div>
+              <div class="text-xs text-slate-300">정답 ${mySt.guessCount}회 (+${mySt.guessCount * 2}) · 설명 ${mySt.actSuccessCount}회 (+${mySt.actSuccessCount})${mySt.timeoutCount > 0 ? ` · 초과 ${mySt.timeoutCount}회 (-${mySt.timeoutCount})` : ''}</div>
+            </div>
+            <p class="text-xs text-slate-300">빔프로젝터에서 특별 어워드와 5개 게임 최종 우승자를 확인하세요!</p>
+            ${!isPractice ? `<button onclick="window.__g5.openLeaderboard()" class="w-full py-3.5 rounded-2xl bg-gold text-bgDark font-black text-sm">📊 전체 5게임 최종 순위표 보기</button>` : ''}
+          </div>
+        `;
+      }
+
+      return `
+        <header class="sticky top-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3.5 py-2.5">
+          <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="${me.avatar}" class="w-9 h-9 rounded-xl object-cover border border-emerald/60 shrink-0" />
+              <div class="min-w-0">
+                <div class="text-xs font-black text-white truncate">${escapeHtml(me.name)}</div>
+                <div class="text-[11px] font-bold text-gold tabular-nums">${rankInfo.rank}위 · ${rankInfo.score}점</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="window.__g5.openLeaderboard()" class="px-2.5 py-1.5 rounded-xl bg-gold/20 border border-gold/40 text-gold text-[11px] font-black">🏆 순위</button>
+              <button onclick="window.__g5.leaveHome()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-[11px] font-bold">나가기</button>
+            </div>
+          </div>
+        </header>
+        <main class="flex-1 p-4 max-w-md w-full mx-auto">
+          ${body}
+        </main>
+      `;
+    }
+
+    // =========================================================================
+    // 12. Master Render, Real-time Timer Loop, Modal Events & Global API
+    // =========================================================================
+    function renderFull() {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      if (state.role === 'host') {
+        app.innerHTML = renderHostShell();
+        if (state.room?.phase === 'g5_lobby' || state.room?.phase === 'lobby') {
+          const qrEl = document.getElementById('qr-container');
+          if (qrEl && typeof QRCode !== 'undefined') {
+            qrEl.innerHTML = '';
+            const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
+            try {
+              new QRCode(qrEl, { text: inviteUrl, width: 146, height: 146, colorDark: '#0b0e1d', colorLight: '#ffffff' });
+            } catch (_) {}
+          }
+        }
+      } else if (state.role === 'player') {
+        app.innerHTML = renderPlayerShell();
+      } else {
+        app.innerHTML = renderLanding();
+      }
+    }
+
+    let nextBotSimAt = 0;
+    function startTimerLoop() {
+      if (state.tickInterval) clearInterval(state.tickInterval);
+      state.tickInterval = setInterval(async () => {
+        const r = state.room;
+        const g5 = r?.g5;
+        if (!r || r.phase !== 'g5_play' || !g5) return;
+
+        // 1) 전체 10분(연습 2분) 타이머 DOM 부분 갱신
+        const remGame = getG5RemainingGameSec(g5);
+        const formattedGame = formatMMSS(remGame);
+        const hostGameTimer = document.getElementById('host-game-timer');
+        const playerGameTimer = document.getElementById('player-game-timer');
+        if (hostGameTimer) {
+          hostGameTimer.textContent = formattedGame;
+          hostGameTimer.classList.toggle('animate-pulse-danger', remGame > 0 && remGame <= 10);
+        }
+        if (playerGameTimer) {
+          playerGameTimer.textContent = formattedGame;
+          playerGameTimer.classList.toggle('animate-pulse-danger', remGame > 0 && remGame <= 10);
+        }
+
+        const ceilGame = Math.ceil(remGame);
+        if (!g5.isPaused && ceilGame > 0 && ceilGame <= 10 && ceilGame !== state.lastTickSec) {
+          state.lastTickSec = ceilGame;
+          sfx.tick();
+        }
+
+        // 2) 5초 자리 교대 카운트다운 DOM 갱신 및 자동 전환
+        if (g5.subPhase === 'handoff') {
+          state.lastTurnTickSec = -1;
+          const remH = getG5HandoffRemainingSec(g5);
+          const ceilH = Math.max(0, Math.ceil(remH));
+          const hEl = document.getElementById('host-handoff-timer');
+          const pEl = document.getElementById('player-handoff-timer');
+          if (hEl) hEl.textContent = String(Math.max(1, ceilH));
+          if (pEl) pEl.textContent = String(Math.max(1, ceilH));
+
+          if (ceilH > 0 && ceilH <= 3 && ceilH !== state.lastHandoffSec) {
+            state.lastHandoffSec = ceilH;
+            sfx.tick();
+          }
+
+          if (state.role === 'host' && remH <= 0 && !state.autoFinishBusy) {
+            state.autoFinishBusy = true;
+            try { await finishHandoffNow(); }
+            finally { state.autoFinishBusy = false; }
+          }
+        } else if (g5.subPhase === 'playing') {
+          // 3) 1분(60초) 설명 턴 제한 타이머 갱신 및 시간 초과 자동 패스(-1점)
+          state.lastHandoffSec = -1;
+          const remTurn = getG5TurnRemainingSec(g5);
+          const ceilTurn = Math.max(0, Math.ceil(remTurn));
+          const turnPct = Math.max(0, Math.min(100, Math.round((remTurn / G5_TURN_LIMIT_SEC) * 100)));
+
+          const hostTurnEl = document.getElementById('host-turn-timer');
+          const hostTurnBar = document.getElementById('host-turn-bar');
+          const playerTurnEl = document.getElementById('player-turn-timer');
+
+          if (hostTurnEl) {
+            hostTurnEl.textContent = `${ceilTurn}초`;
+            hostTurnEl.classList.toggle('animate-pulse-danger', remTurn > 0 && remTurn <= 10);
+            hostTurnEl.classList.toggle('text-sideA', remTurn <= 10);
+            hostTurnEl.classList.toggle('border-sideA', remTurn <= 10);
+            hostTurnEl.classList.toggle('text-gold', remTurn > 10);
+          }
+          if (hostTurnBar) {
+            hostTurnBar.style.width = `${turnPct}%`;
+            hostTurnBar.className = `h-full transition-all duration-200 ${remTurn <= 10 ? 'bg-sideA' : (remTurn <= 20 ? 'bg-gold' : 'bg-emerald')}`;
+          }
+          if (playerTurnEl) {
+            playerTurnEl.textContent = `⏱️ ${ceilTurn}초`;
+            playerTurnEl.classList.toggle('animate-pulse-danger', remTurn > 0 && remTurn <= 10);
+            playerTurnEl.classList.toggle('text-sideA', remTurn <= 10);
+            playerTurnEl.classList.toggle('border-sideA', remTurn <= 10);
+          }
+
+          if (!g5.isPaused && ceilTurn > 0 && ceilTurn <= 10 && ceilTurn !== state.lastTurnTickSec) {
+            state.lastTurnTickSec = ceilTurn;
+            sfx.warnTick();
+          }
+
+          if (state.role === 'host' && !g5.isPaused && remTurn <= 0 && !state.autoFinishBusy && !state.actionBusy) {
+            state.autoFinishBusy = true;
+            try { await triggerPassAction('시간초과', true); }
+            finally { state.autoFinishBusy = false; }
+            return;
+          }
+        }
+
+        // 4) 10분 종료 시 자동 정산 진입
+        if (state.role === 'host' && !g5.isPaused && remGame <= 0 && !state.autoFinishBusy) {
+          state.autoFinishBusy = true;
+          try { await finishGame5Now(false); }
+          finally { state.autoFinishBusy = false; }
+          return;
+        }
+
+        // 5) 봇 자동 시뮬레이션 (테스트 ON 시)
+        if (state.role === 'host' && state.botAutoSim && !g5.isPaused && g5.subPhase === 'playing') {
+          const now = Date.now();
+          if (nextBotSimAt === 0) nextBotSimAt = now + 2500 + Math.random() * 2500;
+          if (now >= nextBotSimAt) {
+            nextBotSimAt = 0;
+            if (Math.random() < 0.22) triggerPassAction('봇', false);
+            else simulateRandomBotCorrect();
+          }
+        } else {
+          nextBotSimAt = 0;
+        }
+      }, 250);
+    }
+
+    function bindStaticModalEvents() {
+      document.getElementById('close-leaderboard-btn').onclick = () => closeModal('leaderboard-modal');
+      document.getElementById('close-rules-btn').onclick = () => closeModal('rules-modal');
+      document.getElementById('close-host-join-btn').onclick = () => closeModal('host-join-modal');
+      document.getElementById('close-g5-editor-btn').onclick = () => closeModal('g5-editor-modal');
+      document.getElementById('g5-editor-cancel-btn').onclick = () => closeModal('g5-editor-modal');
+
+      // AI 실시간 블라인드 출제 키 모달 이벤트 (3번 게임과 동일 키 공유)
+      document.getElementById('close-g5-ai-key-btn').onclick = () => closeModal('g5-ai-key-modal');
+      document.getElementById('g5-ai-key-clear-btn').onclick = () => {
+        try { localStorage.removeItem(LS_GEMINI_API_KEY); } catch (_) {}
+        const inp = document.getElementById('g5-ai-key-input');
+        if (inp) inp.value = '';
+        showToast('Gemini API 키가 삭제되었습니다.', 'info');
+        renderFull();
+      };
+      document.getElementById('g5-ai-key-save-btn').onclick = () => {
+        const val = (document.getElementById('g5-ai-key-input')?.value || '').trim();
+        if (!val) { showToast('API 키를 입력해 주세요!', 'warn'); return; }
+        try { localStorage.setItem(LS_GEMINI_API_KEY, val); } catch (_) {}
+        state.useAiBlindMode = true;
+        closeModal('g5-ai-key-modal');
+        showToast('🤖 AI 실시간 블라인드 출제 키가 저장되었습니다! (3번 게임과 자동 공유)', 'success');
+        renderFull();
+      };
+
+      document.getElementById('g5-editor-reset-btn').onclick = async () => {
+        const ok = await showConfirm('제시어 초기화', '기본 5개 카테고리(사물·동물·직업·한국 속담·감정) 제시어 100개로 되돌릴까요?');
+        if (!ok) return;
+        const ta = document.getElementById('g5-editor-textarea');
+        if (ta) ta.value = DEFAULT_G5_WORDS.map((w) => `${w.cat} | ${w.word}`).join('\n');
+        document.getElementById('g5-editor-count').textContent = `총 ${DEFAULT_G5_WORDS.length}개 제시어`;
+        showToast('기본 100개로 초기화되었습니다. [저장하기]를 눌러 반영하세요.', 'info');
+      };
+
+      document.getElementById('g5-editor-save-btn').onclick = () => {
+        const raw = document.getElementById('g5-editor-textarea')?.value || '';
+        const parsed = raw.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+          const parts = line.split('|');
+          if (parts.length >= 2) return { cat: parts[0].trim() || '제시어', word: parts.slice(1).join('|').trim() };
+          return { cat: '🎯 제시어', word: line };
+        }).filter((w) => w.word);
+
+        if (parsed.length < 10) {
+          showToast('최소 10개 이상의 제시어를 입력해 주세요!', 'warn');
+          return;
+        }
+        saveG5WordsLocal(parsed);
+        closeModal('g5-editor-modal');
+        showToast(`제시어 ${parsed.length}개가 저장되었습니다!`, 'success');
+      };
+
+      // 방장 노트북 키보드 편의: 스페이스바로 5초 교대 즉시 스킵
+      window.addEventListener('keydown', (e) => {
+        if (state.role !== 'host' || state.room?.phase !== 'g5_play') return;
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+        if (e.code === 'Space' && state.room.g5?.subPhase === 'handoff') {
+          e.preventDefault();
+          finishHandoffNow();
+        }
+      });
+    }
+
+    window.__g5 = {
+      createHostRoom: hostCreateRoom,
+      connectHostInput: () => hostConnectRoom(document.getElementById('host-connect-code')?.value || ''),
+      joinRoom: playerJoinRoom,
+      handlePlayerJoinPhoto: async (input) => {
+        const f = input?.files?.[0];
+        if (!f) return;
+        try {
+          state.playerJoinAvatarTemp = await compressSquareAvatar(f);
+          const box = document.getElementById('join-avatar-preview');
+          if (box) box.innerHTML = `<img src="${state.playerJoinAvatarTemp}" class="w-full h-full object-cover" />`;
+          showToast('프로필 사진이 등록되었습니다!', 'success');
+        } catch (_) { showToast('이미지를 불러오지 못했습니다.', 'error'); }
+      },
+      handleHostJoinPhoto: async (input) => {
+        const f = input?.files?.[0];
+        if (!f) return;
+        try {
+          state.hostJoinAvatarTemp = await compressSquareAvatar(f);
+          renderHostJoinModalBody();
+          showToast('방장 프로필 사진이 변경되었습니다!', 'success');
+        } catch (_) { showToast('이미지를 불러오지 못했습니다.', 'error'); }
+      },
+
+      openHostJoin: openHostJoinModal,
+      hostSaveAsPlayer,
+      hostLeaveAsPlayer,
+      toggleOpen: toggleRoomOpen,
+      setMax: updateMaxPlayers,
+      copyInvite: (url) => copyTextFallback(url),
+      fillBots,
+      clearBots,
+      kick: kickPlayer,
+      adjustBonus: adjustManualBonus,
+      shuffleQueue: shuffleQueueOrder,
+      moveQueue: moveQueueItem,
+
+      startIntro: startGame5Intro,
+      startPractice: () => startGame5Relay(true),
+      startMain: () => startGame5Relay(false),
+      claimCorrect: triggerCorrectClaim,
+      triggerPass: (byName) => triggerPassAction(byName, false),
+      undoLast: undoLastEvent,
+      skipHandoff: finishHandoffNow,
+      togglePause: togglePauseRelay,
+      finishNow: finishGame5Now,
+      publishAwards: syncGame5ScoresToCumulative,
+      simBotCorrect: simulateRandomBotCorrect,
+      toggleBotAuto: toggleBotAutoSim,
+
+      backToLobby: backToG5Lobby,
+      goHub: goBackToHub,
+      leaveHome: async () => {
+        const ok = await showConfirm('나가기', '현재 방 화면에서 초기 화면으로 돌아갈까요?');
+        if (!ok) return;
+        leaveToLanding();
+      },
+      openRules: () => {
+        const body = document.getElementById('rules-modal-body');
+        if (body) body.innerHTML = renderRulesContentHtml();
+        openModal('rules-modal');
+      },
+      openLeaderboard: () => {
+        renderLeaderboardModalBody();
+        openModal('leaderboard-modal');
+      },
+      openEditor: openG5Editor,
+      openAiKey: () => {
+        const inp = document.getElementById('g5-ai-key-input');
+        if (inp) inp.value = getGeminiApiKey();
+        openModal('g5-ai-key-modal');
+      },
+      toggleAiBlind: () => {
+        state.useAiBlindMode = !state.useAiBlindMode;
+        sfx.pop();
+        renderFull();
+        showToast(state.useAiBlindMode ? '🛡️ AI 실시간 블라인드 출제 ON (방장도 모름!)' : 'AI 실시간 출제 OFF (내장 100개 사용)', 'info');
+      },
+    };
+
+    async function init() {
+      bindStaticModalEvents();
+      startTimerLoop();
+
+      // 허브(index.html)에서 쿼리 파라미터로 넘어온 경우 자동 방 연결
+      const params = new URLSearchParams(window.location.search);
+      const qRoom = (params.get('room') || '').trim().toUpperCase();
+      const qRole = (params.get('role') || '').trim().toLowerCase();
+      const qPid = (params.get('pid') || '').trim();
+
+      if (qRoom && qRole === 'host') {
+        await hostConnectRoom(qRoom);
+        return;
+      }
+      if (qRoom && qRole === 'player' && qPid && connectionMode === 'live' && db) {
+        state.role = 'player';
+        state.roomCode = qRoom;
+        state.playerId = qPid;
+        attachRoomListeners(qRoom);
+        return;
+      }
+
+      renderFull();
+    }
+
+    window.addEventListener('load', () => {
+      init();
+    });
+  </script>
+</body>
+</html>
