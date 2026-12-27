@@ -1799,6 +1799,12 @@
         return;
       }
 
+      // [5번 게임 연동] 방장이 5번 게임을 열면 참가자 폰 자동 이동
+      if (state.role === 'player' && String(newRoom.phase || '').startsWith('g5_')) {
+        window.location.href = `game5.html?room=${encodeURIComponent(state.roomCode)}&role=player&pid=${encodeURIComponent(state.playerId || '')}`;
+        return;
+      }
+
       renderFull();
       updateOpenModals();
 
@@ -2280,7 +2286,27 @@
         window.location.href = `game4.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
       }, 400);
     }
-        
+   
+    // [5번 게임 연동] 방장 & 참가자 전원 game5.html로 자동 이동
+    async function launchGame5() {
+      if (!state.room) return;
+      if (Number(state.room.unlockedGames || 1) < 5) {
+        const ok = await showConfirm('5번 게임 미리 열기', '4번 게임 완료 전입니다.\n5번 게임(🕺 몸으로 말해요)으로 바로 이동할까요?');
+        if (!ok) return;
+      }
+      await writeRoomMeta({
+        selectedGame: 5,
+        unlockedGames: Math.max(Number(state.room.unlockedGames || 1), 5),
+        phase: 'g5_lobby',
+        isPractice: false,
+        phaseEndAt: 0,
+      });
+      // Firestore 동기화 후 방장 화면도 0.4초 뒤 자동 이동
+      setTimeout(() => {
+        window.location.href = `game5.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+      }, 400);
+    } 
+    
     async function backToLobby() {
       if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
       if (state.g2SettleAutoTimer) { clearInterval(state.g2SettleAutoTimer); state.g2SettleAutoTimer = null; }
@@ -7618,6 +7644,7 @@
     // =========================================================================
     window.__app = {
       launchGame4,
+      launchGame5,
       hostCreate: hostCreateRoom,
       hostReconnect: hostReconnectRoom,
       onJoinCode: (v) => { state.joinCodeInput = v.toUpperCase(); },
