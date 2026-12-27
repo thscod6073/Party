@@ -4516,10 +4516,23 @@
                     <span class="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[10px] font-bold">SECRET</span>
                   </button>
                 `}
-                <div class="p-2.5 rounded-2xl bg-slate-900/50 border border-white/5 flex items-center justify-between opacity-55">
-                  <span class="text-xs font-bold text-slate-400">5. 🔒 잠시 후 공개</span>
-                  <span class="text-[10px] text-slate-500 font-bold">SECRET</span>
-                </div>
+             ${unlockedGames >= 5 ? `
+                  <button onclick="window.__app.launchGame5()" class="w-full text-left p-3 rounded-2xl bg-emerald/20 hover:bg-emerald/30 border-2 border-emerald flex items-center justify-between shadow-lg transition">
+                    <div>
+                      <div class="text-sm font-black text-white">5. 🕺 몸으로 말해요</div>
+                      <div class="text-[11px] text-emerald">10분 무한 릴레이 · 1분 턴 제한 & 최종 시상식</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-emerald text-bgDark text-[10px] font-black">이동 →</span>
+                  </button>
+                ` : `
+                  <button onclick="window.__app.launchGame5()" class="w-full text-left p-3 rounded-2xl bg-slate-900/50 border border-white/5 hover:border-white/20 flex items-center justify-between opacity-65 transition">
+                    <div>
+                      <div class="text-xs font-bold text-slate-400">5. 🔒 잠시 후 공개</div>
+                      <div class="text-[10px] text-slate-500">4번 게임을 완료하면 공개됩니다 (클릭 시 미리 열기)</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[10px] font-bold">SECRET</span>
+                  </button>
+                `}
               </div>
             </div>
           </div>
