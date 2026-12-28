@@ -207,7 +207,7 @@
   </div>
 
   <!-- 메인 앱 루트 -->
-  <div id="app" class="min-h-screen flex flex-col"></div>
+  <div id="app" class="h-[100dvh] flex flex-col overflow-hidden"></div>
 
   <script type="module">
     // =========================================================================
@@ -1288,8 +1288,8 @@
     function renderHeader() {
       const activeCount = getActiveParticipants().length;
       return `
-        <header class="sticky top-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-5 py-2">
-          <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2">
+          <div class="w-full max-w-[1760px] mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <button onclick="window.__luck.goMenu()" class="text-sm sm:text-base font-black text-white hover:text-gold transition">🎲 번외 · 복불복 게임 모음</button>
               ${state.isRoomLinked
@@ -1313,86 +1313,86 @@
       const active = getActiveParticipants();
       const savedRoom = localStorage.getItem(LS_HOST_ROOM) || '';
       return `
-        <div class="max-w-6xl mx-auto space-y-6 py-2">
-          <div class="text-center space-y-2">
-            <span class="px-4 py-1.5 rounded-full bg-sideA/20 border border-sideA/50 text-pink-200 text-xs font-black tracking-widest">SIDE GAMES · DRINKING & LUCK</span>
-            <h1 class="text-3xl sm:text-5xl font-black text-white">🎲 번외 복불복 게임 모음</h1>
-            <p class="text-sm sm:text-base text-slate-300">중간중간 술게임 · 벌칙 당첨자 뽑기! 원하는 복불복 게임을 눌러 바로 시작하세요.</p>
+        <div class="w-full max-w-6xl mx-auto space-y-5 py-2 my-auto">
+          <!-- 상단 타이틀 & 방 연동 바 -->
+          <div class="neon-card rounded-3xl p-5 sm:p-6 border border-white/15 flex flex-col lg:flex-row items-center justify-between gap-4">
+            <div class="text-center lg:text-left space-y-1">
+              <span class="inline-block px-3 py-0.5 rounded-full bg-sideA/20 border border-sideA/50 text-pink-200 text-[11px] font-black">EXTRA PARTY GAMES</span>
+              <h1 class="text-2xl sm:text-4xl font-black text-white">🎲 번외 · <span class="text-gold">복불복 게임 모음</span></h1>
+              <p class="text-xs sm:text-sm text-slate-300">파티 중간중간 술게임·벌칙 당첨자를 뽑아보세요! 참가자 ${active.length}명 준비 완료</p>
+            </div>
+            <div class="w-full lg:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div class="flex gap-1.5">
+                <input id="quick-room-code" value="${escapeHtml(state.roomCode || savedRoom)}" maxlength="6" placeholder="파티 방 코드"
+                  class="w-32 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-black uppercase tracking-widest text-center text-xs focus:outline-none focus:border-sideB" />
+                <button onclick="window.__luck.connectQuickRoom()" class="px-3.5 py-2.5 rounded-xl bg-sideB hover:brightness-110 text-bgDark font-black text-xs shrink-0 transition">🔗 방 연동</button>
+              </div>
+              <button onclick="window.__luck.openPlayers()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-black text-xs transition">👥 명단·사진 편집</button>
+            </div>
           </div>
 
-          <!-- 3개 복불복 게임 선택 카드 -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <!-- 1. 네온 룰렛 -->
-            <button onclick="window.__luck.openGame('roulette')" class="group text-left neon-card rounded-3xl p-6 border-2 border-gold/40 hover:border-gold hover:-translate-y-1 transition flex flex-col justify-between space-y-5">
+          <!-- 3종 복불복 게임 선택 카드 -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+            <!-- 1. 네온 얼굴 룰렛 -->
+            <button onclick="window.__luck.openGame('roulette')"
+              class="group text-left neon-card rounded-3xl p-6 border-2 border-gold/40 hover:border-gold glow-gold transition flex flex-col justify-between gap-5 hover:-translate-y-1">
               <div class="space-y-3">
-                <div class="w-16 h-16 rounded-2xl bg-gold/20 border border-gold/50 flex items-center justify-center text-4xl shadow-lg group-hover:scale-110 transition">🎡</div>
-                <div>
-                  <span class="px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-black">GAME 1 · 1단 / 2단 전환</span>
-                  <h2 class="text-2xl font-black text-white mt-1">네온 얼굴 룰렛</h2>
+                <div class="flex items-center justify-between">
+                  <span class="text-5xl group-hover:scale-110 transition">🎡</span>
+                  <span class="px-2.5 py-1 rounded-full bg-gold/20 text-gold text-[11px] font-black">1단 · 2단 순차</span>
                 </div>
+                <h2 class="text-xl sm:text-2xl font-black text-white">1. 네온 얼굴 룰렛</h2>
                 <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  참가자 <b>얼굴 사진이 들어간 1단 단독 룰렛</b>은 물론, <b>얼굴 + 벌칙 2단 동시 룰렛</b>까지 버튼 한 번으로 전환해 돌릴 수 있습니다!
+                  참가자 얼굴 단독 룰렛 또는 <b>[① 얼굴 확정 → ② 벌칙 회전]</b> 가로 2단 순차 룰렛! 벌칙 내용도 자유롭게 지정 가능!
                 </p>
               </div>
-              <div class="w-full py-3 rounded-2xl bg-gold text-bgDark font-black text-center text-sm group-hover:brightness-110 transition">
-                🎡 룰렛 돌리러 가기 →
-              </div>
+              <div class="w-full py-3 rounded-2xl bg-gold text-bgDark font-black text-sm text-center shadow-lg">룰렛 돌리러 가기 →</div>
             </button>
 
             <!-- 2. 폭탄 버튼 누르기 -->
-            <button onclick="window.__luck.openGame('bomb')" class="group text-left neon-card rounded-3xl p-6 border-2 border-sideA/40 hover:border-sideA hover:-translate-y-1 transition flex flex-col justify-between space-y-5">
+            <button onclick="window.__luck.openGame('bomb')"
+              class="group text-left neon-card rounded-3xl p-6 border-2 border-sideA/45 hover:border-sideA glow-a transition flex flex-col justify-between gap-5 hover:-translate-y-1">
               <div class="space-y-3">
-                <div class="w-16 h-16 rounded-2xl bg-sideA/20 border border-sideA/50 flex items-center justify-center text-4xl shadow-lg group-hover:scale-110 transition">💣</div>
-                <div>
-                  <span class="px-2.5 py-0.5 rounded-full bg-sideA/20 text-pink-200 text-[10px] font-black">GAME 2 · 디지털 악어 룰렛</span>
-                  <h2 class="text-2xl font-black text-white mt-1">폭탄 버튼 누르기</h2>
+                <div class="flex items-center justify-between">
+                  <span class="text-5xl group-hover:scale-110 transition">💣</span>
+                  <span class="px-2.5 py-1 rounded-full bg-sideA/20 text-pink-200 text-[11px] font-black">디지털 악어 룰렛</span>
                 </div>
+                <h2 class="text-xl sm:text-2xl font-black text-white">2. 폭탄 버튼 누르기</h2>
                 <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  12~25개 버튼 속에 숨겨진 폭탄! 돌아가며 하나씩 누를수록 심장 박동이 빨라지고, <b>폭탄을 누른 순간 화면이 터집니다!</b>
+                  12~25개 버튼 속에 숨겨진 폭탄을 피해 돌아가며 터치! 폭탄을 누른 순간 붉은 플래시와 함께 <b>쾅!! 당첨!</b>
                 </p>
               </div>
-              <div class="w-full py-3 rounded-2xl bg-sideA text-white font-black text-center text-sm group-hover:brightness-110 transition">
-                💣 폭탄 게임 시작하기 →
-              </div>
+              <div class="w-full py-3 rounded-2xl bg-sideA text-white font-black text-sm text-center shadow-lg">폭탄 게임 시작 →</div>
             </button>
 
             <!-- 3. 아바타 폭주 경마 -->
-            <button onclick="window.__luck.openGame('race')" class="group text-left neon-card rounded-3xl p-6 border-2 border-emerald/40 hover:border-emerald hover:-translate-y-1 transition flex flex-col justify-between space-y-5">
+            <button onclick="window.__luck.openGame('race')"
+              class="group text-left neon-card rounded-3xl p-6 border-2 border-emerald/45 hover:border-emerald glow-emerald transition flex flex-col justify-between gap-5 hover:-translate-y-1">
               <div class="space-y-3">
-                <div class="w-16 h-16 rounded-2xl bg-emerald/20 border border-emerald/50 flex items-center justify-center text-4xl shadow-lg group-hover:scale-110 transition">🐴</div>
-                <div>
-                  <span class="px-2.5 py-0.5 rounded-full bg-emerald/20 text-emerald text-[10px] font-black">GAME 3 · 대역전 레이스</span>
-                  <h2 class="text-2xl font-black text-white mt-1">아바타 폭주 경마</h2>
+                <div class="flex items-center justify-between">
+                  <span class="text-5xl group-hover:scale-110 transition">🏎️</span>
+                  <span class="px-2.5 py-1 rounded-full bg-emerald/20 text-emerald text-[11px] font-black">10종 탈것 대역전</span>
                 </div>
+                <h2 class="text-xl sm:text-2xl font-black text-white">3. 아바타 폭주 경마</h2>
                 <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  참가자 얼굴 아바타가 동시에 질주! <b>⚡부스터 · 🍌바나나 · 🚀역전 로켓</b>이 터지는 박진감 넘치는 1등/꼴찌 뽑기!
+                  스포츠카·UFO·로켓·공룡 위에 얼굴이 올라타고 질주! <b>⚡부스터·🚀로켓·🍌바나나 꽈당</b> 대역전 레이스!
                 </p>
               </div>
-              <div class="w-full py-3 rounded-2xl bg-emerald text-bgDark font-black text-center text-sm group-hover:brightness-110 transition">
-                🐴 경마장 입장하기 →
-              </div>
+              <div class="w-full py-3 rounded-2xl bg-emerald text-bgDark font-black text-sm text-center shadow-lg">폭주 경마 출발 →</div>
             </button>
           </div>
 
-          <!-- 하단 현재 참여 멤버 바 & 기존 방 빠른 연결 -->
-          <div class="neon-card rounded-3xl p-5 border border-white/10 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 class="text-sm sm:text-base font-black text-white">👥 현재 복불복 참여 멤버 (${active.length}명)</h3>
-                <p class="text-xs text-slate-400">기존 1~5번 게임 방 코드를 입력하면 실제 참가자 얼굴 사진이 그대로 연동됩니다.</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <input id="quick-room-code" value="${escapeHtml(state.roomCode || savedRoom)}" maxlength="6" placeholder="방 코드"
-                  class="w-24 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-black uppercase tracking-widest text-center text-xs focus:outline-none focus:border-sideB" />
-                <button onclick="window.__luck.connectQuickRoom()" class="px-3.5 py-2 rounded-xl bg-sideB text-bgDark font-black text-xs hover:brightness-110 transition">🔗 방 불러오기</button>
-                <button onclick="window.__luck.openPlayers()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition">✏️ 멤버 편집</button>
-              </div>
+          <!-- 참여 중인 멤버 프리뷰 -->
+          <div class="neon-card rounded-2xl p-4 border border-white/10">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-black text-slate-300">👥 현재 참여 멤버 (${active.length}명)</span>
+              <button onclick="window.__luck.openPlayers()" class="text-xs font-bold text-sideB hover:underline">추가 / 사진 변경</button>
             </div>
-            <div class="flex gap-2.5 overflow-x-auto pb-1">
+            <div class="flex flex-wrap gap-2">
               ${active.map((p) => `
-                <div class="shrink-0 flex items-center gap-2 bg-slate-900/85 px-3 py-2 rounded-2xl border border-white/10">
-                  <img src="${p.avatar}" class="w-8 h-8 rounded-full object-cover border border-gold/60" />
-                  <span class="text-xs font-black text-white">${escapeHtml(p.name)}</span>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-white/10 text-xs font-bold text-white">
+                  <img src="${p.avatar}" class="w-5 h-5 rounded-full object-cover" />
+                  <span>${escapeHtml(p.name)}</span>
                 </div>
               `).join('')}
             </div>
@@ -1406,17 +1406,17 @@
       const isDouble = state.rouletteMode === 'double';
       const stage = state.rouletteSpinStage;
       const spinBtnLabel = !state.rouletteSpinning
-        ? (isDouble ? '🎡 2단 룰렛 돌리기 (얼굴 → 벌칙!!)' : '🎡 얼굴 룰렛 돌리기!!')
+        ? (isDouble ? '🎡 2단 순차 룰렛 돌리기!' : '🎡 얼굴 룰렛 돌리기!')
         : (stage === 'person'
-            ? '🎡 1단계: 벌칙 당첨자 뽑는 중...'
+            ? '🎯 1단계: 당첨자 추첨 중...'
             : (stage === 'pause'
                 ? '🔥 당첨자 확정! 벌칙 룰렛 출발...'
                 : '🍻 2단계: 운명의 벌칙 돌아가는 중...'));
 
       return `
-        <div class="max-w-6xl mx-auto space-y-2.5">
+        <div class="flex-1 flex flex-col min-h-0 w-full max-w-[1680px] mx-auto gap-2.5">
           <!-- 상단 모드 전환 & 옵션 바 (컴팩트) -->
-          <div class="neon-card rounded-2xl px-3.5 py-2.5 border border-gold/30 flex flex-wrap items-center justify-between gap-2">
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-gold/30 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 flex-wrap">
               <button onclick="window.__luck.setRouletteMode('single')" ${state.rouletteSpinning ? 'disabled' : ''}
                 class="px-3.5 py-1.5 rounded-xl font-black text-xs transition ${!isDouble ? 'bg-gold text-bgDark glow-gold' : 'bg-slate-900 text-slate-300 border border-white/10 hover:border-gold/50'}">
@@ -1439,7 +1439,7 @@
 
           <!-- 당첨 결과 배너 (한 줄 컴팩트) -->
           ${state.rouletteWinner ? `
-            <div class="animate-pop neon-card rounded-2xl px-4 py-2.5 border-2 ${state.roulettePenaltyResult || !isDouble ? 'border-gold glow-gold' : 'border-sideA glow-a'} flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+            <div class="shrink-0 animate-pop neon-card rounded-2xl px-4 py-2 border-2 ${state.roulettePenaltyResult || !isDouble ? 'border-gold glow-gold' : 'border-sideA glow-a'} flex flex-wrap items-center justify-center gap-3 sm:gap-5">
               <div class="flex items-center gap-2.5">
                 <img src="${state.rouletteWinner.avatar}" class="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-gold shadow-lg" />
                 <div class="text-lg sm:text-2xl font-black text-white">
@@ -1458,54 +1458,58 @@
             </div>
           ` : ''}
 
-          <!-- 룰렛 휠 영역 (화면 높이에 맞춰 자동 조절 → 스크롤 0!) -->
-          <div class="grid ${isDouble ? 'grid-cols-2 gap-3 sm:gap-5' : 'grid-cols-1 max-w-lg mx-auto'} items-stretch">
+          <!-- 룰렛 휠 영역 (전체화면 높이에 맞춰 100% 시원하게 확장!) -->
+          <div class="flex-1 min-h-0 grid ${isDouble ? 'grid-cols-2 gap-4 sm:gap-6' : 'grid-cols-1 max-w-3xl w-full mx-auto'} items-stretch">
             <!-- 1번 휠: 참가자 얼굴 룰렛 -->
-            <div class="neon-card rounded-3xl p-2.5 sm:p-4 border-2 transition flex flex-col items-center justify-center space-y-1.5 ${stage === 'person' ? 'border-gold glow-gold' : 'border-gold/30'}">
-              <div class="text-xs sm:text-sm font-black text-gold text-center">
+            <div class="neon-card rounded-3xl p-3 sm:p-5 border-2 transition flex flex-col items-center justify-center gap-2 min-h-0 ${stage === 'person' ? 'border-gold glow-gold' : 'border-gold/30'}">
+              <div class="shrink-0 text-sm sm:text-base font-black text-gold text-center">
                 ${isDouble ? '① WHO? 벌칙 당첨자' : '👤 WHO? 참가자 얼굴 룰렛'} (${pool.length}명)
               </div>
-              <div class="relative w-full aspect-square flex items-center justify-center" style="max-width: ${isDouble ? 'min(360px, 50vh)' : 'min(420px, 54vh)'};">
-                <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
-                  <svg class="w-6 h-6 sm:w-8 sm:h-8" viewBox="0 0 36 36"><polygon points="18,34 4,4 32,4" fill="#ffd166" stroke="#0b0e1d" stroke-width="3"/></svg>
+              <div class="relative flex-1 w-full min-h-0 flex items-center justify-center">
+                <div class="relative aspect-square h-full max-w-full flex items-center justify-center" style="max-height: ${state.rouletteWinner ? '56vh' : '64vh'};">
+                  <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
+                    <svg class="w-7 h-7 sm:w-9 sm:h-9" viewBox="0 0 36 36"><polygon points="18,34 4,4 32,4" fill="#ffd166" stroke="#0b0e1d" stroke-width="3"/></svg>
+                  </div>
+                  <canvas id="roulette-person-canvas" class="w-full h-full"></canvas>
                 </div>
-                <canvas id="roulette-person-canvas" class="w-full h-full"></canvas>
               </div>
             </div>
 
             ${isDouble ? `
               <!-- 2번 휠: 벌칙/미션 룰렛 -->
-              <div class="neon-card rounded-3xl p-2.5 sm:p-4 border-2 transition flex flex-col items-center justify-center space-y-1.5 ${stage === 'penalty' || stage === 'pause' ? 'border-sideA glow-a' : 'border-sideA/35'}">
-                <div class="w-full flex items-center justify-between gap-2 px-1">
-                  <div class="text-xs sm:text-sm font-black text-pink-300">
+              <div class="neon-card rounded-3xl p-3 sm:p-5 border-2 transition flex flex-col items-center justify-center gap-2 min-h-0 ${stage === 'penalty' || stage === 'pause' ? 'border-sideA glow-a' : 'border-sideA/35'}">
+                <div class="shrink-0 w-full flex items-center justify-between gap-2 px-1">
+                  <div class="text-sm sm:text-base font-black text-pink-300">
                     ② WHAT? 운명의 벌칙 (${state.penalties.length}개)
                   </div>
                   <button onclick="window.__luck.openPenaltyEditor()" ${state.rouletteSpinning ? 'disabled' : ''}
-                    class="px-2 py-0.5 rounded-lg bg-sideA/25 hover:bg-sideA/40 disabled:opacity-40 border border-sideA/60 text-[10px] font-black text-pink-100 transition shrink-0">
+                    class="px-2.5 py-1 rounded-lg bg-sideA/25 hover:bg-sideA/40 disabled:opacity-40 border border-sideA/60 text-xs font-black text-pink-100 transition shrink-0">
                     ✏️ 일괄 수정
                   </button>
                 </div>
-                <div class="relative w-full aspect-square flex items-center justify-center" style="max-width: min(360px, 50vh);">
-                  <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
-                    <svg class="w-6 h-6 sm:w-8 sm:h-8" viewBox="0 0 36 36"><polygon points="18,34 4,4 32,4" fill="#ff2e93" stroke="#0b0e1d" stroke-width="3"/></svg>
+                <div class="relative flex-1 w-full min-h-0 flex items-center justify-center">
+                  <div class="relative aspect-square h-full max-w-full flex items-center justify-center" style="max-height: ${state.rouletteWinner ? '56vh' : '64vh'};">
+                    <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
+                      <svg class="w-7 h-7 sm:w-9 sm:h-9" viewBox="0 0 36 36"><polygon points="18,34 4,4 32,4" fill="#ff2e93" stroke="#0b0e1d" stroke-width="3"/></svg>
+                    </div>
+                    <canvas id="roulette-penalty-canvas" class="w-full h-full"></canvas>
                   </div>
-                  <canvas id="roulette-penalty-canvas" class="w-full h-full"></canvas>
                 </div>
               </div>
             ` : ''}
           </div>
 
-          <!-- 돌리기 메인 버튼 & 빠른 벌칙 추가 바 -->
-          <div class="flex flex-wrap items-center justify-center gap-3">
+          <!-- 돌리기 메인 버튼 -->
+          <div class="shrink-0 flex flex-wrap items-center justify-center gap-3 pb-1">
             <button onclick="window.__luck.spinRoulette()" ${state.rouletteSpinning ? 'disabled' : ''}
-              class="px-8 sm:px-12 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 active:scale-95 disabled:opacity-70 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
+              class="px-10 sm:px-14 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 active:scale-95 disabled:opacity-70 text-bgDark font-black text-lg sm:text-2xl shadow-2xl glow-gold transition">
               ${spinBtnLabel}
             </button>
           </div>
 
           ${isDouble && state.roulettePenaltyOpen ? `
             <!-- 🍻 2단 벌칙 내용 직접 지정 패널 (접고 펼치기 지원) -->
-            <div class="animate-pop neon-card rounded-2xl p-3.5 border border-sideA/35 space-y-2.5">
+            <div class="shrink-0 animate-pop neon-card rounded-2xl p-3.5 border border-sideA/35 space-y-2.5 max-h-[26vh] overflow-y-auto">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex-1 flex gap-2 min-w-[220px]">
                   <input id="quick-penalty-input" maxlength="24" placeholder="원하는 벌칙/미션 입력 후 Enter (예: 소맥 원샷, 커피 쏘기)"
@@ -1546,16 +1550,13 @@
       const remBombs = state.bombCells.filter((c) => c.hasBomb && !c.opened).length;
       const remCells = state.bombCells.filter((c) => !c.opened).length;
 
-      // 버튼 개수에 맞춰 한 화면에 딱 들어오도록 행·높이 자동 최적화
+      // 버튼 개수에 맞춰 가로/세로 칸을 화면 전체에 균등 분할
       const gridCols = state.bombGridSize === 25 ? 'grid-cols-5' : (state.bombGridSize === 20 ? 'grid-cols-5' : 'grid-cols-4');
-      const btnHeightCls = state.bombGridSize === 25
-        ? 'h-14 sm:h-[68px]'
-        : (state.bombGridSize === 12 ? 'h-20 sm:h-28' : 'h-16 sm:h-[86px]');
 
       return `
-        <div class="max-w-5xl mx-auto space-y-2.5">
+        <div class="flex-1 flex flex-col min-h-0 w-full max-w-[1580px] mx-auto gap-2.5">
           <!-- 상단 설정 바 (컴팩트) -->
-          <div class="neon-card rounded-2xl px-3.5 py-2.5 border border-sideA/35 flex flex-wrap items-center justify-between gap-2">
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-sideA/35 flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-3">
               <div class="flex items-center gap-1 text-xs font-black text-slate-300">
                 <span>버튼:</span>
@@ -1577,68 +1578,68 @@
           </div>
 
           <!-- 현재 차례 & 폭발 상태 배너 (컴팩트) -->
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
+          <div class="shrink-0 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
             <div class="md:col-span-7 neon-card rounded-2xl px-4 py-2.5 border border-gold/40 flex items-center justify-between gap-3">
               ${remBombs > 0 && curPlayer ? `
                 <div class="flex items-center gap-3">
-                  <img src="${curPlayer.avatar}" class="w-11 h-11 rounded-xl object-cover border-2 border-gold shadow-lg" />
+                  <img src="${curPlayer.avatar}" class="w-12 h-12 rounded-xl object-cover border-2 border-gold shadow-lg" />
                   <div>
-                    <div class="text-[10px] font-black text-gold">NOW TURN · 버튼 1개를 누르세요!</div>
-                    <div class="text-lg sm:text-xl font-black text-white">${escapeHtml(curPlayer.name)}님 차례</div>
+                    <div class="text-[11px] font-black text-gold">NOW TURN · 버튼 1개를 누르세요!</div>
+                    <div class="text-xl sm:text-2xl font-black text-white">${escapeHtml(curPlayer.name)}님 차례</div>
                   </div>
                 </div>
                 <div class="text-right">
-                  <div class="text-[10px] font-bold text-slate-400">남은 버튼 / 폭탄</div>
-                  <div class="text-base sm:text-lg font-black text-sideA tabular-nums">${remCells}칸 중 💣${remBombs}개</div>
+                  <div class="text-[11px] font-bold text-slate-400">남은 버튼 / 폭탄</div>
+                  <div class="text-lg sm:text-xl font-black text-sideA tabular-nums">${remCells}칸 중 💣${remBombs}개</div>
                 </div>
               ` : `
                 <div class="w-full text-center py-1">
-                  <span class="text-lg font-black text-sideA">💥 모든 폭탄이 터졌습니다!!</span>
+                  <span class="text-xl font-black text-sideA">💥 모든 폭탄이 터졌습니다!!</span>
                   <span class="text-xs text-slate-300 ml-2">[🔄 새 판 시작]을 눌러주세요!</span>
                 </div>
               `}
             </div>
 
             <div class="md:col-span-5 neon-card rounded-2xl px-4 py-2.5 border ${state.bombVictims.length ? 'border-sideA glow-a' : 'border-white/10'} flex flex-col justify-center">
-              <div class="text-[11px] font-black text-pink-300 mb-1">💀 폭탄 당첨자 (${state.bombVictims.length}명)</div>
+              <div class="text-xs font-black text-pink-300 mb-1">💀 폭탄 당첨자 (${state.bombVictims.length}명)</div>
               ${state.bombVictims.length ? `
                 <div class="flex flex-wrap gap-1.5">
                   ${state.bombVictims.map((v) => `
-                    <div class="animate-pop inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sideA text-white text-[11px] font-black">
+                    <div class="animate-pop inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sideA text-white text-xs font-black">
                       <img src="${v.avatar}" class="w-4 h-4 rounded-full object-cover" />
                       <span>${escapeHtml(v.name)} (#${v.cellIdx})</span>
                     </div>
                   `).join('')}
                 </div>
-              ` : `<div class="text-[11px] text-slate-400">아직 아무도 폭탄을 누르지 않았습니다... 💓</div>`}
+              ` : `<div class="text-xs text-slate-400">아직 아무도 폭탄을 누르지 않았습니다... 💓</div>`}
             </div>
           </div>
 
-          <!-- 폭탄 버튼 그리드 (한 화면 맞춤 높이) -->
-          <div id="bomb-board-card" class="neon-card rounded-3xl p-3 sm:p-4 border border-white/15">
-            <div class="grid ${gridCols} gap-2 sm:gap-3">
+          <!-- 폭탄 버튼 그리드 (남은 화면 높이 100% 꽉 채움!) -->
+          <div id="bomb-board-card" class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-5 border border-white/15 flex flex-col">
+            <div class="flex-1 min-h-0 grid ${gridCols} gap-2.5 sm:gap-4">
               ${state.bombCells.map((c) => {
                 if (!c.opened) {
                   return `
                     <button onclick="window.__luck.pressBomb(${c.idx})" ${remBombs <= 0 ? 'disabled' : ''}
-                      class="${btnHeightCls} rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 active:scale-95 disabled:opacity-50 border-2 border-sideB/40 hover:border-gold shadow-lg flex flex-col items-center justify-center transition">
-                      <span class="text-xl sm:text-2xl font-black text-white tabular-nums leading-none">${c.idx + 1}</span>
-                      <span class="text-[9px] font-bold text-sideB mt-0.5">TOUCH</span>
+                      class="h-full min-h-[54px] rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 active:scale-95 disabled:opacity-50 border-2 border-sideB/40 hover:border-gold shadow-lg flex flex-col items-center justify-center transition">
+                      <span class="text-2xl sm:text-4xl font-black text-white tabular-nums leading-none">${c.idx + 1}</span>
+                      <span class="text-[10px] sm:text-xs font-bold text-sideB mt-1">TOUCH</span>
                     </button>
                   `;
                 }
                 if (c.hasBomb) {
                   return `
-                    <div class="animate-pop ${btnHeightCls} rounded-2xl bg-sideA border-2 border-white shadow-2xl glow-a flex flex-col items-center justify-center p-1 text-center">
-                      <span class="text-2xl sm:text-3xl leading-none">💥</span>
-                      <span class="text-[11px] font-black text-white truncate w-full mt-0.5">${escapeHtml(c.openedBy)}</span>
+                    <div class="animate-pop h-full min-h-[54px] rounded-2xl bg-sideA border-2 border-white shadow-2xl glow-a flex flex-col items-center justify-center p-1 text-center">
+                      <span class="text-3xl sm:text-5xl leading-none">💥</span>
+                      <span class="text-xs sm:text-sm font-black text-white truncate w-full mt-1">${escapeHtml(c.openedBy)}</span>
                     </div>
                   `;
                 }
                 return `
-                  <div class="${btnHeightCls} rounded-2xl bg-emerald/15 border border-emerald/40 flex flex-col items-center justify-center p-1 text-center opacity-75">
-                    <span class="text-sm sm:text-base font-black text-emerald leading-none">✓ SAFE</span>
-                    <span class="text-[10px] font-bold text-slate-300 truncate w-full mt-0.5">${escapeHtml(c.openedBy)}</span>
+                  <div class="h-full min-h-[54px] rounded-2xl bg-emerald/15 border border-emerald/40 flex flex-col items-center justify-center p-1 text-center opacity-75">
+                    <span class="text-base sm:text-xl font-black text-emerald leading-none">✓ SAFE</span>
+                    <span class="text-[11px] sm:text-xs font-bold text-slate-300 truncate w-full mt-1">${escapeHtml(c.openedBy)}</span>
                   </div>
                 `;
               }).join('')}
@@ -1652,30 +1653,29 @@
       const isLastRule = state.raceRule === 'last';
       const firstWinner = state.raceFinishedOrder[0];
       const lastLoser = state.raceFinishedOrder[state.raceFinishedOrder.length - 1];
-      const laneHeightCls = state.racers.length > 7 ? 'h-11 sm:h-[48px]' : 'h-14 sm:h-[58px]';
 
       return `
-        <div class="max-w-7xl mx-auto space-y-2">
+        <div class="flex-1 flex flex-col min-h-0 w-full max-w-[1760px] mx-auto gap-2.5">
           <!-- 상단 모드 & 출발 컨트롤 + 실시간 중계 통합 바 -->
-          <div class="neon-card rounded-2xl px-3.5 py-2 border border-emerald/35 flex flex-wrap items-center justify-between gap-2">
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-emerald/35 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 flex-wrap">
               <button onclick="window.__luck.setRaceRule('last')" ${state.raceStatus === 'running' ? 'disabled' : ''}
-                class="px-3 py-1.5 rounded-xl font-black text-xs transition ${isLastRule ? 'bg-sideA text-white glow-a' : 'bg-slate-900 text-slate-300 border border-white/10'}">
+                class="px-3.5 py-1.5 rounded-xl font-black text-xs sm:text-sm transition ${isLastRule ? 'bg-sideA text-white glow-a' : 'bg-slate-900 text-slate-300 border border-white/10'}">
                 💀 꼴찌 당첨 (원샷)
               </button>
               <button onclick="window.__luck.setRaceRule('first')" ${state.raceStatus === 'running' ? 'disabled' : ''}
-                class="px-3 py-1.5 rounded-xl font-black text-xs transition ${!isLastRule ? 'bg-gold text-bgDark glow-gold' : 'bg-slate-900 text-slate-300 border border-white/10'}">
+                class="px-3.5 py-1.5 rounded-xl font-black text-xs sm:text-sm transition ${!isLastRule ? 'bg-gold text-bgDark glow-gold' : 'bg-slate-900 text-slate-300 border border-white/10'}">
                 🏆 1등 당첨 (상품)
               </button>
             </div>
-            <div id="race-commentary-text" class="text-xs sm:text-sm font-black text-gold text-center flex-1 min-w-[200px] truncate px-2">
+            <div id="race-commentary-text" class="text-xs sm:text-base font-black text-gold text-center flex-1 min-w-[200px] truncate px-2">
               ${escapeHtml(state.raceCommentary)}
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-2">
               <button onclick="window.__luck.resetRace()" ${state.raceStatus === 'running' ? 'disabled' : ''}
-                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-black text-white transition">🎲 탈것 교체</button>
+                class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs sm:text-sm font-black text-white transition">🎲 탈것 교체</button>
               <button onclick="window.__luck.startRace()" ${state.raceStatus === 'running' ? 'disabled' : ''}
-                class="px-5 py-1.5 rounded-xl bg-emerald hover:brightness-110 disabled:opacity-50 text-bgDark font-black text-xs sm:text-sm shadow-xl glow-emerald transition">
+                class="px-6 py-2 rounded-xl bg-emerald hover:brightness-110 disabled:opacity-50 text-bgDark font-black text-xs sm:text-base shadow-xl glow-emerald transition">
                 ${state.raceStatus === 'running' ? '🏎️ 질주 중!!' : '🔫 출발!! (START)'}
               </button>
             </div>
@@ -1683,58 +1683,58 @@
 
           <!-- 결승 최종 결과 배너 (한 줄 컴팩트) -->
           ${state.raceStatus === 'finished' && firstWinner && lastLoser ? `
-            <div class="animate-pop grid grid-cols-2 gap-2.5">
-              <div class="neon-card rounded-2xl px-3.5 py-2 border-2 ${!isLastRule ? 'border-gold glow-gold bg-gold/15' : 'border-emerald/50'} flex items-center gap-3">
-                <img src="${firstWinner.avatar}" class="w-10 h-10 rounded-full object-cover border-2 border-gold shadow-lg shrink-0" />
+            <div class="shrink-0 animate-pop grid grid-cols-2 gap-3">
+              <div class="neon-card rounded-2xl px-4 py-2.5 border-2 ${!isLastRule ? 'border-gold glow-gold bg-gold/15' : 'border-emerald/50'} flex items-center gap-3">
+                <img src="${firstWinner.avatar}" class="w-11 h-11 rounded-full object-cover border-2 border-gold shadow-lg shrink-0" />
                 <div class="min-w-0">
-                  <div class="text-[10px] font-black text-gold truncate">🥇 1등 · ${escapeHtml(firstWinner.vehicle?.name || '')} ${!isLastRule ? '· 당첨!!' : ''}</div>
-                  <div class="text-base sm:text-lg font-black text-white truncate">${escapeHtml(firstWinner.name)}</div>
+                  <div class="text-xs font-black text-gold truncate">🥇 1등 · ${escapeHtml(firstWinner.vehicle?.name || '')} ${!isLastRule ? '· 당첨!!' : ''}</div>
+                  <div class="text-lg sm:text-xl font-black text-white truncate">${escapeHtml(firstWinner.name)}</div>
                 </div>
               </div>
-              <div class="neon-card rounded-2xl px-3.5 py-2 border-2 ${isLastRule ? 'border-sideA glow-a bg-sideA/20' : 'border-white/15'} flex items-center gap-3">
-                <img src="${lastLoser.avatar}" class="w-10 h-10 rounded-full object-cover border-2 border-sideA shadow-lg shrink-0" />
+              <div class="neon-card rounded-2xl px-4 py-2.5 border-2 ${isLastRule ? 'border-sideA glow-a bg-sideA/20' : 'border-white/15'} flex items-center gap-3">
+                <img src="${lastLoser.avatar}" class="w-11 h-11 rounded-full object-cover border-2 border-sideA shadow-lg shrink-0" />
                 <div class="min-w-0">
-                  <div class="text-[10px] font-black text-pink-200 truncate">💀 꼴찌 · ${escapeHtml(lastLoser.vehicle?.name || '')} ${isLastRule ? '· 벌칙 당첨!! 🍻' : ''}</div>
-                  <div class="text-base sm:text-lg font-black text-white truncate">${escapeHtml(lastLoser.name)}</div>
+                  <div class="text-xs font-black text-pink-200 truncate">💀 꼴찌 · ${escapeHtml(lastLoser.vehicle?.name || '')} ${isLastRule ? '· 벌칙 당첨!! 🍻' : ''}</div>
+                  <div class="text-lg sm:text-xl font-black text-white truncate">${escapeHtml(lastLoser.name)}</div>
                 </div>
               </div>
             </div>
           ` : ''}
 
-          <!-- 경마 트랙 (10명 전원 한 화면에 꽉 차게!) -->
-          <div class="neon-card rounded-3xl p-2.5 sm:p-3.5 border border-white/15 space-y-1.5 overflow-hidden">
-            <div class="flex items-center justify-between text-[10px] font-black text-slate-400 px-2">
+          <!-- 경마 트랙 (남은 세로 높이를 참가자 수에 맞춰 100% 꽉 채움!) -->
+          <div class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-4 border border-white/15 flex flex-col gap-2 overflow-hidden">
+            <div class="shrink-0 flex items-center justify-between text-xs font-black text-slate-400 px-2">
               <span>🚦 START</span>
               <span>⚡ 부스터 · 🚀 역전 로켓 · 🍌 바나나 꽈당 · 🐢 거북이 저주!</span>
               <span class="text-gold">🏁 FINISH</span>
             </div>
-            <div class="space-y-1.5">
+            <div class="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2">
               ${state.racers.map((r, idx) => {
                 const v = r.vehicle || RACE_VEHICLES[idx % RACE_VEHICLES.length];
                 return `
-                  <div class="flex items-center gap-2">
-                    <div class="w-24 sm:w-28 shrink-0 leading-tight">
-                      <div class="flex items-center gap-1">
-                        <span class="text-[10px] font-black text-gold w-3.5">${idx + 1}</span>
-                        <span class="text-xs font-black text-white truncate">${escapeHtml(r.name)}</span>
+                  <div class="flex-1 min-h-[42px] flex items-center gap-2.5">
+                    <div class="w-24 sm:w-32 shrink-0 leading-tight">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-black text-gold w-4">${idx + 1}</span>
+                        <span class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(r.name)}</span>
                       </div>
-                      <div class="text-[9.5px] font-bold text-slate-400 pl-4 truncate">${escapeHtml(v.name)}</div>
+                      <div class="text-[10px] sm:text-xs font-bold text-slate-400 pl-5 truncate">${escapeHtml(v.name)}</div>
                     </div>
-                    <div id="racer-lane-${r.id}" class="relative flex-1 ${laneHeightCls} rounded-xl bg-slate-950/90 border border-white/10 race-lane-bg overflow-hidden transition-all duration-200">
-                      <div class="absolute right-2 top-0 bottom-0 w-1.5 border-r-2 border-dashed border-gold/70"></div>
+                    <div id="racer-lane-${r.id}" class="relative flex-1 h-full rounded-xl bg-slate-950/90 border border-white/10 race-lane-bg overflow-hidden transition-all duration-200">
+                      <div class="absolute right-2.5 top-0 bottom-0 w-1.5 border-r-2 border-dashed border-gold/70"></div>
                       <div id="racer-trail-${r.id}" class="absolute inset-y-0 left-0 opacity-30 rounded-l-xl transition-colors" style="width:${r.pos}%; background:${r.color};"></div>
-                      <div id="racer-token-${r.id}" class="absolute bottom-0.5 z-10 flex items-end" style="left:calc(${r.pos}% - ${r.pos * 0.56}px);">
+                      <div id="racer-token-${r.id}" class="absolute top-1/2 -translate-y-1/2 z-10 flex items-end" style="left:calc(${r.pos}% - ${r.pos * 0.56}px);">
                         <span id="racer-flame-${r.id}" class="hidden"></span>
                         <div id="racer-visual-${r.id}" class="relative flex items-end ${state.raceStatus === 'running' && r.finishRank === 0 ? 'racer-running' : ''}">
                           <!-- 탈것 위에 올라탄 참가자 얼굴 아바타 -->
                           <div class="absolute z-20 -top-2.5 left-1/2 -translate-x-1/2 flex items-center justify-center">
-                            <img src="${r.avatar}" class="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-cover border-2 border-white shadow-[0_2px_8px_rgba(0,0,0,0.9)]" />
-                            <span id="racer-status-${r.id}" class="absolute -top-1.5 -right-2 text-xs font-black drop-shadow">
+                            <img src="${r.avatar}" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border-2 border-white shadow-[0_2px_8px_rgba(0,0,0,0.9)]" />
+                            <span id="racer-status-${r.id}" class="absolute -top-2 -right-2.5 text-xs sm:text-sm font-black drop-shadow">
                               ${r.finishRank > 0 ? (r.finishRank === 1 ? '🥇' : `${r.finishRank}위`) : ''}
                             </span>
                           </div>
                           <!-- 탈것 SVG -->
-                          <div class="relative z-10 mt-2">
+                          <div class="relative z-10 mt-2.5">
                             ${v.svg(r.color)}
                           </div>
                         </div>
@@ -1809,9 +1809,10 @@
       else if (state.view === 'race') mainHtml = renderRaceView();
       else mainHtml = renderMenuView();
 
+      const isMenu = state.view === 'menu';
       app.innerHTML = `
         ${renderHeader()}
-        <main class="flex-1 p-2.5 sm:p-4 w-full">
+        <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full ${isMenu ? 'overflow-y-auto' : 'overflow-hidden'}">
           ${mainHtml}
         </main>
       `;
