@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2026 연말 파티 번외 · 복불복 게임 모음</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            bgDark: '#0b0e1d',
+            cardDark: '#12172e',
+            sideA: '#ff2e93',
+            sideB: '#00f0ff',
+            gold: '#ffd166',
+            emerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 18% 12%, #241645 0%, #0b0e1d 52%, #060812 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .neon-card {
+      background: rgba(18, 23, 46, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(14px);
+    }
+    .glow-a { box-shadow: 0 0 28px rgba(255, 46, 147, 0.4), inset 0 0 18px rgba(255, 46, 147, 0.14); }
+    .glow-b { box-shadow: 0 0 28px rgba(0, 240, 255, 0.35), inset 0 0 18px rgba(0, 240, 255, 0.12); }
+    .glow-gold { box-shadow: 0 0 34px rgba(255, 209, 102, 0.48), inset 0 0 18px rgba(255, 209, 102, 0.16); }
+    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.42), inset 0 0 16px rgba(16, 185, 129, 0.14); }
+
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes bombShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-10px, -6px) rotate(-1.5deg); }
+      30% { transform: translate(10px, 6px) rotate(1.5deg); }
+      45% { transform: translate(-8px, 5px) rotate(-1deg); }
+      60% { transform: translate(8px, -5px) rotate(1deg); }
+      75% { transform: translate(-5px, 3px) rotate(-0.5deg); }
+    }
+    .animate-shake { animation: bombShake 0.48s ease-in-out; }
+
+    @keyframes redFlash {
+      0% { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+    .bomb-flash { animation: redFlash 0.65s ease-out forwards; }
+
+    /* 경마 탈것 & 화려한 임팩트 애니메이션 */
+    @keyframes vehicleBounce {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-3px) rotate(-1.5deg); }
+    }
+    .racer-running { animation: vehicleBounce 0.28s ease-in-out infinite; }
+
+    @keyframes vehicleBoost {
+      0%, 100% { transform: translateY(-2px) skewX(-10deg) scale(1.08); }
+      50% { transform: translateY(1px) skewX(-14deg) scale(1.13); }
+    }
+    .racer-boost {
+      animation: vehicleBoost 0.14s ease-in-out infinite;
+      filter: drop-shadow(0 0 14px rgba(0, 240, 255, 0.95));
+    }
+
+    @keyframes vehicleRocket {
+      0%, 100% { transform: translateY(-3px) skewX(-14deg) scale(1.14); }
+      50% { transform: translateY(2px) skewX(-18deg) scale(1.2); }
+    }
+    .racer-rocket {
+      animation: vehicleRocket 0.11s ease-in-out infinite;
+      filter: drop-shadow(0 0 18px rgba(255, 209, 102, 1)) drop-shadow(0 0 28px rgba(255, 46, 147, 0.9));
+    }
+
+    @keyframes vehicleSlip {
+      0% { transform: rotate(0deg) scale(1.06); }
+      25% { transform: rotate(-180deg) translateY(-6px) scale(0.95); }
+      50% { transform: rotate(-360deg) translateY(2px) scale(1.05); }
+      75% { transform: rotate(-540deg) translateY(-4px) scale(0.95); }
+      100% { transform: rotate(-720deg) scale(1); }
+    }
+    .racer-slip {
+      animation: vehicleSlip 0.65s linear infinite;
+      filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.95));
+    }
+
+    @keyframes vehicleTurtle {
+      0%, 100% { transform: translateY(2px) scale(0.92); }
+      50% { transform: translateY(4px) scale(0.89); }
+    }
+    .racer-turtle {
+      animation: vehicleTurtle 0.7s ease-in-out infinite;
+      filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.8));
+    }
+
+    @keyframes flameFlicker {
+      0%, 100% { transform: scaleX(0.85) scaleY(0.9); opacity: 0.85; }
+      50% { transform: scaleX(1.35) scaleY(1.15); opacity: 1; }
+    }
+    .flame-fx { animation: flameFlicker 0.1s ease-in-out infinite; transform-origin: right center; }
+
+    @keyframes impactBurst {
+      0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0; }
+      22% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+      80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -65%) scale(1.05); opacity: 0; }
+    }
+    .impact-banner { animation: impactBurst 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    .lane-fx-boost { box-shadow: inset 0 0 28px rgba(0, 240, 255, 0.45), 0 0 14px rgba(0, 240, 255, 0.35); border-color: rgba(0, 240, 255, 0.8) !important; }
+    .lane-fx-rocket { box-shadow: inset 0 0 34px rgba(255, 209, 102, 0.55), 0 0 18px rgba(255, 46, 147, 0.5); border-color: rgba(255, 209, 102, 0.95) !important; }
+    .lane-fx-slip { box-shadow: inset 0 0 30px rgba(250, 204, 21, 0.5), 0 0 14px rgba(244, 63, 94, 0.45); border-color: rgba(250, 204, 21, 0.9) !important; }
+    .lane-fx-turtle { box-shadow: inset 0 0 26px rgba(16, 185, 129, 0.45); border-color: rgba(16, 185, 129, 0.75) !important; }
+
+    .race-lane-bg {
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.035) 0px,
+        rgba(255, 255, 255, 0.035) 24px,
+        transparent 24px,
+        transparent 48px
+      );
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
+
+  <!-- 컨페티 캔버스 -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- 폭탄 폭발 플래시 오버레이 -->
+  <div id="bomb-flash-overlay" class="hidden fixed inset-0 bg-sideA pointer-events-none z-[70]"></div>
+
+  <!-- 글로벌 알림 토스트 (alert 대체) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- 커스텀 확인 모달 (confirm 대체) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[85] bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="neon-card rounded-3xl p-6 w-full max-w-sm text-center border border-white/15">
+      <h3 id="confirm-title" class="text-xl font-black text-white mb-2">확인</h3>
+      <p id="confirm-message" class="text-sm text-slate-300 mb-6 whitespace-pre-line"></p>
+      <div class="flex gap-3">
+        <button id="confirm-cancel" class="flex-1 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 font-bold text-slate-200 transition">취소</button>
+        <button id="confirm-ok" class="flex-1 py-3 rounded-2xl bg-sideA hover:brightness-110 font-bold text-white transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 👥 참가자 관리 & 기존 방 연결 모달 -->
+  <div id="players-modal" class="hidden fixed inset-0 z-[78] bg-black/80 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-sideB/40 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-sideB">👥 복불복 참가자 관리 & 방 연동</h2>
+          <p class="text-xs text-slate-400 mt-0.5">기존 파티 방 코드를 연결하면 얼굴·이름이 자동 불러와지며, 직접 추가·제외도 가능합니다.</p>
+        </div>
+        <button id="close-players-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="players-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 🍻 2단 벌칙 룰렛 항목 편집 모달 -->
+  <div id="penalty-modal" class="hidden fixed inset-0 z-[78] bg-black/80 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-md max-h-[88vh] flex flex-col border border-sideA/40 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <h2 class="text-lg font-black text-pink-300">🍻 2단 벌칙/미션 룰렛 항목 수정</h2>
+        <button id="close-penalty-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1 space-y-3">
+        <p class="text-xs text-slate-300">한 줄에 하나씩 벌칙이나 미션을 입력해 주세요. (최소 2개 이상)</p>
+        <textarea id="penalty-textarea" rows="10"
+          class="w-full rounded-2xl bg-slate-950 border border-white/15 p-3.5 text-sm font-bold text-white focus:outline-none focus:border-sideA leading-relaxed"></textarea>
+        <div class="flex gap-2">
+          <button id="penalty-reset-btn" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-200 transition">기본 술게임 벌칙 초기화</button>
+          <button id="penalty-save-btn" class="flex-1 py-2.5 rounded-xl bg-sideA hover:brightness-110 text-sm font-black text-white shadow-lg transition">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 루트 -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. Firebase Modular SDK v11 (기존 파티 허브와 동일 DB 공유)
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      collection,
+      getDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLUS1yBS8R0KLGvv2W9Xs8aNJ6SV40Vss",
+      authDomain: "partygame-34f81.firebaseapp.com",
+      projectId: "partygame-34f81",
+      storageBucket: "partygame-34f81.firebasestorage.app",
+      messagingSenderId: "889426328625",
+      appId: "1:889426328625:web:b6689646d80001a0e72910"
+    };
+
+    let db = null;
+    let connectionMode = 'local'; // 'live' | 'local'
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      connectionMode = 'live';
+    } catch (err) {
+      console.warn('Firebase 초기화 실패 - 단독 모드로 동작:', err);
+      connectionMode = 'local';
+    }
+
+    // =========================================================================
+    // 2. Constants & Default Data
+    // =========================================================================
+    const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_PENALTIES = 'party2026_luck_penalties_v1';
+
+    const WHEEL_PALETTE = [
+      '#ff2e93', '#0ea5e9', '#f59e0b', '#10b981', '#8b5cf6',
+      '#f43f5e', '#06b6d4', '#eab308', '#22c55e', '#ec4899',
+      '#3b82f6', '#f97316'
+    ];
+
+    const DEMO_NAMES = ['민수', '지현', '태훈', '서연', '도윤', '하은', '준호', '유진', '승우', '채원'];
+
+    const DEFAULT_PENALTIES = [
+      '🍻 시원하게 원샷!',
+      '🤝 양옆 사람과 러브샷',
+      '🛡️ 흑기사 1명 지목권',
+      '💧 물 1컵 원샷 (휴식)',
+      '😇 기적의 벌칙 면제!',
+      '🎤 즉석 건배사 제창',
+      '🥃 반 잔만 가볍게 짠',
+      '👉 원하는 1명 대신 마시기',
+    ];
+
+    // 10종 개성 만점 탈것 (오른쪽을 향해 질주 · 얼굴 아바타가 탈것 위에 올라탐!)
+    const RACE_VEHICLES = [
+      {
+        id: 'sportscar',
+        name: 'F1 스포츠카',
+        seatX: 28, seatY: 16,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <path d="M6 26 L12 18 L34 18 L54 14 L74 22 L76 30 L8 30 Z" fill="${c}" stroke="#fff" stroke-width="1.6"/>
+            <path d="M4 16 L14 16 L12 22 L6 22 Z" fill="#0f172a" stroke="#fff" stroke-width="1.2"/>
+            <path d="M38 18 L52 15 L58 21 L38 21 Z" fill="#00f0ff" opacity="0.8"/>
+            <circle cx="20" cy="31" r="7" fill="#0f172a" stroke="#e2e8f0" stroke-width="2.5"/>
+            <circle cx="20" cy="31" r="2.5" fill="#ffd166"/>
+            <circle cx="62" cy="31" r="7" fill="#0f172a" stroke="#e2e8f0" stroke-width="2.5"/>
+            <circle cx="62" cy="31" r="2.5" fill="#ffd166"/>
+          </svg>`
+      },
+      {
+        id: 'bike',
+        name: '네온 바이크',
+        seatX: 26, seatY: 14,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <circle cx="18" cy="30" r="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+            <circle cx="62" cy="30" r="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+            <path d="M18 30 L32 18 L54 18 L62 30 M46 18 L52 10 L60 12" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M24 22 L44 22 L52 16 L34 15 Z" fill="${c}" stroke="#fff" stroke-width="1.4"/>
+            <polygon points="56,14 68,18 58,21" fill="#ffd166"/>
+          </svg>`
+      },
+      {
+        id: 'ufo',
+        name: '외계인 UFO',
+        seatX: 30, seatY: 14,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <ellipse cx="40" cy="24" rx="22" ry="13" fill="#00f0ff" opacity="0.32" stroke="#00f0ff" stroke-width="1.5"/>
+            <ellipse cx="40" cy="28" rx="34" ry="9" fill="${c}" stroke="#fff" stroke-width="1.8"/>
+            <circle cx="20" cy="28" r="2.6" fill="#ffd166"/>
+            <circle cx="33" cy="30" r="2.6" fill="#00f0ff"/>
+            <circle cx="47" cy="30" r="2.6" fill="#ffd166"/>
+            <circle cx="60" cy="28" r="2.6" fill="#00f0ff"/>
+          </svg>`
+      },
+      {
+        id: 'rocket',
+        name: '초음속 로켓',
+        seatX: 28, seatY: 14,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <path d="M12 16 L4 10 L10 22 L4 34 L16 28 Z" fill="#ff2e93"/>
+            <path d="M12 16 L54 16 C66 16 76 22 76 24 C76 26 66 32 54 32 L12 32 Z" fill="${c}" stroke="#fff" stroke-width="1.8"/>
+            <circle cx="52" cy="24" r="4.5" fill="#00f0ff" stroke="#fff" stroke-width="1.5"/>
+            <path d="M12 20 L4 24 L12 28 Z" fill="#ffd166"/>
+          </svg>`
+      },
+      {
+        id: 'horse',
+        name: '적토마 경주마',
+        seatX: 26, seatY: 13,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <path d="M12 24 C6 20, 4 26, 8 30" fill="none" stroke="#fef08a" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M16 20 L48 20 L58 10 L68 14 L64 20 L56 22 L52 30 L18 30 Z" fill="${c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M22 30 L16 40 M30 30 L28 40 M46 30 L52 40 M50 30 L60 38" stroke="${c}" stroke-width="4" stroke-linecap="round"/>
+            <rect x="26" y="18" width="16" height="6" rx="2" fill="#ffd166"/>
+            <circle cx="62" cy="14" r="1.5" fill="#0b0e1d"/>
+          </svg>`
+      },
+      {
+        id: 'dino',
+        name: '티라노 공룡',
+        seatX: 24, seatY: 13,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <path d="M4 24 L22 20 L46 18 L54 8 L70 8 L72 16 L60 18 L54 26 L46 30 L22 30 Z" fill="${c}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M26 30 L22 40 M42 30 L48 40" stroke="${c}" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="62" cy="12" r="1.8" fill="#0b0e1d"/>
+            <path d="M62 17 L65 15 L68 17" fill="none" stroke="#fff" stroke-width="1.3"/>
+          </svg>`
+      },
+      {
+        id: 'cart',
+        name: '폭주 쇼핑카트',
+        seatX: 30, seatY: 14,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <path d="M10 12 L18 12 L24 30 L64 30 L72 15 L20 15" fill="${c}" fill-opacity="0.35" stroke="#e2e8f0" stroke-width="2.4" stroke-linejoin="round"/>
+            <line x1="34" y1="15" x2="34" y2="30" stroke="#e2e8f0" stroke-width="1.5"/>
+            <line x1="48" y1="15" x2="48" y2="30" stroke="#e2e8f0" stroke-width="1.5"/>
+            <line x1="22" y1="22" x2="68" y2="22" stroke="#e2e8f0" stroke-width="1.5"/>
+            <circle cx="28" cy="35" r="4.5" fill="#ffd166" stroke="#0f172a" stroke-width="1.8"/>
+            <circle cx="60" cy="35" r="4.5" fill="#ffd166" stroke="#0f172a" stroke-width="1.8"/>
+          </svg>`
+      },
+      {
+        id: 'boat',
+        name: '파워 제트보트',
+        seatX: 28, seatY: 15,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <path d="M10 22 L54 22 L76 20 L66 32 L14 32 Z" fill="${c}" stroke="#fff" stroke-width="1.6"/>
+            <path d="M40 22 L50 14 L60 22 Z" fill="#00f0ff" opacity="0.85"/>
+            <path d="M4 34 Q18 30 32 34 T60 34 T78 34" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>`
+      },
+      {
+        id: 'train',
+        name: '증기 기관차',
+        seatX: 24, seatY: 14,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <rect x="14" y="14" width="22" height="17" rx="2" fill="${c}" stroke="#fff" stroke-width="1.5"/>
+            <rect x="36" y="18" width="32" height="13" rx="2" fill="${c}" stroke="#fff" stroke-width="1.5"/>
+            <rect x="54" y="10" width="8" height="9" fill="#0f172a" stroke="#fff" stroke-width="1.2"/>
+            <polygon points="68,24 76,31 68,31" fill="#ffd166"/>
+            <circle cx="24" cy="33" r="5.5" fill="#0f172a" stroke="#ffd166" stroke-width="2"/>
+            <circle cx="44" cy="33" r="5.5" fill="#0f172a" stroke="#ffd166" stroke-width="2"/>
+            <circle cx="60" cy="33" r="5.5" fill="#0f172a" stroke="#ffd166" stroke-width="2"/>
+          </svg>`
+      },
+      {
+        id: 'scooter',
+        name: '전동 킥보드',
+        seatX: 28, seatY: 13,
+        svg: (c) => `
+          <svg viewBox="0 0 80 42" class="w-16 h-9 sm:w-20 sm:h-10 drop-shadow-lg overflow-visible">
+            <path d="M18 32 L54 32 L60 12 L52 12" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="20" y="29" width="34" height="5" rx="2.5" fill="#fff"/>
+            <circle cx="18" cy="34" r="5" fill="#0f172a" stroke="#00f0ff" stroke-width="2.2"/>
+            <circle cx="58" cy="34" r="5" fill="#0f172a" stroke="#00f0ff" stroke-width="2.2"/>
+          </svg>`
+      },
+    ];
+
+    // =========================================================================
+    // 3. Global State
+    // =========================================================================
+    function loadPenaltiesLocal() {
+      try {
+        const raw = localStorage.getItem(LS_PENALTIES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length >= 2) return parsed;
+        }
+      } catch (_) {}
+      return [...DEFAULT_PENALTIES];
+    }
+
+    function savePenaltiesLocal(list) {
+      try { localStorage.setItem(LS_PENALTIES, JSON.stringify(list)); } catch (_) {}
+    }
+
+    const state = {
+      view: 'menu', // 'menu' | 'roulette' | 'bomb' | 'race'
+      roomCode: '',
+      isRoomLinked: false,
+      unsubPlayers: null,
+
+      participants: [], // [{ id, name, avatar, active }]
+      avatarImageCache: {},
+      penalties: loadPenaltiesLocal(),
+
+      // Game 1: 네온 얼굴 룰렛
+      rouletteMode: 'double', // 'single' | 'double'
+      rouletteSpinning: false,
+      rouletteSpinStage: '', // '' | 'person' | 'pause' | 'penalty'
+      roulettePersonAngle: 0,
+      roulettePenaltyAngle: 0,
+      rouletteWinner: null,
+      roulettePenaltyResult: '',
+      rouletteExcludePicked: false,
+      roulettePickedIds: [],
+
+      // Game 2: 폭탄 버튼 누르기
+      bombGridSize: 16,
+      bombCount: 2,
+      bombCells: [],
+      bombTurnOrder: [],
+      bombTurnIdx: 0,
+      bombVictims: [],
+
+      // Game 3: 아바타 폭주 경마
+      raceRule: 'last', // 'last' | 'first'
+      raceStatus: 'ready', // 'ready' | 'running' | 'finished'
+      racers: [],
+      raceFinishedOrder: [],
+      raceCommentary: '출발 버튼을 누르면 개성 만점 탈것에 올라탄 아바타들이 대역전 경주를 시작합니다!',
+      raceRafId: null,
+    };
+
+    // =========================================================================
+    // 4. Web Audio SFX & Confetti Engine
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+
+    const sfx = {
+      pop: () => playTone(560, 0.08, 'triangle', 0.11),
+      tick: () => playTone(920, 0.035, 'triangle', 0.07),
+      safe: () => { playTone(520, 0.07, 'sine', 0.1, 0); playTone(740, 0.1, 'sine', 0.1, 0.06); },
+      boom: () => {
+        playTone(130, 0.32, 'sawtooth', 0.2, 0);
+        playTone(75, 0.48, 'square', 0.18, 0.05);
+        playTone(55, 0.55, 'sawtooth', 0.16, 0.14);
+      },
+      startGun: () => { playTone(220, 0.09, 'sawtooth', 0.18, 0); playTone(880, 0.16, 'triangle', 0.14, 0.07); },
+      boost: () => { playTone(440, 0.09, 'triangle', 0.12, 0); playTone(760, 0.14, 'triangle', 0.13, 0.06); playTone(1040, 0.16, 'sine', 0.12, 0.12); },
+      slip: () => { playTone(520, 0.12, 'sawtooth', 0.1, 0); playTone(260, 0.22, 'sawtooth', 0.1, 0.1); },
+      fanfare: () => { [523, 659, 784, 1046].forEach((f, idx) => playTone(f, 0.22, 'triangle', 0.14, idx * 0.08)); },
+    };
+
+    let confettiPieces = [];
+    let confettiRaf = null;
+    function launchConfetti(count = 110) {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#ffffff', '#a855f7'];
+      for (let i = 0; i < count; i++) {
+        confettiPieces.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 140,
+          w: 7 + Math.random() * 7,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length],
+        });
+      }
+      if (!confettiRaf) animateConfetti();
+    }
+
+    function animateConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces = confettiPieces.filter((p) => p.y < canvas.height + 40);
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.07;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (confettiPieces.length > 0) confettiRaf = requestAnimationFrame(animateConfetti);
+      else confettiRaf = null;
+    }
+
+    // =========================================================================
+    // 5. Helpers, Avatars & Firebase Room Sync
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        info: 'bg-slate-800/95 border-sideB/50 text-white',
+        success: 'bg-emerald/95 border-white/40 text-bgDark',
+        warn: 'bg-gold/95 border-white/40 text-bgDark',
+        error: 'bg-sideA/95 border-white/40 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function makeInitialAvatar(name, color = '#ffd166') {
+      const c = document.createElement('canvas');
+      c.width = 200;
+      c.height = 200;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#12172e';
+      ctx.fillRect(0, 0, 200, 200);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(100, 100, 84, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0b0e1d';
+      ctx.font = '900 74px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((name || '?').slice(0, 2), 100, 106);
+      return c.toDataURL('image/jpeg', 0.82);
+    }
+
+    function compressSquareAvatar(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const size = 240;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/jpeg', 0.75));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function preloadAvatarImages() {
+      for (const p of state.participants) {
+        if (!p.avatar) continue;
+        const cached = state.avatarImageCache[p.id];
+        if (cached && cached.src === p.avatar) continue;
+        const img = new Image();
+        img.onload = () => {
+          state.avatarImageCache[p.id] = img;
+          if (state.view === 'roulette') drawRouletteCanvases();
+        };
+        img.src = p.avatar;
+      }
+    }
+
+    function getActiveParticipants() {
+      return state.participants.filter((p) => p.active !== false);
+    }
+
+    function resetSubGameStates() {
+      state.roulettePickedIds = state.roulettePickedIds.filter((id) =>
+        state.participants.some((p) => p.id === id && p.active !== false)
+      );
+      if (state.view === 'bomb') initBombGame();
+      if (state.view === 'race' && state.raceStatus !== 'running') initRaceGame(false);
+    }
+
+    function loadDemoParticipants(count = 10) {
+      if (state.unsubPlayers) { state.unsubPlayers(); state.unsubPlayers = null; }
+      state.isRoomLinked = false;
+      state.participants = DEMO_NAMES.slice(0, count).map((name, i) => ({
+        id: `demo_${i}`,
+        name,
+        avatar: makeInitialAvatar(name, WHEEL_PALETTE[i % WHEEL_PALETTE.length]),
+        active: true,
+      }));
+      preloadAvatarImages();
+      resetSubGameStates();
+      renderFull();
+    }
+
+    async function connectFirebaseRoom(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code || code.length < 3) {
+        showToast('연결할 파티 방 코드를 입력해 주세요!', 'warn');
+        return;
+      }
+      if (connectionMode !== 'live' || !db) {
+        showToast('실시간 서버에 연결할 수 없어 단독 모드로 유지됩니다.', 'warn');
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, 'rooms', code));
+        if (!snap.exists()) {
+          showToast(`방 코드 [${code}]를 찾을 수 없습니다.`, 'error');
+          return;
+        }
+        if (state.unsubPlayers) { state.unsubPlayers(); state.unsubPlayers = null; }
+        state.roomCode = code;
+        state.isRoomLinked = true;
+        localStorage.setItem(LS_HOST_ROOM, code);
+
+        state.unsubPlayers = onSnapshot(collection(db, 'rooms', code, 'players'), (qs) => {
+          const list = [];
+          qs.forEach((d) => {
+            const data = d.data();
+            const prev = state.participants.find((x) => x.id === d.id);
+            list.push({
+              id: d.id,
+              name: data.name || '참가자',
+              avatar: data.avatar || makeInitialAvatar(data.name || '?', '#ffd166'),
+              joinedAt: Number(data.joinedAt || 0),
+              active: prev ? prev.active : true,
+            });
+          });
+          list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0) || a.name.localeCompare(b.name, 'ko'));
+          if (list.length > 0) {
+            state.participants = list;
+            preloadAvatarImages();
+            if (state.view === 'race' && state.raceStatus === 'ready') initRaceGame(false);
+          }
+          renderFull();
+          const pm = document.getElementById('players-modal');
+          if (pm && !pm.classList.contains('hidden')) renderPlayersModalBody();
+        });
+
+        sfx.pop();
+        showToast(`🔗 파티 방 [${code}] 참가자 얼굴·이름 연동 완료!`, 'success');
+      } catch (err) {
+        console.warn('방 연결 오류:', err);
+        showToast('방 정보를 불러오는 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 6. GAME 1: 🎡 네온 얼굴 룰렛 (1단 얼굴 단독 / 2단 가로 나란히 순차 회전)
+    // =========================================================================
+    function getRoulettePool() {
+      const active = getActiveParticipants();
+      if (!state.rouletteExcludePicked) return active;
+      const rem = active.filter((p) => !state.roulettePickedIds.includes(p.id));
+      return rem.length > 0 ? rem : active;
+    }
+
+    function drawSingleWheelCanvas(canvas, items, angleRad, isPersonWheel) {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const cssSize = Math.max(150, Math.floor(rect.width || 320));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== cssSize * dpr || canvas.height !== cssSize * dpr) {
+        canvas.width = cssSize * dpr;
+        canvas.height = cssSize * dpr;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssSize, cssSize);
+
+      const cx = cssSize / 2;
+      const cy = cssSize / 2;
+      const r = cssSize / 2 - 8;
+      const n = Math.max(1, items.length);
+      const slice = (Math.PI * 2) / n;
+
+      // 외곽 네온 링
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#0b0e1d';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = isPersonWheel ? '#ffd166' : '#ff2e93';
+      ctx.stroke();
+
+      // 각 섹터 그리기
+      for (let i = 0; i < n; i++) {
+        const startA = angleRad + i * slice;
+        const endA = startA + slice;
+        const midA = startA + slice / 2;
+        const color = WHEEL_PALETTE[i % WHEEL_PALETTE.length];
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, startA, endA);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#0b0e1d';
+        ctx.stroke();
+
+        const item = items[i];
+        if (isPersonWheel && item) {
+          // 얼굴 아바타를 룰렛 위에 똑바로 표시
+          const imgDist = r * 0.68;
+          const ix = cx + Math.cos(midA) * imgDist;
+          const iy = cy + Math.sin(midA) * imgDist;
+          const imgR = Math.max(12, Math.min(r * 0.17, (r * slice) * 0.34));
+          const img = state.avatarImageCache[item.id];
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(ix, iy, imgR, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.fillStyle = '#0b0e1d';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.clip();
+          if (img && img.complete && img.naturalWidth > 0) {
+            ctx.drawImage(img, ix - imgR, iy - imgR, imgR * 2, imgR * 2);
+          }
+          ctx.restore();
+
+          // 참가자 이름 (중앙 쪽)
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(midA);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${Math.max(10, Math.round(r * 0.082))}px "Noto Sans KR", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(0,0,0,0.85)';
+          ctx.shadowBlur = 4;
+          ctx.fillText(String(item.name || '').slice(0, 6), r * 0.38, 0);
+          ctx.restore();
+        } else {
+          // 벌칙 텍스트
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(midA);
+          ctx.fillStyle = '#ffffff';
+          const fontSize = Math.max(9.5, Math.min(14, Math.round(r * (n > 10 ? 0.068 : 0.082))));
+          ctx.font = `900 ${fontSize}px "Noto Sans KR", sans-serif`;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(0,0,0,0.85)';
+          ctx.shadowBlur = 4;
+          const label = String(item || '');
+          const shortLbl = label.length > 12 ? `${label.slice(0, 11)}…` : label;
+          ctx.fillText(shortLbl, r - 12, 0);
+          ctx.restore();
+        }
+      }
+
+      // 중앙 허브 캡
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(16, r * 0.14), 0, Math.PI * 2);
+      ctx.fillStyle = '#0b0e1d';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = isPersonWheel ? '#ffd166' : '#ff2e93';
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.max(10, Math.round(r * 0.075))}px "Noto Sans KR", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isPersonWheel ? 'WHO' : '벌칙', cx, cy);
+      ctx.restore();
+    }
+
+    function drawRouletteCanvases() {
+      const pool = getRoulettePool();
+      const personCanvas = document.getElementById('roulette-person-canvas');
+      if (personCanvas) {
+        drawSingleWheelCanvas(personCanvas, pool, state.roulettePersonAngle, true);
+      }
+      if (state.rouletteMode === 'double') {
+        const penaltyCanvas = document.getElementById('roulette-penalty-canvas');
+        if (penaltyCanvas) {
+          drawSingleWheelCanvas(penaltyCanvas, state.penalties, state.roulettePenaltyAngle, false);
+        }
+      }
+    }
+
+    function pickIndexAtTopPointer(angleRad, count) {
+      const slice = (Math.PI * 2) / Math.max(1, count);
+      const pointerAngle = -Math.PI / 2;
+      const rel = ((pointerAngle - angleRad) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      return Math.floor(rel / slice) % Math.max(1, count);
+    }
+
+    function animateWheelSpin({ startAngle, totalDelta, durationMs, sliceCount, onUpdate, onComplete }) {
+      const startTime = performance.now();
+      let lastSliceIdx = -1;
+
+      function frame(now) {
+        const t = Math.min(1, (now - startTime) / durationMs);
+        const ease = 1 - Math.pow(1 - t, 4); // easeOutQuart
+        const curAngle = startAngle + totalDelta * ease;
+        onUpdate(curAngle);
+
+        const curIdx = pickIndexAtTopPointer(curAngle, sliceCount);
+        if (curIdx !== lastSliceIdx) {
+          lastSliceIdx = curIdx;
+          if (t < 0.96) sfx.tick();
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          onComplete(curAngle);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function spinRoulette() {
+      if (state.rouletteSpinning) return;
+      const pool = getRoulettePool();
+      if (pool.length < 2) {
+        showToast('룰렛을 돌리려면 최소 2명 이상의 참가자가 필요합니다!', 'warn');
+        return;
+      }
+
+      const isDouble = state.rouletteMode === 'double';
+      state.rouletteSpinning = true;
+      state.rouletteSpinStage = 'person';
+      state.rouletteWinner = null;
+      state.roulettePenaltyResult = '';
+      sfx.pop();
+      renderFull();
+
+      // 1단계: 얼굴 룰렛 회전
+      const pDelta = (Math.PI * 2) * (6 + Math.random() * 3) + Math.random() * Math.PI * 2;
+      animateWheelSpin({
+        startAngle: state.roulettePersonAngle,
+        totalDelta: pDelta,
+        durationMs: 4200,
+        sliceCount: pool.length,
+        onUpdate: (a) => {
+          state.roulettePersonAngle = a;
+          drawRouletteCanvases();
+        },
+        onComplete: (finalPersonAngle) => {
+          state.roulettePersonAngle = finalPersonAngle;
+          const winnerIdx = pickIndexAtTopPointer(finalPersonAngle, pool.length);
+          const winner = pool[winnerIdx];
+          state.rouletteWinner = winner;
+          if (state.rouletteExcludePicked && winner && !state.roulettePickedIds.includes(winner.id)) {
+            state.roulettePickedIds.push(winner.id);
+          }
+
+          if (!isDouble) {
+            state.rouletteSpinning = false;
+            state.rouletteSpinStage = '';
+            sfx.fanfare();
+            launchConfetti(130);
+            renderFull();
+            return;
+          }
+
+          // 2단 모드: 당첨자 확정 알림 + 1초 숨 고르기 → 2단계 벌칙 룰렛 자동 출발!
+          state.rouletteSpinStage = 'pause';
+          sfx.fanfare();
+          renderFull();
+
+          setTimeout(() => {
+            if (!state.rouletteSpinning || state.view !== 'roulette') return;
+            state.rouletteSpinStage = 'penalty';
+            renderFull();
+
+            const penDelta = (Math.PI * 2) * (6 + Math.random() * 3) + Math.random() * Math.PI * 2;
+            animateWheelSpin({
+              startAngle: state.roulettePenaltyAngle,
+              totalDelta: penDelta,
+              durationMs: 3900,
+              sliceCount: state.penalties.length,
+              onUpdate: (a) => {
+                state.roulettePenaltyAngle = a;
+                drawRouletteCanvases();
+              },
+              onComplete: (finalPenAngle) => {
+                state.roulettePenaltyAngle = finalPenAngle;
+                const penIdx = pickIndexAtTopPointer(finalPenAngle, state.penalties.length);
+                state.roulettePenaltyResult = state.penalties[penIdx] || state.penalties[0];
+                state.rouletteSpinning = false;
+                state.rouletteSpinStage = '';
+                sfx.fanfare();
+                launchConfetti(150);
+                renderFull();
+              },
+            });
+          }, 1050);
+        },
+      });
+    }
+
+    // =========================================================================
+    // 7. GAME 2: 💣 폭탄 버튼 누르기 (디지털 악어 룰렛)
+    // =========================================================================
+    function initBombGame() {
+      const active = getActiveParticipants();
+      const total = Math.max(4, state.bombGridSize);
+      const bCount = Math.min(total - 1, Math.max(1, state.bombCount));
+
+      const bombSet = new Set();
+      while (bombSet.size < bCount) {
+        bombSet.add(Math.floor(Math.random() * total));
+      }
+
+      state.bombCells = Array.from({ length: total }, (_, idx) => ({
+        idx,
+        hasBomb: bombSet.has(idx),
+        opened: false,
+        openedBy: '',
+      }));
+      state.bombTurnOrder = active.map((p) => p.id);
+      state.bombTurnIdx = 0;
+      state.bombVictims = [];
+    }
+
+    function pressBombCell(idx) {
+      const cell = state.bombCells[idx];
+      if (!cell || cell.opened) return;
+      const remBombs = state.bombCells.filter((c) => c.hasBomb && !c.opened).length;
+      if (remBombs <= 0) return;
+
+      const order = state.bombTurnOrder.length ? state.bombTurnOrder : getActiveParticipants().map((p) => p.id);
+      const curPid = order.length ? order[state.bombTurnIdx % order.length] : null;
+      const curPlayer = state.participants.find((p) => p.id === curPid) || { id: 'guest', name: '참가자', avatar: makeInitialAvatar('?', '#ff2e93') };
+
+      cell.opened = true;
+      cell.openedBy = curPlayer.name;
+
+      if (cell.hasBomb) {
+        sfx.boom();
+        state.bombVictims.push({
+          id: curPlayer.id,
+          name: curPlayer.name,
+          avatar: curPlayer.avatar,
+          cellIdx: idx + 1,
+        });
+
+        // 붉은 폭발 플래시 연출
+        const overlay = document.getElementById('bomb-flash-overlay');
+        if (overlay) {
+          overlay.classList.remove('hidden', 'bomb-flash');
+          void overlay.offsetWidth;
+          overlay.classList.add('bomb-flash');
+          setTimeout(() => overlay.classList.add('hidden'), 700);
+        }
+
+        state.bombTurnIdx++;
+        renderFull();
+
+        // 보드 흔들림 연출
+        const board = document.getElementById('bomb-board-card');
+        if (board) {
+          board.classList.remove('animate-shake');
+          void board.offsetWidth;
+          board.classList.add('animate-shake');
+        }
+        showToast(`💥 쾅!! ${curPlayer.name}님이 ${idx + 1}번 폭탄에 당첨되었습니다!!`, 'error');
+      } else {
+        sfx.safe();
+        state.bombTurnIdx++;
+        renderFull();
+      }
+    }
+
+    // =========================================================================
+    // 8. GAME 3: 🐴 아바타 폭주 경마 (다양한 탈것 + 화려한 임팩트 대역전 레이스)
+    // =========================================================================
+    function initRaceGame(shuffleVehicles = true) {
+      if (state.raceRafId) {
+        cancelAnimationFrame(state.raceRafId);
+        state.raceRafId = null;
+      }
+      const active = getActiveParticipants();
+      const vehiclePool = [...RACE_VEHICLES];
+      if (shuffleVehicles) {
+        for (let i = vehiclePool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [vehiclePool[i], vehiclePool[j]] = [vehiclePool[j], vehiclePool[i]];
+        }
+      }
+
+      state.racers = active.map((p, i) => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        color: WHEEL_PALETTE[i % WHEEL_PALETTE.length],
+        vehicle: vehiclePool[i % vehiclePool.length],
+        pos: 0, // 0 ~ 100
+        baseSpeed: 0.082 + Math.random() * 0.024,
+        status: '', // '' | 'boost' | 'slip' | 'turtle' | 'rocket'
+        statusTimer: 0,
+        finishRank: 0,
+      }));
+      state.raceStatus = 'ready';
+      state.raceFinishedOrder = [];
+      state.raceCommentary = '출발 버튼을 누르면 개성 만점 탈것에 올라탄 아바타들이 대역전 경주를 시작합니다!';
+    }
+
+    function showRaceImpactPopup(racerId, text, styleClass) {
+      const lane = document.getElementById(`racer-lane-${racerId}`);
+      if (!lane) return;
+      const old = lane.querySelector('.impact-banner');
+      if (old) old.remove();
+      const el = document.createElement('div');
+      el.className = `impact-banner pointer-events-none absolute left-1/2 top-1/2 z-30 px-4 py-1 rounded-full font-black text-xs sm:text-sm whitespace-nowrap shadow-2xl border-2 ${styleClass}`;
+      el.textContent = text;
+      lane.appendChild(el);
+      setTimeout(() => el.remove(), 1200);
+    }
+
+    function startAvatarRace() {
+      if (state.raceStatus === 'running') return;
+      if (getActiveParticipants().length < 2) {
+        showToast('경마를 시작하려면 최소 2명 이상의 참가자가 필요합니다!', 'warn');
+        return;
+      }
+      if (state.racers.length === 0 || state.raceStatus === 'finished') {
+        initRaceGame(false);
+      } else {
+        state.racers.forEach((r) => {
+          r.pos = 0;
+          r.status = '';
+          r.statusTimer = 0;
+          r.finishRank = 0;
+        });
+        state.raceFinishedOrder = [];
+      }
+      state.raceStatus = 'running';
+      state.raceCommentary = '🔫 탕!! 각자의 탈것에 시동을 걸고 전원 폭주 출발했습니다!!';
+      sfx.startGun();
+      renderFull();
+
+      let lastTime = performance.now();
+      let nextEventAt = lastTime + 850;
+
+      function tickRace(now) {
+        const dt = Math.min(40, now - lastTime);
+        lastTime = now;
+
+        const unfinished = state.racers.filter((r) => r.finishRank === 0);
+
+        // 랜덤 돌발 이벤트 발생 (0.7~1.15초마다 화려한 임팩트 연출!)
+        if (now >= nextEventAt && unfinished.length >= 2) {
+          nextEventAt = now + 700 + Math.random() * 480;
+          const sortedNow = [...unfinished].sort((a, b) => b.pos - a.pos);
+          const leader = sortedNow[0];
+          const trailer = sortedNow[sortedNow.length - 1];
+          const roll = Math.random();
+
+          if (roll < 0.30 && trailer.pos < 88) {
+            // 하위권 역전 로켓!
+            trailer.status = 'rocket';
+            trailer.statusTimer = 1500;
+            state.raceCommentary = `🚀 ${trailer.name}님 [${trailer.vehicle.name}] 초음속 역전 로켓 발동!!`;
+            showRaceImpactPopup(trailer.id, '🚀 초음속 역전 로켓!!', 'bg-gradient-to-r from-gold to-sideA text-bgDark border-white');
+            sfx.boost();
+          } else if (roll < 0.58 && leader.pos > 14 && leader.pos < 92) {
+            // 선두권 바나나 미끄러짐!
+            leader.status = 'slip';
+            leader.statusTimer = 1350;
+            state.raceCommentary = `🍌 앗! 선두 ${leader.name}님이 바나나 껍질을 밟고 빙글빙글 미끄러집니다!!`;
+            showRaceImpactPopup(leader.id, '🍌 바나나 껍질 꽈당!! 💫', 'bg-yellow-400 text-bgDark border-red-500');
+            sfx.slip();
+          } else if (roll < 0.80) {
+            const pick = unfinished[Math.floor(Math.random() * unfinished.length)];
+            pick.status = 'boost';
+            pick.statusTimer = 1200;
+            state.raceCommentary = `⚡ ${pick.name}님 네온 니트로 부스터 점화!! 무섭게 질주합니다!`;
+            showRaceImpactPopup(pick.id, '⚡ 니트로 부스터 ON!!', 'bg-sideB text-bgDark border-white');
+            sfx.boost();
+          } else {
+            const pick = unfinished[Math.floor(Math.random() * unfinished.length)];
+            pick.status = 'turtle';
+            pick.statusTimer = 1250;
+            state.raceCommentary = `🐢 ${pick.name}님 거북이 저주 발동! 엔진이 뚝 떨어졌습니다!`;
+            showRaceImpactPopup(pick.id, '🐢 거북이 저주... 느려짐!', 'bg-emerald/90 text-bgDark border-white');
+            sfx.slip();
+          }
+          const commEl = document.getElementById('race-commentary-text');
+          if (commEl) commEl.textContent = state.raceCommentary;
+        }
+
+        // 각 아바타 + 탈것 위치 이동 & 화려한 상태 클래스/이펙트 갱신
+        for (const r of state.racers) {
+          if (r.finishRank > 0) continue;
+          if (r.statusTimer > 0) {
+            r.statusTimer -= dt;
+            if (r.statusTimer <= 0) { r.statusTimer = 0; r.status = ''; }
+          }
+
+          let mult = 0.72 + Math.random() * 0.62;
+          if (r.status === 'boost') mult = 2.05;
+          else if (r.status === 'rocket') mult = 2.55;
+          else if (r.status === 'slip') mult = -0.22;
+          else if (r.status === 'turtle') mult = 0.24;
+
+          r.pos = Math.max(0, Math.min(100, r.pos + r.baseSpeed * mult * (dt / 16.6)));
+
+          if (r.pos >= 100) {
+            r.pos = 100;
+            r.status = '';
+            state.raceFinishedOrder.push(r);
+            r.finishRank = state.raceFinishedOrder.length;
+            if (r.finishRank === 1) {
+              state.raceCommentary = `🏁 1등 골인!! ${r.name}님의 [${r.vehicle.name}] 가장 먼저 결승선 통과!!`;
+              const commEl = document.getElementById('race-commentary-text');
+              if (commEl) commEl.textContent = state.raceCommentary;
+              sfx.fanfare();
+            }
+          }
+
+          // DOM 직접 업데이트 (60fps 부드러운 애니메이션 + 화려한 임팩트)
+          const avatarWrap = document.getElementById(`racer-token-${r.id}`);
+          const visualWrap = document.getElementById(`racer-visual-${r.id}`);
+          const trailBar = document.getElementById(`racer-trail-${r.id}`);
+          const badgeEl = document.getElementById(`racer-status-${r.id}`);
+          const flameEl = document.getElementById(`racer-flame-${r.id}`);
+          const laneEl = document.getElementById(`racer-lane-${r.id}`);
+
+          if (avatarWrap) avatarWrap.style.left = `calc(${r.pos}% - ${r.pos * 0.68}px)`;
+          if (trailBar) {
+            trailBar.style.width = `${r.pos}%`;
+            if (r.status === 'rocket') trailBar.style.background = 'linear-gradient(90deg, #ff2e93, #ffd166)';
+            else if (r.status === 'boost') trailBar.style.background = 'linear-gradient(90deg, #00f0ff, #38bdf8)';
+            else if (r.status === 'slip') trailBar.style.background = '#facc15';
+            else trailBar.style.background = r.color;
+          }
+          if (visualWrap) {
+            const animCls = r.finishRank > 0
+              ? ''
+              : (r.status === 'rocket' ? 'racer-rocket'
+                : (r.status === 'boost' ? 'racer-boost'
+                  : (r.status === 'slip' ? 'racer-slip'
+                    : (r.status === 'turtle' ? 'racer-turtle' : 'racer-running'))));
+            visualWrap.className = `relative flex items-end ${animCls}`;
+          }
+          if (flameEl) {
+            if (r.status === 'rocket') {
+              flameEl.innerHTML = '🔥🔥';
+              flameEl.className = 'flame-fx text-lg sm:text-xl -mr-2 select-none';
+            } else if (r.status === 'boost') {
+              flameEl.innerHTML = '⚡💨';
+              flameEl.className = 'flame-fx text-base sm:text-lg -mr-2 select-none';
+            } else if (r.status === 'slip') {
+              flameEl.innerHTML = '🍌💫';
+              flameEl.className = 'text-base sm:text-lg -mr-1 select-none animate-bounce';
+            } else if (r.status === 'turtle') {
+              flameEl.innerHTML = '🐢💧';
+              flameEl.className = 'text-sm sm:text-base -mr-1 select-none';
+            } else {
+              flameEl.innerHTML = '';
+              flameEl.className = 'hidden';
+            }
+          }
+          if (laneEl) {
+            laneEl.classList.remove('lane-fx-boost', 'lane-fx-rocket', 'lane-fx-slip', 'lane-fx-turtle');
+            if (r.status === 'boost') laneEl.classList.add('lane-fx-boost');
+            else if (r.status === 'rocket') laneEl.classList.add('lane-fx-rocket');
+            else if (r.status === 'slip') laneEl.classList.add('lane-fx-slip');
+            else if (r.status === 'turtle') laneEl.classList.add('lane-fx-turtle');
+          }
+          if (badgeEl) {
+            const icon = r.finishRank > 0
+              ? (r.finishRank === 1 ? '🥇' : `${r.finishRank}위`)
+              : (r.status === 'boost' ? '⚡' : (r.status === 'rocket' ? '🚀' : (r.status === 'slip' ? '🍌' : (r.status === 'turtle' ? '🐢' : ''))));
+            badgeEl.textContent = icon;
+          }
+        }
+
+        // 전원 완주 시 종료
+        const stillRunning = state.racers.filter((r) => r.finishRank === 0);
+        if (stillRunning.length === 0) {
+          state.raceStatus = 'finished';
+          state.raceRafId = null;
+          launchConfetti(160);
+          renderFull();
+          return;
+        }
+
+        state.raceRafId = requestAnimationFrame(tickRace);
+      }
+
+      state.raceRafId = requestAnimationFrame(tickRace);
+    }
+
+    // =========================================================================
+    // 9. View Renderers
+    // =========================================================================
+    function renderHeader() {
+      const activeCount = getActiveParticipants().length;
+      return `
+        <header class="sticky top-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-3">
+          <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button onclick="window.__luck.goMenu()" class="text-base sm:text-lg font-black text-white hover:text-gold transition">🎲 번외 · 복불복 게임 모음</button>
+              ${state.isRoomLinked
+                ? `<span class="px-2.5 py-1 rounded-lg bg-emerald/20 border border-emerald/40 text-emerald font-black text-xs">🔗 ROOM ${escapeHtml(state.roomCode)} 연동됨</span>`
+                : `<span class="px-2.5 py-1 rounded-lg bg-gold/20 border border-gold/40 text-gold font-black text-xs">⚡ 단독 실행 모드</span>`}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${state.view !== 'menu' ? `<button onclick="window.__luck.goMenu()" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">📋 복불복 메뉴</button>` : ''}
+              <button onclick="window.__luck.openPlayers()" class="px-3.5 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">👥 참가자 (${activeCount}명)</button>
+              <button onclick="window.__luck.goHub()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🏠 메인 허브로</button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderMenuView() {
+      const active = getActiveParticipants();
+      const savedRoom = localStorage.getItem(LS_HOST_ROOM) || '';
+      return `
+        <div class="max-w-6xl mx-auto space-y-6 py-2">
+          <div class="text-center space-y-2">
+            <span class="px-4 py-1.5 rounded-full bg-sideA/20 border border-sideA/50 text-pink-200 text-xs font-black tracking-widest">SIDE GAMES · DRINKING & LUCK</span>
+            <h1 class="text-3xl sm:text-5xl font-black text-white">🎲 번외 복불복 게임 모음</h1>
+            <p class="text-sm sm:text-base text-slate-300">중간중간 술게임 · 벌칙 당첨자 뽑기! 원하는 복불복 게임을 눌러 바로 시작하세요.</p>
+          </div>
+
+          <!-- 3개 복불복 게임 선택 카드 -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- 1. 네온 룰렛 -->
+            <button onclick="window.__luck.openGame('roulette')" class="group text-left neon-card rounded-3xl p-6 border-2 border-gold/40 hover:border-gold hover:-translate-y-1 transition flex flex-col justify-between space-y-5">
+              <div class="space-y-3">
+                <div class="w-16 h-16 rounded-2xl bg-gold/20 border border-gold/50 flex items-center justify-center text-4xl shadow-lg group-hover:scale-110 transition">🎡</div>
+                <div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-black">GAME 1 · 1단 / 2단 전환</span>
+                  <h2 class="text-2xl font-black text-white mt-1">네온 얼굴 룰렛</h2>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  참가자 <b>얼굴 사진이 들어간 1단 단독 룰렛</b>은 물론, <b>얼굴 + 벌칙 2단 동시 룰렛</b>까지 버튼 한 번으로 전환해 돌릴 수 있습니다!
+                </p>
+              </div>
+              <div class="w-full py-3 rounded-2xl bg-gold text-bgDark font-black text-center text-sm group-hover:brightness-110 transition">
+                🎡 룰렛 돌리러 가기 →
+              </div>
+            </button>
+
+            <!-- 2. 폭탄 버튼 누르기 -->
+            <button onclick="window.__luck.openGame('bomb')" class="group text-left neon-card rounded-3xl p-6 border-2 border-sideA/40 hover:border-sideA hover:-translate-y-1 transition flex flex-col justify-between space-y-5">
+              <div class="space-y-3">
+                <div class="w-16 h-16 rounded-2xl bg-sideA/20 border border-sideA/50 flex items-center justify-center text-4xl shadow-lg group-hover:scale-110 transition">💣</div>
+                <div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-sideA/20 text-pink-200 text-[10px] font-black">GAME 2 · 디지털 악어 룰렛</span>
+                  <h2 class="text-2xl font-black text-white mt-1">폭탄 버튼 누르기</h2>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  12~25개 버튼 속에 숨겨진 폭탄! 돌아가며 하나씩 누를수록 심장 박동이 빨라지고, <b>폭탄을 누른 순간 화면이 터집니다!</b>
+                </p>
+              </div>
+              <div class="w-full py-3 rounded-2xl bg-sideA text-white font-black text-center text-sm group-hover:brightness-110 transition">
+                💣 폭탄 게임 시작하기 →
+              </div>
+            </button>
+
+            <!-- 3. 아바타 폭주 경마 -->
+            <button onclick="window.__luck.openGame('race')" class="group text-left neon-card rounded-3xl p-6 border-2 border-emerald/40 hover:border-emerald hover:-translate-y-1 transition flex flex-col justify-between space-y-5">
+              <div class="space-y-3">
+                <div class="w-16 h-16 rounded-2xl bg-emerald/20 border border-emerald/50 flex items-center justify-center text-4xl shadow-lg group-hover:scale-110 transition">🐴</div>
+                <div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald/20 text-emerald text-[10px] font-black">GAME 3 · 대역전 레이스</span>
+                  <h2 class="text-2xl font-black text-white mt-1">아바타 폭주 경마</h2>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  참가자 얼굴 아바타가 동시에 질주! <b>⚡부스터 · 🍌바나나 · 🚀역전 로켓</b>이 터지는 박진감 넘치는 1등/꼴찌 뽑기!
+                </p>
+              </div>
+              <div class="w-full py-3 rounded-2xl bg-emerald text-bgDark font-black text-center text-sm group-hover:brightness-110 transition">
+                🐴 경마장 입장하기 →
+              </div>
+            </button>
+          </div>
+
+          <!-- 하단 현재 참여 멤버 바 & 기존 방 빠른 연결 -->
+          <div class="neon-card rounded-3xl p-5 border border-white/10 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm sm:text-base font-black text-white">👥 현재 복불복 참여 멤버 (${active.length}명)</h3>
+                <p class="text-xs text-slate-400">기존 1~5번 게임 방 코드를 입력하면 실제 참가자 얼굴 사진이 그대로 연동됩니다.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="quick-room-code" value="${escapeHtml(state.roomCode || savedRoom)}" maxlength="6" placeholder="방 코드"
+                  class="w-24 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-black uppercase tracking-widest text-center text-xs focus:outline-none focus:border-sideB" />
+                <button onclick="window.__luck.connectQuickRoom()" class="px-3.5 py-2 rounded-xl bg-sideB text-bgDark font-black text-xs hover:brightness-110 transition">🔗 방 불러오기</button>
+                <button onclick="window.__luck.openPlayers()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition">✏️ 멤버 편집</button>
+              </div>
+            </div>
+            <div class="flex gap-2.5 overflow-x-auto pb-1">
+              ${active.map((p) => `
+                <div class="shrink-0 flex items-center gap-2 bg-slate-900/85 px-3 py-2 rounded-2xl border border-white/10">
+                  <img src="${p.avatar}" class="w-8 h-8 rounded-full object-cover border border-gold/60" />
+                  <span class="text-xs font-black text-white">${escapeHtml(p.name)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRouletteView() {
+      const pool = getRoulettePool();
+      const isDouble = state.rouletteMode === 'double';
+      const stage = state.rouletteSpinStage;
+      const spinBtnLabel = !state.rouletteSpinning
+        ? (isDouble ? '🎡 2단 룰렛 돌리기 (1단계 얼굴 → 2단계 벌칙!!)' : '🎡 얼굴 룰렛 돌리기!!')
+        : (stage === 'person'
+            ? '🎡 1단계: 벌칙 당첨자 뽑는 중...'
+            : (stage === 'pause'
+                ? '🔥 당첨자 확정! 잠시 후 벌칙 룰렛 출발...'
+                : '🍻 2단계: 운명의 벌칙 돌아가는 중...'));
+
+      return `
+        <div class="max-w-6xl mx-auto space-y-5">
+          <!-- 상단 모드 전환 & 옵션 바 -->
+          <div class="neon-card rounded-3xl p-4 sm:p-5 border border-gold/30 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="window.__luck.setRouletteMode('single')" ${state.rouletteSpinning ? 'disabled' : ''}
+                class="px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition ${!isDouble ? 'bg-gold text-bgDark glow-gold' : 'bg-slate-900 text-slate-300 border border-white/10 hover:border-gold/50'}">
+                👤 얼굴 룰렛 단독 (1단)
+              </button>
+              <button onclick="window.__luck.setRouletteMode('double')" ${state.rouletteSpinning ? 'disabled' : ''}
+                class="px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition ${isDouble ? 'bg-sideA text-white glow-a' : 'bg-slate-900 text-slate-300 border border-white/10 hover:border-sideA/50'}">
+                👤→🍻 얼굴 후 벌칙 순차 (2단)
+              </button>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/80 border border-white/10 text-xs font-bold text-slate-200 cursor-pointer">
+                <input type="checkbox" ${state.rouletteExcludePicked ? 'checked' : ''} onchange="window.__luck.toggleExcludePicked(this.checked)" class="accent-gold w-4 h-4" />
+                당첨자 다음 판 제외 (${pool.length}명 남음)
+              </label>
+              ${state.roulettePickedIds.length > 0 ? `<button onclick="window.__luck.resetPicked()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-gold">🔄 전원 복구</button>` : ''}
+              ${isDouble ? `<button onclick="window.__luck.openPenaltyEditor()" class="px-3.5 py-2 rounded-xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-xs font-black text-pink-200 transition">✏️ 벌칙 수정</button>` : ''}
+            </div>
+          </div>
+
+          <!-- 당첨 결과 배너 (1단계 확정 시 즉시 등장 -> 2단계 벌칙 확정 시 업데이트) -->
+          ${state.rouletteWinner ? `
+            <div class="animate-pop neon-card rounded-3xl p-4 sm:p-6 border-2 ${state.roulettePenaltyResult || !isDouble ? 'border-gold glow-gold' : 'border-sideA glow-a'} text-center flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+              <img src="${state.rouletteWinner.avatar}" class="w-16 h-16 sm:w-24 sm:h-24 rounded-full object-cover border-4 border-gold shadow-2xl" />
+              <div class="space-y-1 text-center sm:text-left">
+                <div class="text-xs font-black text-gold tracking-widest">
+                  ${isDouble && !state.roulettePenaltyResult ? '🔥 STEP 1 확정 · 이제 벌칙을 뽑습니다!' : '🎉 ROULETTE WINNER!'}
+                </div>
+                <div class="text-2xl sm:text-4xl font-black text-white">
+                  <span class="text-gold">${escapeHtml(state.rouletteWinner.name)}</span>님 당첨!!
+                </div>
+                ${isDouble ? (state.roulettePenaltyResult ? `
+                  <div class="inline-block mt-1 px-4 py-1.5 rounded-2xl bg-sideA/25 border border-sideA text-pink-100 text-base sm:text-xl font-black">
+                    👉 벌칙/미션: ${escapeHtml(state.roulettePenaltyResult)}
+                  </div>
+                ` : `
+                  <div class="inline-block mt-1 px-4 py-1.5 rounded-2xl bg-sideA/20 border border-sideA/60 text-pink-200 text-sm sm:text-base font-black animate-pulse">
+                    🍻 운명의 벌칙 룰렛 돌아가는 중... 두근두근!
+                  </div>
+                `) : ''}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- 룰렛 휠 영역 (2단 모드는 항상 가로 방향으로 나란히 배치!) -->
+          <div class="grid ${isDouble ? 'grid-cols-2 gap-3 sm:gap-6' : 'grid-cols-1 max-w-xl mx-auto'} items-stretch">
+            <!-- 1번 휠: 참가자 얼굴 룰렛 -->
+            <div class="neon-card rounded-3xl p-3 sm:p-6 border-2 transition flex flex-col items-center justify-center space-y-2 sm:space-y-3 ${stage === 'person' ? 'border-gold glow-gold' : 'border-gold/30'}">
+              <div class="text-xs sm:text-sm font-black text-gold text-center">
+                ${isDouble ? '① WHO? 벌칙 당첨자' : '👤 WHO? 참가자 얼굴 룰렛'} (${pool.length}명)
+              </div>
+              <div class="relative w-full max-w-[400px] aspect-square flex items-center justify-center">
+                <!-- 상단 12시 포인터 -->
+                <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
+                  <svg class="w-6 h-6 sm:w-9 sm:h-9" viewBox="0 0 36 36"><polygon points="18,34 4,4 32,4" fill="#ffd166" stroke="#0b0e1d" stroke-width="3"/></svg>
+                </div>
+                <canvas id="roulette-person-canvas" class="w-full h-full"></canvas>
+              </div>
+            </div>
+
+            ${isDouble ? `
+              <!-- 2번 휠: 벌칙/미션 룰렛 -->
+              <div class="neon-card rounded-3xl p-3 sm:p-6 border-2 transition flex flex-col items-center justify-center space-y-2 sm:space-y-3 ${stage === 'penalty' || stage === 'pause' ? 'border-sideA glow-a' : 'border-sideA/35'}">
+                <div class="w-full flex items-center justify-between gap-2">
+                  <div class="text-xs sm:text-sm font-black text-pink-300">
+                    ② WHAT? 운명의 벌칙 (${state.penalties.length}개)
+                  </div>
+                  <button onclick="window.__luck.openPenaltyEditor()" ${state.rouletteSpinning ? 'disabled' : ''}
+                    class="px-2.5 py-1 rounded-xl bg-sideA/25 hover:bg-sideA/40 disabled:opacity-40 border border-sideA/60 text-[11px] font-black text-pink-100 transition shrink-0">
+                    ✏️ 일괄 수정
+                  </button>
+                </div>
+                <div class="relative w-full max-w-[400px] aspect-square flex items-center justify-center">
+                  <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
+                    <svg class="w-6 h-6 sm:w-9 sm:h-9" viewBox="0 0 36 36"><polygon points="18,34 4,4 32,4" fill="#ff2e93" stroke="#0b0e1d" stroke-width="3"/></svg>
+                  </div>
+                  <canvas id="roulette-penalty-canvas" class="w-full h-full"></canvas>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 돌리기 메인 버튼 -->
+          <div class="flex justify-center pt-1">
+            <button onclick="window.__luck.spinRoulette()" ${state.rouletteSpinning ? 'disabled' : ''}
+              class="px-8 sm:px-12 py-4 sm:py-5 rounded-3xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 active:scale-95 disabled:opacity-70 text-bgDark font-black text-base sm:text-2xl shadow-2xl glow-gold transition">
+              ${spinBtnLabel}
+            </button>
+          </div>
+
+          ${isDouble ? `
+            <!-- 🍻 2단 벌칙 내용 직접 지정 & 빠른 편집 패널 -->
+            <div class="neon-card rounded-3xl p-4 sm:p-5 border border-sideA/35 space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm sm:text-base font-black text-pink-200">🍻 벌칙/미션 내용 직접 지정 (${state.penalties.length}개)</h3>
+                  <p class="text-[11px] text-slate-400">원하는 벌칙을 입력해 바로 추가하거나 ✕ 버튼으로 삭제하세요. (실시간 반영 & 자동 저장)</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button onclick="window.__luck.applyPenaltyPreset('drink')" ${state.rouletteSpinning ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-200 transition">🍻 술게임 기본</button>
+                  <button onclick="window.__luck.applyPenaltyPreset('mild')" ${state.rouletteSpinning ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-200 transition">🎲 예능·순한맛</button>
+                  <button onclick="window.__luck.openPenaltyEditor()" ${state.rouletteSpinning ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-[11px] font-black text-pink-200 transition">📝 한꺼번에 편집</button>
+                </div>
+              </div>
+
+              <!-- 새 벌칙 직접 입력 바 -->
+              <div class="flex gap-2">
+                <input id="quick-penalty-input" maxlength="24" placeholder="원하는 벌칙이나 미션을 입력하세요 (예: 소맥 원샷, 커피 쏘기, 노래 1소절)"
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__luck.addPenaltyItem(); }"
+                  ${state.rouletteSpinning ? 'disabled' : ''}
+                  class="flex-1 px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideA" />
+                <button onclick="window.__luck.addPenaltyItem()" ${state.rouletteSpinning ? 'disabled' : ''}
+                  class="px-5 py-2.5 rounded-2xl bg-sideA hover:brightness-110 disabled:opacity-40 text-white font-black text-xs sm:text-sm shrink-0 shadow-lg transition">
+                  ➕ 추가
+                </button>
+              </div>
+
+              <!-- 현재 벌칙 항목 칩 목록 -->
+              <div class="flex flex-wrap gap-2">
+                ${state.penalties.map((item, idx) => `
+                  <div class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-xl bg-slate-900/90 border border-white/15 text-xs font-bold text-white">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${WHEEL_PALETTE[idx % WHEEL_PALETTE.length]}"></span>
+                    <span>${escapeHtml(item)}</span>
+                    <button onclick="window.__luck.removePenaltyItem(${idx})" ${state.rouletteSpinning ? 'disabled' : ''} title="삭제"
+                      class="w-5 h-5 rounded-lg bg-white/10 hover:bg-sideA text-[10px] font-black text-slate-300 hover:text-white flex items-center justify-center transition">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderBombView() {
+      const order = state.bombTurnOrder.length ? state.bombTurnOrder : getActiveParticipants().map((p) => p.id);
+      const curPid = order.length ? order[state.bombTurnIdx % order.length] : null;
+      const curPlayer = state.participants.find((p) => p.id === curPid);
+      const remBombs = state.bombCells.filter((c) => c.hasBomb && !c.opened).length;
+      const remCells = state.bombCells.filter((c) => !c.opened).length;
+      const gridCols = state.bombGridSize === 25 ? 'grid-cols-5' : (state.bombGridSize === 12 ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-4 sm:grid-cols-5');
+
+      return `
+        <div class="max-w-5xl mx-auto space-y-5">
+          <!-- 상단 설정 바 -->
+          <div class="neon-card rounded-3xl p-4 sm:p-5 border border-sideA/35 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-1.5 text-xs font-black text-slate-300">
+                <span>버튼 수:</span>
+                ${[12, 16, 20, 25].map((n) => `
+                  <button onclick="window.__luck.setBombSize(${n})" class="px-2.5 py-1.5 rounded-xl font-black transition ${state.bombGridSize === n ? 'bg-sideB text-bgDark' : 'bg-slate-900 text-slate-400 border border-white/10'}">${n}개</button>
+                `).join('')}
+              </div>
+              <div class="flex items-center gap-1.5 text-xs font-black text-slate-300">
+                <span>💣 폭탄:</span>
+                ${[1, 2, 3, 4, 5].map((b) => `
+                  <button onclick="window.__luck.setBombCount(${b})" class="px-2.5 py-1.5 rounded-xl font-black transition ${state.bombCount === b ? 'bg-sideA text-white' : 'bg-slate-900 text-slate-400 border border-white/10'}">${b}개</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="window.__luck.shuffleBombTurn()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">🔀 순서 섞기</button>
+              <button onclick="window.__luck.resetBomb()" class="px-4 py-2 rounded-xl bg-emerald text-bgDark text-xs font-black hover:brightness-110 transition">🔄 새 판 시작</button>
+            </div>
+          </div>
+
+          <!-- 현재 차례 & 폭발 상태 배너 -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+            <div class="md:col-span-7 neon-card rounded-3xl p-4 sm:p-5 border border-gold/40 flex items-center justify-between gap-3">
+              ${remBombs > 0 && curPlayer ? `
+                <div class="flex items-center gap-3">
+                  <img src="${curPlayer.avatar}" class="w-14 h-14 rounded-2xl object-cover border-2 border-gold shadow-lg" />
+                  <div>
+                    <div class="text-[11px] font-black text-gold">NOW TURN · 버튼 1개를 누르세요!</div>
+                    <div class="text-2xl font-black text-white">${escapeHtml(curPlayer.name)}님 차례</div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs font-bold text-slate-400">남은 버튼 / 폭탄</div>
+                  <div class="text-xl font-black text-sideA tabular-nums">${remCells}칸 중 💣${remBombs}개</div>
+                </div>
+              ` : `
+                <div class="w-full text-center py-2 space-y-1">
+                  <div class="text-2xl font-black text-sideA">💥 모든 폭탄이 터졌습니다!!</div>
+                  <div class="text-xs text-slate-300">[🔄 새 판 시작]을 눌러 다음 술게임을 이어가세요!</div>
+                </div>
+              `}
+            </div>
+
+            <div class="md:col-span-5 neon-card rounded-3xl p-4 border ${state.bombVictims.length ? 'border-sideA glow-a' : 'border-white/10'} flex flex-col justify-center">
+              <div class="text-xs font-black text-pink-300 mb-1.5">💀 폭탄 당첨자 (${state.bombVictims.length}명)</div>
+              ${state.bombVictims.length ? `
+                <div class="flex flex-wrap gap-2">
+                  ${state.bombVictims.map((v) => `
+                    <div class="animate-pop inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sideA text-white text-xs font-black">
+                      <img src="${v.avatar}" class="w-5 h-5 rounded-full object-cover" />
+                      <span>${escapeHtml(v.name)} (#${v.cellIdx})</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="text-xs text-slate-400">아직 아무도 폭탄을 누르지 않았습니다... 긴장감 상승 중 💓</div>`}
+            </div>
+          </div>
+
+          <!-- 폭탄 버튼 그리드 -->
+          <div id="bomb-board-card" class="neon-card rounded-3xl p-4 sm:p-6 border border-white/15">
+            <div class="grid ${gridCols} gap-2.5 sm:gap-3.5">
+              ${state.bombCells.map((c) => {
+                if (!c.opened) {
+                  return `
+                    <button onclick="window.__luck.pressBomb(${c.idx})" ${remBombs <= 0 ? 'disabled' : ''}
+                      class="aspect-[4/3] rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 active:scale-95 disabled:opacity-50 border-2 border-sideB/40 hover:border-gold shadow-lg flex flex-col items-center justify-center gap-1 transition">
+                      <span class="text-2xl sm:text-3xl font-black text-white tabular-nums">${c.idx + 1}</span>
+                      <span class="text-[10px] font-bold text-sideB">TOUCH</span>
+                    </button>
+                  `;
+                }
+                if (c.hasBomb) {
+                  return `
+                    <div class="animate-pop aspect-[4/3] rounded-2xl bg-sideA border-2 border-white shadow-2xl glow-a flex flex-col items-center justify-center p-1 text-center">
+                      <span class="text-3xl sm:text-4xl">💥</span>
+                      <span class="text-xs font-black text-white truncate w-full">${escapeHtml(c.openedBy)}</span>
+                    </div>
+                  `;
+                }
+                return `
+                  <div class="aspect-[4/3] rounded-2xl bg-emerald/15 border border-emerald/40 flex flex-col items-center justify-center p-1 text-center opacity-75">
+                    <span class="text-lg sm:text-xl font-black text-emerald">✓ SAFE</span>
+                    <span class="text-[10px] font-bold text-slate-300 truncate w-full">${escapeHtml(c.openedBy)}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRaceView() {
+      const isLastRule = state.raceRule === 'last';
+      const firstWinner = state.raceFinishedOrder[0];
+      const lastLoser = state.raceFinishedOrder[state.raceFinishedOrder.length - 1];
+
+      return `
+        <div class="max-w-6xl mx-auto space-y-5">
+          <!-- 상단 모드 & 출발 컨트롤 -->
+          <div class="neon-card rounded-3xl p-4 sm:p-5 border border-emerald/35 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="window.__luck.setRaceRule('last')" ${state.raceStatus === 'running' ? 'disabled' : ''}
+                class="px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition ${isLastRule ? 'bg-sideA text-white glow-a' : 'bg-slate-900 text-slate-300 border border-white/10'}">
+                💀 꼴찌 당첨 (원샷 벌칙)
+              </button>
+              <button onclick="window.__luck.setRaceRule('first')" ${state.raceStatus === 'running' ? 'disabled' : ''}
+                class="px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition ${!isLastRule ? 'bg-gold text-bgDark glow-gold' : 'bg-slate-900 text-slate-300 border border-white/10'}">
+                🏆 1등 당첨 (상품 / 지목권)
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="window.__luck.resetRace()" ${state.raceStatus === 'running' ? 'disabled' : ''}
+                class="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-black text-white transition">🎲 탈것 다시 뽑기</button>
+              <button onclick="window.__luck.startRace()" ${state.raceStatus === 'running' ? 'disabled' : ''}
+                class="px-7 py-2.5 rounded-2xl bg-emerald hover:brightness-110 disabled:opacity-50 text-bgDark font-black text-sm sm:text-base shadow-xl glow-emerald transition">
+                ${state.raceStatus === 'running' ? '🏎️ 폭주 질주 중!!' : '🔫 출발!! (START)'}
+              </button>
+            </div>
+          </div>
+
+          <!-- 실시간 중계 캐스터 바 -->
+          <div class="neon-card rounded-2xl px-5 py-3.5 border border-gold/40 text-center">
+            <div id="race-commentary-text" class="text-sm sm:text-lg font-black text-gold">${escapeHtml(state.raceCommentary)}</div>
+          </div>
+
+          <!-- 결승 최종 결과 배너 -->
+          ${state.raceStatus === 'finished' && firstWinner && lastLoser ? `
+            <div class="animate-pop grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="neon-card rounded-3xl p-5 border-2 ${!isLastRule ? 'border-gold glow-gold bg-gold/15' : 'border-emerald/50'} flex items-center gap-4">
+                <img src="${firstWinner.avatar}" class="w-16 h-16 rounded-full object-cover border-4 border-gold shadow-xl" />
+                <div>
+                  <div class="text-xs font-black text-gold">🥇 1등 완주 · ${escapeHtml(firstWinner.vehicle?.name || '')} ${!isLastRule ? '· 최종 당첨!!' : '· 여유롭게 생존!'}</div>
+                  <div class="text-2xl font-black text-white">${escapeHtml(firstWinner.name)}</div>
+                </div>
+              </div>
+              <div class="neon-card rounded-3xl p-5 border-2 ${isLastRule ? 'border-sideA glow-a bg-sideA/20' : 'border-white/15'} flex items-center gap-4">
+                <img src="${lastLoser.avatar}" class="w-16 h-16 rounded-full object-cover border-4 border-sideA shadow-xl" />
+                <div>
+                  <div class="text-xs font-black text-pink-200">💀 최하위 꼴찌 · ${escapeHtml(lastLoser.vehicle?.name || '')} ${isLastRule ? '· 벌칙 당첨!! 🍻' : ''}</div>
+                  <div class="text-2xl font-black text-white">${escapeHtml(lastLoser.name)}</div>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- 경마 트랙 (탈것 위에 얼굴 아바타가 올라타고 질주!) -->
+          <div class="neon-card rounded-3xl p-4 sm:p-6 border border-white/15 space-y-2.5 overflow-hidden">
+            <div class="flex items-center justify-between text-[11px] font-black text-slate-400 px-2">
+              <span>🚦 START</span>
+              <span>⚡ 니트로 부스터 · 🚀 초음속 로켓 · 🍌 바나나 꽈당 · 🐢 거북이 저주!</span>
+              <span class="text-gold">🏁 FINISH</span>
+            </div>
+            <div class="space-y-2.5">
+              ${state.racers.map((r, idx) => {
+                const v = r.vehicle || RACE_VEHICLES[idx % RACE_VEHICLES.length];
+                return `
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-24 sm:w-28 shrink-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-black text-gold w-4">${idx + 1}</span>
+                        <span class="text-xs font-black text-white truncate">${escapeHtml(r.name)}</span>
+                      </div>
+                      <div class="text-[10px] font-bold text-slate-400 pl-5 truncate">${escapeHtml(v.name)}</div>
+                    </div>
+                    <div id="racer-lane-${r.id}" class="relative flex-1 h-16 sm:h-[72px] rounded-2xl bg-slate-950/90 border border-white/10 race-lane-bg overflow-hidden transition-all duration-200">
+                      <!-- 결승선 체크 라인 -->
+                      <div class="absolute right-2.5 top-0 bottom-0 w-2 border-r-2 border-dashed border-gold/70"></div>
+                      <!-- 이동 궤적 네온 바 -->
+                      <div id="racer-trail-${r.id}" class="absolute inset-y-0 left-0 opacity-30 rounded-l-2xl transition-colors" style="width:${r.pos}%; background:${r.color};"></div>
+                      <!-- 탈것 + 올라탄 아바타 토큰 -->
+                      <div id="racer-token-${r.id}" class="absolute bottom-1 z-10 flex items-end" style="left:calc(${r.pos}% - ${r.pos * 0.68}px);">
+                        <span id="racer-flame-${r.id}" class="hidden"></span>
+                        <div id="racer-visual-${r.id}" class="relative flex items-end ${state.raceStatus === 'running' && r.finishRank === 0 ? 'racer-running' : ''}">
+                          <!-- 탈것 위에 올라탄 참가자 얼굴 아바타 -->
+                          <div class="absolute z-20 -top-4 left-1/2 -translate-x-1/2 flex items-center justify-center">
+                            <img src="${r.avatar}" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border-2 border-white shadow-[0_2px_10px_rgba(0,0,0,0.9)]" />
+                            <span id="racer-status-${r.id}" class="absolute -top-2 -right-2.5 text-sm font-black drop-shadow">
+                              ${r.finishRank > 0 ? (r.finishRank === 1 ? '🥇' : `${r.finishRank}위`) : ''}
+                            </span>
+                          </div>
+                          <!-- 탈것 SVG -->
+                          <div class="relative z-10 mt-3">
+                            ${v.svg(r.color)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayersModalBody() {
+      const body = document.getElementById('players-modal-body');
+      if (!body) return;
+      const savedRoom = localStorage.getItem(LS_HOST_ROOM) || '';
+      body.innerHTML = `
+        <div class="bg-slate-900/80 rounded-2xl p-4 border border-sideB/30 space-y-2.5">
+          <div class="text-xs font-black text-sideB">🔗 기존 파티 허브 방 참가자 자동 불러오기</div>
+          <div class="flex gap-2">
+            <input id="modal-room-code-input" value="${escapeHtml(state.roomCode || savedRoom)}" maxlength="6" placeholder="방 코드 (예: AB12)"
+              class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-black uppercase tracking-widest text-center text-sm focus:outline-none focus:border-sideB" />
+            <button onclick="window.__luck.connectModalRoom()" class="px-4 py-2.5 rounded-xl bg-sideB text-bgDark font-black text-xs shrink-0">방 연결</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-gold">➕ 참가자 직접 추가</span>
+            <button onclick="window.__luck.loadDemo10()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-200">🤖 데모 10명 채우기</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="new-member-name" maxlength="10" placeholder="이름 입력 후 추가"
+              class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-gold" />
+            <button onclick="window.__luck.addManualMember()" class="px-4 py-2.5 rounded-xl bg-gold text-bgDark font-black text-xs shrink-0">추가</button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-black text-slate-300">참여 명단 (체크 해제로 이번 판만 잠깐 뺄 수 있어요!)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${state.participants.map((p) => `
+              <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-2xl border ${p.active !== false ? 'border-emerald/40' : 'border-white/5 opacity-50'}">
+                <label class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
+                  <input type="checkbox" ${p.active !== false ? 'checked' : ''} onchange="window.__luck.toggleMemberActive('${p.id}', this.checked)" class="accent-emerald w-4 h-4 shrink-0" />
+                  <img src="${p.avatar}" class="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0" />
+                  <span class="text-xs font-black text-white truncate">${escapeHtml(p.name)}</span>
+                </label>
+                <div class="flex items-center gap-1 shrink-0">
+                  <label class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-200 cursor-pointer" title="얼굴 사진 변경">
+                    📷
+                    <input type="file" accept="image/*" class="hidden" onchange="window.__luck.changeMemberPhoto(event, '${p.id}')" />
+                  </label>
+                  <button onclick="window.__luck.removeManualMember('${p.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs font-black text-slate-400 hover:text-white">✕</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFull() {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      let mainHtml = '';
+      if (state.view === 'roulette') mainHtml = renderRouletteView();
+      else if (state.view === 'bomb') mainHtml = renderBombView();
+      else if (state.view === 'race') mainHtml = renderRaceView();
+      else mainHtml = renderMenuView();
+
+      app.innerHTML = `
+        ${renderHeader()}
+        <main class="flex-1 p-4 sm:p-6 w-full">
+          ${mainHtml}
+        </main>
+      `;
+
+      if (state.view === 'roulette') {
+        requestAnimationFrame(() => drawRouletteCanvases());
+      }
+    }
+
+    // =========================================================================
+    // 10. Event Bindings & Bootstrapping
+    // =========================================================================
+    function bindStaticEvents() {
+      document.getElementById('close-players-btn').onclick = () => closeModal('players-modal');
+      document.getElementById('close-penalty-btn').onclick = () => closeModal('penalty-modal');
+
+      document.getElementById('penalty-reset-btn').onclick = () => {
+        const ta = document.getElementById('penalty-textarea');
+        if (ta) ta.value = DEFAULT_PENALTIES.join('\n');
+        showToast('기본 술게임 벌칙으로 초기화했습니다. [저장하기]를 눌러 반영하세요.', 'info');
+      };
+
+      document.getElementById('penalty-save-btn').onclick = () => {
+        const raw = document.getElementById('penalty-textarea')?.value || '';
+        const list = raw.split('\n').map((s) => s.trim()).filter(Boolean);
+        if (list.length < 2) {
+          showToast('최소 2개 이상의 벌칙 항목을 입력해 주세요!', 'warn');
+          return;
+        }
+        state.penalties = list;
+        savePenaltiesLocal(list);
+        closeModal('penalty-modal');
+        renderFull();
+        showToast(`벌칙 ${list.length}개가 저장되었습니다!`, 'success');
+      };
+
+      window.addEventListener('resize', () => {
+        if (state.view === 'roulette') drawRouletteCanvases();
+      });
+    }
+
+    window.__luck = {
+      goMenu: () => {
+        if (state.raceRafId) { cancelAnimationFrame(state.raceRafId); state.raceRafId = null; }
+        state.rouletteSpinning = false;
+        state.rouletteSpinStage = '';
+        state.view = 'menu';
+        sfx.pop();
+        renderFull();
+      },
+      goHub: () => {
+        if (window.location.protocol === 'blob:') {
+          showToast('프리뷰 환경에서는 허브 이동이 제한됩니다. GitHub/Vercel 배포 환경에서 자동 이동됩니다!', 'info');
+          return;
+        }
+        window.location.href = 'index.html';
+      },
+      openGame: (name) => {
+        if (state.raceRafId) { cancelAnimationFrame(state.raceRafId); state.raceRafId = null; }
+        state.view = name;
+        if (name === 'bomb' && state.bombCells.length === 0) initBombGame();
+        if (name === 'race') initRaceGame();
+        sfx.pop();
+        renderFull();
+      },
+
+      // 참가자 & 방 연동
+      openPlayers: () => { renderPlayersModalBody(); openModal('players-modal'); },
+      connectQuickRoom: () => connectFirebaseRoom(document.getElementById('quick-room-code')?.value || ''),
+      connectModalRoom: () => connectFirebaseRoom(document.getElementById('modal-room-code-input')?.value || ''),
+      loadDemo10: () => { loadDemoParticipants(10); renderPlayersModalBody(); showToast('데모 참가자 10명을 채웠습니다!', 'success'); },
+      addManualMember: () => {
+        const inp = document.getElementById('new-member-name');
+        const name = (inp?.value || '').trim();
+        if (!name) { showToast('추가할 이름을 입력해 주세요!', 'warn'); return; }
+        const idx = state.participants.length;
+        state.participants.push({
+          id: `manual_${Date.now()}`,
+          name,
+          avatar: makeInitialAvatar(name, WHEEL_PALETTE[idx % WHEEL_PALETTE.length]),
+          active: true,
+        });
+        if (inp) inp.value = '';
+        preloadAvatarImages();
+        resetSubGameStates();
+        renderPlayersModalBody();
+        renderFull();
+        sfx.pop();
+      },
+      removeManualMember: (id) => {
+        state.participants = state.participants.filter((p) => p.id !== id);
+        resetSubGameStates();
+        renderPlayersModalBody();
+        renderFull();
+      },
+      toggleMemberActive: (id, checked) => {
+        const target = state.participants.find((p) => p.id === id);
+        if (target) target.active = checked;
+        resetSubGameStates();
+        renderPlayersModalBody();
+        renderFull();
+      },
+      changeMemberPhoto: async (ev, id) => {
+        const f = ev.target.files?.[0];
+        if (!f) return;
+        const target = state.participants.find((p) => p.id === id);
+        if (!target) return;
+        try {
+          target.avatar = await compressSquareAvatar(f);
+          preloadAvatarImages();
+          renderPlayersModalBody();
+          renderFull();
+          showToast(`${target.name}님 얼굴 사진이 변경되었습니다!`, 'success');
+        } catch (_) {
+          showToast('사진을 불러오지 못했습니다.', 'error');
+        }
+      },
+
+      // 1) 룰렛 제어
+      setRouletteMode: (mode) => {
+        state.rouletteMode = mode;
+        state.rouletteWinner = null;
+        state.roulettePenaltyResult = '';
+        sfx.pop();
+        renderFull();
+      },
+      toggleExcludePicked: (checked) => {
+        state.rouletteExcludePicked = checked;
+        renderFull();
+      },
+      resetPicked: () => {
+        state.roulettePickedIds = [];
+        sfx.pop();
+        renderFull();
+        showToast('제외되었던 당첨자를 모두 복구했습니다!', 'info');
+      },
+      openPenaltyEditor: () => {
+        const ta = document.getElementById('penalty-textarea');
+        if (ta) ta.value = state.penalties.join('\n');
+        openModal('penalty-modal');
+      },
+      addPenaltyItem: () => {
+        if (state.rouletteSpinning) return;
+        const inp = document.getElementById('quick-penalty-input');
+        const val = (inp?.value || '').trim();
+        if (!val) { showToast('추가할 벌칙 내용을 입력해 주세요!', 'warn'); return; }
+        state.penalties.push(val);
+        savePenaltiesLocal(state.penalties);
+        sfx.pop();
+        renderFull();
+        const nextInp = document.getElementById('quick-penalty-input');
+        if (nextInp) nextInp.focus();
+      },
+      removePenaltyItem: (idx) => {
+        if (state.rouletteSpinning) return;
+        if (state.penalties.length <= 2) {
+          showToast('룰렛을 돌리려면 최소 2개 이상의 벌칙이 필요합니다!', 'warn');
+          return;
+        }
+        state.penalties.splice(idx, 1);
+        savePenaltiesLocal(state.penalties);
+        sfx.pop();
+        renderFull();
+      },
+      applyPenaltyPreset: (type) => {
+        if (state.rouletteSpinning) return;
+        if (type === 'mild') {
+          state.penalties = [
+            '🎤 애창곡 1소절 부르기',
+            '🕺 10초 막춤 추기',
+            '🫶 옆사람 칭찬 3가지',
+            '📸 엽사 찍고 단톡 공유',
+            '😇 기적의 벌칙 면제!',
+            '☕ 다음 라운드 음료 심부름',
+            '🗣️ 1분간 사투리/존댓말 쓰기',
+            '👉 원하는 1명에게 벌칙 넘기기',
+          ];
+        } else {
+          state.penalties = [...DEFAULT_PENALTIES];
+        }
+        savePenaltiesLocal(state.penalties);
+        sfx.pop();
+        renderFull();
+        showToast(type === 'mild' ? '🎲 예능·순한맛 프리셋이 적용되었습니다!' : '🍻 기본 술게임 벌칙으로 적용되었습니다!', 'success');
+      },
+      spinRoulette,
+
+      // 2) 폭탄 게임 제어
+      setBombSize: (n) => { state.bombGridSize = n; initBombGame(); sfx.pop(); renderFull(); },
+      setBombCount: (b) => { state.bombCount = b; initBombGame(); sfx.pop(); renderFull(); },
+      shuffleBombTurn: () => {
+        const arr = [...getActiveParticipants().map((p) => p.id)];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        state.bombTurnOrder = arr;
+        state.bombTurnIdx = 0;
+        sfx.pop();
+        renderFull();
+        showToast('순서를 랜덤으로 섞었습니다!', 'info');
+      },
+      resetBomb: () => { initBombGame(); sfx.pop(); renderFull(); },
+      pressBomb: pressBombCell,
+
+      // 3) 아바타 경마 제어
+      setRaceRule: (rule) => { state.raceRule = rule; sfx.pop(); renderFull(); },
+      resetRace: () => { initRaceGame(); sfx.pop(); renderFull(); },
+      startRace: startAvatarRace,
+    };
+
+    async function init() {
+      bindStaticEvents();
+      loadDemoParticipants(10);
+
+      // URL 쿼리(?room=XXXX)로 넘어온 경우 자동으로 해당 파티 방 참가자 얼굴·이름 연동!
+      const params = new URLSearchParams(window.location.search);
+      const qRoom = (params.get('room') || '').trim().toUpperCase();
+      if (qRoom && connectionMode === 'live' && db) {
+        await connectFirebaseRoom(qRoom);
+      } else {
+        renderFull();
+      }
+    }
+
+    window.addEventListener('load', () => {
+      init();
+    });
+  </script>
+</body>
+</html>
