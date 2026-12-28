@@ -2306,7 +2306,11 @@
         window.location.href = `game5.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
       }, 400);
     } 
-    
+     // [번외 게임 연동] 현재 방 참가자 얼굴·이름을 그대로 달고 복불복 게임 모음(luck.html) 새 탭으로 열기
+    function openLuckGames() {
+      const code = state.roomCode ? `?room=${encodeURIComponent(state.roomCode)}` : '';
+      window.open(`luck.html${code}`, '_blank');
+    }
     async function backToLobby() {
       if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
       if (state.g2SettleAutoTimer) { clearInterval(state.g2SettleAutoTimer); state.g2SettleAutoTimer = null; }
@@ -4326,6 +4330,7 @@
               ${(!isG2Phase && !isG3Phase) ? `<button onclick="window.__app.openEditor()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-gold transition">✎ G1 질문 수정</button>` : ''}
               ${isG3Phase ? `<button onclick="window.__app.openG3KeyModal()" class="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-xs font-black text-purple-200 transition">🤖 AI 키 설정</button>` : ''}
               <button onclick="window.__app.openLeaderboard()" class="px-3.5 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-xs font-black text-gold transition">🏆 실시간 누적 순위</button>
+                            <button onclick="window.__app.openLuckGames()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-xs font-black text-pink-200 transition">🎲 복불복</button>
               <button onclick="window.__app.leaveHome()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">나가기</button>
             </div>
           </div>
@@ -4533,6 +4538,16 @@
                     <span class="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[10px] font-bold">SECRET</span>
                   </button>
                 `}
+                                <div class="pt-2 mt-2 border-t border-white/10 space-y-2">
+                  <div class="text-[11px] font-black text-pink-300 px-1">✨ 번외 · 추가 게임 메뉴</div>
+                  <button onclick="window.__app.openLuckGames()" class="w-full text-left p-3 rounded-2xl bg-gradient-to-r from-sideA/25 via-purple-500/20 to-gold/20 hover:brightness-110 border-2 border-sideA/60 flex items-center justify-between shadow-lg transition">
+                    <div>
+                      <div class="text-sm font-black text-white">🎲 번외 · 복불복 게임 모음</div>
+                      <div class="text-[11px] text-pink-200">2단 얼굴 룰렛 · 폭탄 버튼 · 탈것 폭주 경마</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-sideA text-white text-[10px] font-black shrink-0">열기 ↗</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -7658,6 +7673,7 @@
     window.__app = {
       launchGame4,
       launchGame5,
+      openLuckGames,
       hostCreate: hostCreateRoom,
       hostReconnect: hostReconnectRoom,
       onJoinCode: (v) => { state.joinCodeInput = v.toUpperCase(); },
