@@ -323,12 +323,13 @@
     const LS_G5_WORDS = 'party2026_charades_words_v3';
     const LS_G5_PENALTIES = 'party2026_g5_last_penalties_v1';
     const LS_TIEBREAK_GAMES = 'party2026_g5_tiebreak_games_v1';
+    const LS_CARD_NAMES = 'party2026_custom_card_names_v1';
     const LS_GEMINI_API_KEY = 'party2026_gemini_api_key'; // 3번 게임과 동일 키 공유
     const MAX_G5_PENALTIES = 20;
 
-    // 순위 결정전 10개 게임 (사용자 확정 리스트 입력 전 기본 슬롯)
+    // 순위 결정전 10개 게임 (1번 = 노래 1~2초 듣고 맞히기 고정!)
     const DEFAULT_TIEBREAK_GAMES = [
-      '순위 결정전 게임 1',
+      '🎵 노래 1~2초 듣고 맞히기',
       '순위 결정전 게임 2',
       '순위 결정전 게임 3',
       '순위 결정전 게임 4',
@@ -894,15 +895,24 @@
     function initTiebreakBoard(forceReset = false) {
       if (!forceReset && state.tiebreakCards.length === 10) return;
       const players = getPlayersList();
-      const shuffledGames = shuffleArray([...state.tiebreakGames]);
+      let savedCardNames = [];
+      try {
+        const raw = localStorage.getItem(LS_CARD_NAMES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length === 10) savedCardNames = parsed;
+        }
+      } catch (_) {}
+
+      // 1번 카드 -> 1번 게임(노래 맞히기), 2번 카드 -> 2번 게임 ... 1:1 고정 매칭 (랜덤 섞기 제거)
       const cards = [];
       for (let idx = 0; idx < 10; idx++) {
         const p = players[idx];
         cards.push({
           idx,
-          name: p ? p.name : `히든 카드 ${idx + 1}`,
+          name: savedCardNames[idx] || (p ? p.name : `히든 카드 ${idx + 1}`),
           avatar: p ? p.avatar : makeInitialAvatar(`#${idx + 1}`, BOT_COLORS[idx % BOT_COLORS.length]),
-          gameTitle: shuffledGames[idx] || `순위 결정전 게임 ${idx + 1}`,
+          gameTitle: state.tiebreakGames[idx] || DEFAULT_TIEBREAK_GAMES[idx] || `순위 결정전 게임 ${idx + 1}`,
           used: false,
         });
       }
