@@ -81,6 +81,12 @@
 
     .race-bar { transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
 
+    /* 한 화면 자동 맞춤(Fit-to-Screen) 모드 */
+    body.fit-screen-mode { height: 100dvh; overflow: hidden; }
+    body.fit-screen-mode #app { height: 100dvh; min-height: 0; overflow: hidden; }
+    body.fit-screen-mode main { flex: 1; min-height: 0; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; padding-top: 8px !important; padding-bottom: 8px !important; }
+    #g4-fit-stage { width: 100%; transform-origin: top center; transition: transform 0.15s ease-out; }
+
     #qr-container img, #qr-container canvas {
       margin: 0 auto;
       border-radius: 10px;
@@ -386,6 +392,8 @@
       settleShowAwards: false,
       settleAutoTimer: null,
       editorQuestions: [],
+      fitScreenMode: true,
+      isFullscreen: false,
 
       // 타이머 루프
       tickInterval: null,
@@ -1074,6 +1082,30 @@
       const prevStage = state.room?.g4RevealStage;
       state.room = newRoom;
 
+      // [참가자 스마트폰 자동 연동] 방장이 허브 대기실 / 5번 게임 / 복불복 / 순위결정전으로 이동하면 자동 따라가기!
+      if (state.role === 'player' && window.location.protocol !== 'blob:') {
+        const ph = String(newRoom.phase || '');
+        const rc = encodeURIComponent(state.roomCode || '');
+        const pid = encodeURIComponent(state.playerId || '');
+        const myName = encodeURIComponent(state.players[state.playerId]?.name || '');
+        if (newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
+          window.location.href = `custom.html?mode=buzzer&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${pid}&name=${myName}`;
+          return;
+        }
+        if (newRoom.luckSession?.active) {
+          window.location.href = `luck.html?mode=player&room=${rc}&pid=${pid}&name=${myName}`;
+          return;
+        }
+        if (ph.startsWith('g5_')) {
+          window.location.href = `game5.html?room=${rc}&role=player&pid=${pid}`;
+          return;
+        }
+        if (ph === 'lobby' || ph === 'intro' || ph === 'prompt' || ph === 'betting' || ph.startsWith('g2_') || ph.startsWith('g3_')) {
+          window.location.href = `index.html?room=${rc}&role=player&pid=${pid}`;
+          return;
+        }
+      }
+
       if (newRoom.phase === 'g4_vote' && (state.draftRound !== newRoom.roundIndex || prevPractice !== newRoom.isPractice)) {
         state.draftRound = newRoom.roundIndex;
         state.draftChoice = '';
@@ -1500,6 +1532,7 @@
     }
 
     async function goBackToHub() {
+      if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
       if (state.role === 'host' && state.room) {
         await writeRoomMeta({ phase: 'lobby', isPractice: false, phaseEndAt: 0, g4RevealStage: 0 });
       }
@@ -1507,7 +1540,41 @@
         showToast('프리뷰 환경에서는 허브 페이지 이동이 제한됩니다. 배포된 GitHub/Vercel에서 동작합니다!', 'info');
         return;
       }
-      window.location.href = 'index.html';
+      const rc = encodeURIComponent(state.roomCode || '');
+      if (state.role === 'host' && rc) {
+        // 방장과 참가자 모두 기존 방 대기실로 자동 직행 (이전 방 다시 열기 불필요!)
+        setTimeout(() => {
+          window.location.href = `index.html?room=${rc}&role=host`;
+        }, 320);
+      } else if (state.role === 'player' && rc && state.playerId) {
+        window.location.href = `index.html?room=${rc}&role=player&pid=${encodeURIComponent(state.playerId)}`;
+      } else {
+        window.location.href = 'index.html';
+      }
+    }
+
+    function applyFitScreenScale() {
+      const stage = document.getElementById('g4-fit-stage');
+      const main = document.querySelector('main');
+      const shouldFit = state.role === 'host' && state.fitScreenMode;
+      document.body.classList.toggle('fit-screen-mode', shouldFit);
+      if (!stage) return;
+      if (!shouldFit || !main) {
+        stage.style.transform = '';
+        stage.style.width = '100%';
+        return;
+      }
+      stage.style.transform = 'scale(1)';
+      const availH = Math.max(300, main.clientHeight - 16);
+      const availW = Math.max(320, main.clientWidth - 16);
+      const naturalH = stage.scrollHeight;
+      const naturalW = stage.scrollWidth;
+      if (naturalH > availH || naturalW > availW) {
+        const scale = Math.max(0.48, Math.min(1, availH / naturalH, availW / naturalW));
+        stage.style.transform = `scale(${scale.toFixed(4)})`;
+      } else {
+        stage.style.transform = 'scale(1)';
+      }
     }
 
     function leaveToLanding() {
@@ -1518,12 +1585,10 @@
       state.room = null;
       state.players = {};
       state.playerId = null;
+      document.body.classList.remove('fit-screen-mode');
       renderFull();
     }
 
-    // =========================================================================
-    // 9. Player Join, Vote & Item Actions
-    // =========================================================================
     async function playerJoinRoom() {
       const code = (document.getElementById('join-room-code')?.value || '').trim().toUpperCase();
       const name = (document.getElementById('join-player-name')?.value || '').trim();
@@ -2615,16 +2680,18 @@
               ${renderConnectionBadge()}
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button onclick="window.__g4.toggleFitScreen()" class="px-3 py-1.5 rounded-xl ${state.fitScreenMode ? 'bg-emerald/25 border border-emerald text-emerald' : 'bg-white/10 text-slate-300'} text-xs font-black transition">${state.fitScreenMode ? '📐 한화면 ON' : '📜 스크롤 모드'}</button>
+              <button onclick="window.__g4.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
               <button onclick="window.__g4.openRules()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition">📖 규칙</button>
               <button onclick="window.__g4.openEditor()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-xs font-black text-amber-300 transition">✎ G4 질문 수정</button>
               <button onclick="window.__g4.openLeaderboard()" class="px-3.5 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-xs font-black text-gold transition">🏆 실시간 누적 순위</button>
-              <button onclick="window.__g4.goHub()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">🏠 허브로</button>
+              <button onclick="window.__g4.goHub()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/45 text-xs font-black text-emerald transition">🏠 대기실로</button>
               <button onclick="window.__g4.leaveHome()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">나가기</button>
             </div>
           </div>
         </header>
         <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          ${content}
+          <div id="g4-fit-stage">${content}</div>
         </main>
 
         <!-- 방장 플레이어 전용 플로팅 액션 버튼 -->
@@ -3220,8 +3287,8 @@
               <button onclick="window.__g4.openLeaderboard()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">
                 📊 전체 누적 순위표 보기
               </button>
-              <button onclick="window.__g4.goHub()" class="px-6 py-4 rounded-2xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-emerald font-black text-base transition">
-                🏠 허브 대기실로 돌아가기
+              <button onclick="window.__g4.goHub()" class="px-7 py-4 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-emerald transition">
+                🏠 메인 대기실로 돌아가기 (전원 자동 복귀)
               </button>
             `}
           </div>
@@ -3562,9 +3629,13 @@
         }
         if (state.room?.phase === 'g4_vote') updateHostVotePartial();
         if (state.room?.phase === 'g4_item') updateHostItemPartial();
+        requestAnimationFrame(() => applyFitScreenScale());
+        setTimeout(() => applyFitScreenScale(), 140);
       } else if (state.role === 'player') {
+        document.body.classList.remove('fit-screen-mode');
         app.innerHTML = renderPlayerShell();
       } else {
+        document.body.classList.remove('fit-screen-mode');
         app.innerHTML = renderLanding();
       }
     }
@@ -3644,10 +3715,27 @@
         closeModal('g4-editor-modal');
         showToast('4번 게임 질문 10개가 저장되었습니다!', 'success');
       };
+
+      window.addEventListener('resize', () => applyFitScreenScale());
+      document.addEventListener('fullscreenchange', () => {
+        state.isFullscreen = !!document.fullscreenElement;
+        renderFull();
+      });
     }
 
     // 글로벌 버튼 이벤트 브릿지
     window.__g4 = {
+      toggleFitScreen: () => {
+        state.fitScreenMode = !state.fitScreenMode;
+        sfx.pop();
+        renderFull();
+      },
+      toggleFullscreen: async () => {
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (_) {}
+      },
       createHostRoom: hostCreateRoom,
       connectHostInput: () => {
         const val = document.getElementById('host-connect-code')?.value || '';
@@ -3822,9 +3910,11 @@
       renderFull();
     }
 
-    window.addEventListener('load', () => {
+    if (document.readyState === 'complete') {
       init();
-    });
+    } else {
+      window.addEventListener('load', () => { init(); });
+    }
   </script>
 </body>
 </html>
