@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>2026 연말 파티 · 순위 결정전 & 미니게임판</title>
+  <!-- Tailwind CSS & QRCode 라이브러리 -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -82,6 +83,7 @@
 </head>
 <body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
 
+  <!-- 컨페티 & 토스트 컨테이너 -->
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
 
@@ -97,7 +99,7 @@
     </div>
   </div>
 
-  <!-- ✏️ 1~10번 게임판 이름 & 고정 게임 수정 모달 -->
+  <!-- 1~10번 게임판 이름 & 고정 게임 수정 모달 -->
   <div id="board-editor-modal" class="hidden fixed inset-0 z-[78] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
     <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col border border-sideB/40 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
@@ -118,7 +120,7 @@
     </div>
   </div>
 
-  <!-- 👥 대결 참가자 & 목표 점수 설정 모달 -->
+  <!-- 대결 참가자 & 목표 점수 설정 모달 -->
   <div id="match-setup-modal" class="hidden fixed inset-0 z-[79] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
     <div class="neon-card rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-emerald/45 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
@@ -136,7 +138,7 @@
     </div>
   </div>
 
-  <!-- 📜 노래 목록 & 온라인 검색 추가 모달 -->
+  <!-- 노래 목록 & 온라인 검색 추가 모달 -->
   <div id="song-list-modal" class="hidden fixed inset-0 z-[78] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
     <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-sideA/45 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
@@ -150,7 +152,7 @@
     </div>
   </div>
 
-  <!-- 📜 애니메이션 문제 목록 & 캐릭터 추가 모달 -->
+  <!-- 애니메이션 문제 목록 & 캐릭터 추가 모달 -->
   <div id="anime-list-modal" class="hidden fixed inset-0 z-[78] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
     <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-gold/45 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
@@ -164,7 +166,7 @@
     </div>
   </div>
 
-  <!-- 🔔 스마트폰 부저 QR 연결 모달 -->
+  <!-- 스마트폰 부저 QR 연결 모달 -->
   <div id="buzzer-qr-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-4">
     <div class="neon-card rounded-3xl w-full max-w-md border border-sideA/50 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
@@ -178,9 +180,13 @@
     </div>
   </div>
 
+  <!-- 메인 앱 루트 -->
   <div id="app" class="h-[100dvh] flex flex-col overflow-hidden"></div>
 
   <script type="module">
+    // =========================================================================
+    // 1. Firebase Initialization (Shared Firestore DB)
+    // =========================================================================
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import {
       getFirestore,
@@ -210,6 +216,9 @@
       console.warn('Firebase 초기화 실패 - 오프라인 모드:', err);
     }
 
+    // =========================================================================
+    // 2. Constants, Safe Storage Helpers & Curated Pools
+    // =========================================================================
     const LS_CARD_NAMES = 'party2026_custom_card_names_v1';
     const LS_TIEBREAK_GAMES = 'party2026_g5_tiebreak_games_v1';
     const LS_USED_SONG_KEYS = 'party2026_used_2010s_songs_v1';
@@ -221,6 +230,21 @@
     const IDB_SONG_STORE = 'songs';
     const IDB_ANIME_STORE = 'anime_items';
     const BUZZER_COOLDOWN_MS = 10000;
+
+    function safeLSGet(key, fallback = '') {
+      try {
+        const v = window.localStorage.getItem(key);
+        return v !== null ? v : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function safeLSSet(key, val) {
+      try {
+        window.localStorage.setItem(key, val);
+      } catch (_) {}
+    }
 
     const CONTESTANT_COLORS = [
       '#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7',
@@ -253,7 +277,7 @@
       { year: 2010, artist: '소녀시대', title: 'Oh!', query: 'Girls Generation Oh', altQuery: '소녀시대 Oh' },
       { year: 2010, artist: '카라', title: '루팡 (Lupin)', query: 'KARA Lupin', altQuery: '카라 루팡' },
       { year: 2010, artist: '티아라', title: '너 때문에 미쳐', query: 'T-ARA I Go Crazy Because of You', altQuery: '티아라 너 때문에 미쳐' },
-      { year: 2010, artist: '2AM', title: '죽어도 못 보내', query: '2AM Can\'t Let You Go Even If I Die', altQuery: '2AM 죽어도 못 보내' },
+      { year: 2010, artist: '2AM', title: '죽어도 못 보내', query: "2AM Can't Let You Go Even If I Die", altQuery: '2AM 죽어도 못 보내' },
       { year: 2010, artist: '아이유 & 임슬옹', title: '잔소리', query: 'IU Nagging', altQuery: '아이유 잔소리' },
       { year: 2010, artist: '원더걸스', title: '2 Different Tears', query: 'Wonder Girls 2 Different Tears', altQuery: '원더걸스 2 Different Tears' },
       { year: 2010, artist: '포미닛', title: 'HUH', query: '4Minute HUH', altQuery: '포미닛 HUH' },
@@ -272,7 +296,7 @@
       { year: 2011, artist: '현아', title: 'Bubble Pop!', query: 'HyunA Bubble Pop', altQuery: '현아 Bubble Pop' },
       { year: 2011, artist: '인피니트', title: '내꺼하자', query: 'INFINITE Be Mine', altQuery: '인피니트 내꺼하자' },
       { year: 2011, artist: '트러블메이커', title: 'Trouble Maker', query: 'Trouble Maker', altQuery: '트러블메이커' },
-      { year: 2011, artist: '다비치', title: '안녕이라고 말하지마', query: 'Davichi Don\'t Say Goodbye', altQuery: '다비치 안녕이라고 말하지마' },
+      { year: 2011, artist: '다비치', title: '안녕이라고 말하지마', query: "Davichi Don't Say Goodbye", altQuery: '다비치 안녕이라고 말하지마' },
 
       // 2012 (12)
       { year: 2012, artist: '싸이', title: '강남스타일', query: 'PSY Gangnam Style', altQuery: '싸이 강남스타일' },
@@ -295,12 +319,12 @@
       { year: 2013, artist: '소녀시대', title: 'I Got a Boy', query: 'Girls Generation I Got a Boy', altQuery: '소녀시대 I Got a Boy' },
       { year: 2013, artist: '씨스타19', title: '있다 없으니까', query: 'SISTAR19 Gone Not Around Any Longer', altQuery: '씨스타19 있다 없으니까' },
       { year: 2013, artist: '로이킴', title: '봄봄봄', query: 'Roy Kim Bom Bom Bom', altQuery: '로이킴 봄봄봄' },
-      { year: 2013, artist: '포미닛', title: '이름이 뭐예요?', query: '4Minute What\'s Your Name', altQuery: '포미닛 이름이 뭐예요' },
+      { year: 2013, artist: '포미닛', title: '이름이 뭐예요?', query: "4Minute What's Your Name", altQuery: '포미닛 이름이 뭐예요' },
       { year: 2013, artist: '지드래곤', title: '삐딱하게', query: 'G-DRAGON Crooked', altQuery: '지드래곤 삐딱하게' },
       { year: 2013, artist: '아이유', title: '분홍신', query: 'IU The Red Shoes', altQuery: '아이유 분홍신' },
       { year: 2013, artist: '싸이', title: '젠틀맨 (Gentleman)', query: 'PSY Gentleman', altQuery: '싸이 젠틀맨' },
       { year: 2013, artist: '선미', title: '24시간이 모자라', query: 'Sunmi 24 Hours', altQuery: '선미 24시간이 모자라' },
-      { year: 2013, artist: '걸스데이', title: '기대해', query: 'Girl\'s Day Expectation', altQuery: '걸스데이 기대해' },
+      { year: 2013, artist: '걸스데이', title: '기대해', query: "Girl's Day Expectation", altQuery: '걸스데이 기대해' },
 
       // 2014 (12)
       { year: 2014, artist: '소유 X 정기고', title: '썸 (Some)', query: 'Soyou Junggigo Some', altQuery: '소유 정기고 썸' },
@@ -309,9 +333,9 @@
       { year: 2014, artist: '박효신', title: '야생화', query: 'Park Hyo Shin Wild Flower', altQuery: '박효신 야생화' },
       { year: 2014, artist: '악뮤 (AKMU)', title: '200%', query: 'AKMU 200%', altQuery: '악동뮤지션 200%' },
       { year: 2014, artist: '에이핑크', title: 'Mr. Chu', query: 'Apink Mr Chu', altQuery: '에이핑크 Mr. Chu' },
-      { year: 2014, artist: '걸스데이', title: 'Something', query: 'Girl\'s Day Something', altQuery: '걸스데이 Something' },
+      { year: 2014, artist: '걸스데이', title: 'Something', query: "Girl's Day Something", altQuery: '걸스데이 Something' },
       { year: 2014, artist: 'AOA', title: '짧은 치마', query: 'AOA Miniskirt', altQuery: 'AOA 짧은 치마' },
-      { year: 2014, artist: '산이 & 레이나', title: '한여름밤의 꿀', query: 'San E Raina A Midsummer Night\'s Sweetness', altQuery: '산이 레이나 한여름밤의 꿀' },
+      { year: 2014, artist: '산이 & 레이나', title: '한여름밤의 꿀', query: "San E Raina A Midsummer Night's Sweetness", altQuery: '산이 레이나 한여름밤의 꿀' },
       { year: 2014, artist: '위너 (WINNER)', title: '공허해', query: 'WINNER Empty', altQuery: '위너 공허해' },
       { year: 2014, artist: '아이유', title: '금요일에 만나요', query: 'IU Friday', altQuery: '아이유 금요일에 만나요' },
       { year: 2014, artist: '오렌지캬라멜', title: '까탈레나', query: 'Orange Caramel Catallena', altQuery: '오렌지캬라멜 까탈레나' },
@@ -340,7 +364,7 @@
       { year: 2016, artist: '아이오아이 (I.O.I)', title: '너무너무너무', query: 'I.O.I Very Very Very', altQuery: '아이오아이 너무너무너무' },
       { year: 2016, artist: '레드벨벳', title: '러시안 룰렛', query: 'Red Velvet Russian Roulette', altQuery: '레드벨벳 러시안 룰렛' },
       { year: 2016, artist: '방탄소년단 (BTS)', title: '피 땀 눈물', query: 'BTS Blood Sweat Tears', altQuery: '방탄소년단 피 땀 눈물' },
-      { year: 2016, artist: '마마무', title: '넌 is 뭔들', query: 'MAMAMOO You\'re the Best', altQuery: '마마무 넌 is 뭔들' },
+      { year: 2016, artist: '마마무', title: '넌 is 뭔들', query: "MAMAMOO You're the Best", altQuery: '마마무 넌 is 뭔들' },
       { year: 2016, artist: '지코', title: '너는 나 나는 너', query: 'ZICO I Am You You Are Me', altQuery: '지코 너는 나 나는 너' },
       { year: 2016, artist: '한동근', title: '이 소설의 끝을 다시 써보려 해', query: 'Han Dong Geun Making a New Ending', altQuery: '한동근 이 소설의 끝을 다시 써보려 해' },
 
@@ -353,7 +377,7 @@
       { year: 2017, artist: '방탄소년단 (BTS)', title: 'DNA', query: 'BTS DNA', altQuery: '방탄소년단 DNA' },
       { year: 2017, artist: '방탄소년단 (BTS)', title: '봄날', query: 'BTS Spring Day', altQuery: '방탄소년단 봄날' },
       { year: 2017, artist: '위너 (WINNER)', title: 'REALLY REALLY', query: 'WINNER Really Really', altQuery: '위너 REALLY REALLY' },
-      { year: 2017, artist: '블랙핑크', title: '마지막처럼', query: 'BLACKPINK As If It\'s Your Last', altQuery: '블랙핑크 마지막처럼' },
+      { year: 2017, artist: '블랙핑크', title: '마지막처럼', query: "BLACKPINK As If It's Your Last", altQuery: '블랙핑크 마지막처럼' },
       { year: 2017, artist: '워너원', title: '에너제틱 (Energetic)', query: 'Wanna One Energetic', altQuery: '워너원 에너제틱' },
       { year: 2017, artist: '헤이즈', title: '비도 오고 그래서', query: 'Heize You Clouds Rain', altQuery: '헤이즈 비도 오고 그래서' },
       { year: 2017, artist: '멜로망스', title: '선물', query: 'MeloMance Gift', altQuery: '멜로망스 선물' },
@@ -409,7 +433,7 @@
       { region: '일본/글로벌', animeTitle: '원펀맨', charName: '사이타마', malQuery: 'Saitama', enWiki: 'Saitama (One-Punch Man)', koWiki: '사이타마 (원펀맨)' },
       { region: '일본/글로벌', animeTitle: '센과 치히로의 행방불명', charName: '치히로', malQuery: 'Chihiro Ogino', enWiki: 'Chihiro Ogino', koWiki: '센과 치히로의 행방불명' },
       { region: '일본/글로벌', animeTitle: '이웃집 토토로', charName: '토토로', malQuery: 'Totoro', enWiki: 'My Neighbor Totoro', koWiki: '이웃집 토토로' },
-      { region: '일본/글로벌', animeTitle: '하울의 움직이는 성', charName: '하울', malQuery: 'Howl', enWiki: 'Howl\'s Moving Castle', koWiki: '하울의 움직이는 성' },
+      { region: '일본/글로벌', animeTitle: '하울의 움직이는 성', charName: '하울', malQuery: 'Howl', enWiki: "Howl's Moving Castle", koWiki: '하울의 움직이는 성' },
       { region: '일본/글로벌', animeTitle: '이누야샤', charName: '이누야샤', malQuery: 'Inuyasha', enWiki: 'Inuyasha (character)', koWiki: '이누야샤 (등장인물)' },
       { region: '일본/글로벌', animeTitle: '세일러 문', charName: '세라 (세일러 문)', malQuery: 'Usagi Tsukino', enWiki: 'Sailor Moon (character)', koWiki: '츠키노 우사기' },
       { region: '일본/글로벌', animeTitle: '카드캡터 체리', charName: '유체리', malQuery: 'Sakura Kinomoto', enWiki: 'Sakura Kinomoto', koWiki: '키노모토 사쿠라' },
@@ -426,7 +450,7 @@
       { region: '일본/글로벌', animeTitle: '너의 이름은.', charName: '미야미즈 미츠하', malQuery: 'Mitsuha Miyamizu', enWiki: 'Your Name', koWiki: '너의 이름은.' },
       { region: '일본/글로벌', animeTitle: '신세기 에반게리온', charName: '이카리 신지', malQuery: 'Shinji Ikari', enWiki: 'Shinji Ikari', koWiki: '이카리 신지' },
       { region: '일본/글로벌', animeTitle: '도쿄 구울', charName: '카네키 켄', malQuery: 'Ken Kaneki', enWiki: 'Ken Kaneki', koWiki: '도쿄 구울' },
-      { region: '일본/글로벌', animeTitle: '아따맘마', charName: '엄마 (오영심)', malQuery: 'Haha Atashinchi', enWiki: 'Atashin\'chi', koWiki: '아따맘마' },
+      { region: '일본/글로벌', animeTitle: '아따맘마', charName: '엄마 (오영심)', malQuery: 'Haha Atashinchi', enWiki: "Atashin'chi", koWiki: '아따맘마' },
       { region: '일본/글로벌', animeTitle: '날아라 호빵맨', charName: '호빵맨', malQuery: 'Anpanman', enWiki: 'Anpanman', koWiki: '호빵맨' },
       { region: '일본/글로벌', animeTitle: '개구리 중사 케로로', charName: '케로로', malQuery: 'Keroro', enWiki: 'Sgt. Frog', koWiki: '개구리 중사 케로로' },
       { region: '일본/글로벌', animeTitle: '나 혼자만 레벨업', charName: '성진우', malQuery: 'Jin-Woo Sung', enWiki: 'Solo Leveling', koWiki: '나 혼자만 레벨업' },
@@ -455,7 +479,7 @@
 
     function loadSavedArray(key, fallback, len = 10) {
       try {
-        const raw = localStorage.getItem(key);
+        const raw = safeLSGet(key, '');
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length === len) return parsed;
@@ -475,15 +499,13 @@
         saved[2] = DEFAULT_GAMES[2];
         changed = true;
       }
-      if (changed) {
-        try { localStorage.setItem(LS_TIEBREAK_GAMES, JSON.stringify(saved)); } catch (_) {}
-      }
+      if (changed) safeLSSet(LS_TIEBREAK_GAMES, JSON.stringify(saved));
       return saved;
     }
 
     function loadUsedSet(lsKey) {
       try {
-        const raw = localStorage.getItem(lsKey);
+        const raw = safeLSGet(lsKey, '');
         if (raw) {
           const arr = JSON.parse(raw);
           if (Array.isArray(arr)) return new Set(arr);
@@ -493,7 +515,7 @@
     }
 
     function saveUsedSet(lsKey, setObj) {
-      try { localStorage.setItem(lsKey, JSON.stringify([...setObj])); } catch (_) {}
+      safeLSSet(lsKey, JSON.stringify([...setObj]));
     }
 
     const state = {
@@ -511,7 +533,6 @@
       buzzerWinnerColor: '#ffd166',
       buzzerQuestionSeq: 1,
       buzzerCooldowns: {},
-      buzzerLastEventAt: 0,
       buzzerUnsub: null,
       phoneRoomUnsub: null,
       buzzerTickInterval: null,
@@ -566,10 +587,11 @@
       matchHistory: [],
       matchSetupDraftNames: [],
       matchSetupDraftTarget: 7,
+      lastBuzzerUrl: '',
     };
 
     // =========================================================================
-    // IndexedDB Persistence
+    // 3. IndexedDB Persistence
     // =========================================================================
     let idbInstance = null;
     function openIDB() {
@@ -632,7 +654,7 @@
     }
 
     // =========================================================================
-    // SFX, Confetti & Utilities
+    // 4. SFX, Confetti & Utilities
     // =========================================================================
     let audioCtx = null;
     function getAudioCtx() {
@@ -789,21 +811,18 @@
     }
 
     function copyText(text) {
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(() => showToast('부저 링크가 복사되었습니다!', 'success')).catch(() => fallbackCopy(text));
-      } else {
-        fallbackCopy(text);
-      }
-    }
-
-    function fallbackCopy(text) {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
       ta.style.left = '-9999px';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); showToast('부저 링크가 복사되었습니다!', 'success'); } catch (_) {}
+      try {
+        document.execCommand('copy');
+        showToast('부저 링크가 복사되었습니다!', 'success');
+      } catch (_) {
+        showToast('링크 복사에 실패했습니다.', 'warn');
+      }
       ta.remove();
     }
 
@@ -815,8 +834,15 @@
       return idx === 2 || /애니|캐릭터|anime/i.test(String(title || ''));
     }
 
+    function getContestantGridClass(count) {
+      if (count <= 2) return 'grid-cols-2 lg:grid-cols-2';
+      if (count === 3) return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-3';
+      if (count === 4) return 'grid-cols-2 sm:grid-cols-2 lg:grid-cols-4';
+      return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
+    }
+
     // =========================================================================
-    // Match Engine (Target Score, Differential Ranking & Sudden Death)
+    // 5. Match Engine (Target Score, Differential Ranking & Sudden Death)
     // =========================================================================
     function initDefaultMatchContestants(names) {
       const clean = (names && names.length >= 2 ? names : state.cardNames.slice(0, 3)).slice(0, 10);
@@ -1039,7 +1065,7 @@
     }
 
     // =========================================================================
-    // Real-time Smartphone Buzzer + Auto-Redirect from Hub Room
+    // 6. Real-time Smartphone Buzzer + Auto-Redirect from Hub Room
     // =========================================================================
     async function broadcastRoomBuzzerSignal(active) {
       if (!db || !state.roomCode || state.mode !== 'host') return;
@@ -1052,7 +1078,9 @@
             at: Date.now(),
           },
         }, { merge: true });
-      } catch (_) {}
+      } catch (err) {
+        console.warn('부저 신호 송출 실패:', err);
+      }
     }
 
     async function syncBuzzerDocToFirestore(extraEvent = null) {
@@ -1073,7 +1101,9 @@
       if (extraEvent) payload.lastEvent = extraEvent;
       try {
         await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), payload, { merge: true });
-      } catch (_) {}
+      } catch (err) {
+        console.warn('부저 상태 동기화 실패:', err);
+      }
     }
 
     async function resetBuzzerForNewQuestion(clearCooldowns = true) {
@@ -1130,25 +1160,29 @@
     function attachHostBuzzerListener() {
       if (!db || !state.buzzerCode) return;
       if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
-      state.buzzerUnsub = onSnapshot(doc(db, 'custom_buzzers', state.buzzerCode), (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        const prevStatus = state.buzzerStatus;
-        const prevWinner = state.buzzerWinnerId;
+      state.buzzerUnsub = onSnapshot(
+        doc(db, 'custom_buzzers', state.buzzerCode),
+        (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          const prevStatus = state.buzzerStatus;
+          const prevWinner = state.buzzerWinnerId;
 
-        state.buzzerStatus = data.status || 'open';
-        state.buzzerWinnerId = data.winnerId || null;
-        state.buzzerWinnerName = data.winnerName || '';
-        state.buzzerWinnerColor = data.winnerColor || '#ffd166';
-        state.buzzerCooldowns = data.cooldowns || {};
+          state.buzzerStatus = data.status || 'open';
+          state.buzzerWinnerId = data.winnerId || null;
+          state.buzzerWinnerName = data.winnerName || '';
+          state.buzzerWinnerColor = data.winnerColor || '#ffd166';
+          state.buzzerCooldowns = data.cooldowns || {};
 
-        if (state.buzzerStatus === 'locked' && (prevStatus !== 'locked' || prevWinner !== state.buzzerWinnerId)) {
-          stopAudioPlayback(false);
-          sfx.buzz();
-          showToast(`🔔 ${state.buzzerWinnerName}님이 부저를 눌렀습니다!`, 'success');
-          renderFull();
-        }
-      });
+          if (state.buzzerStatus === 'locked' && (prevStatus !== 'locked' || prevWinner !== state.buzzerWinnerId)) {
+            stopAudioPlayback(false);
+            sfx.buzz();
+            showToast(`🔔 ${state.buzzerWinnerName}님이 부저를 눌렀습니다!`, 'success');
+            renderFull();
+          }
+        },
+        (err) => console.warn('방장 부저 리스너 오류:', err)
+      );
 
       if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
       state.buzzerTickInterval = setInterval(() => {
@@ -1171,46 +1205,55 @@
     function attachPhoneBuzzerListener() {
       if (!db || !state.buzzerCode) return;
       if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
-      state.buzzerUnsub = onSnapshot(doc(db, 'custom_buzzers', state.buzzerCode), (snap) => {
-        if (!snap.exists()) { renderFull(); return; }
-        const data = snap.data();
-        const prevSeq = state.buzzerQuestionSeq;
+      state.buzzerUnsub = onSnapshot(
+        doc(db, 'custom_buzzers', state.buzzerCode),
+        (snap) => {
+          if (!snap.exists()) { renderFull(); return; }
+          const data = snap.data();
+          const prevSeq = state.buzzerQuestionSeq;
 
-        state.phoneActiveGame = data.activeGame || 'board';
-        state.phoneContestants = Array.isArray(data.contestants) ? data.contestants : [];
-        state.phoneAllowedIds = Array.isArray(data.allowedIds) ? data.allowedIds : [];
-        state.buzzerStatus = data.status || 'open';
-        state.buzzerWinnerId = data.winnerId || null;
-        state.buzzerWinnerName = data.winnerName || '';
-        state.buzzerWinnerColor = data.winnerColor || '#ffd166';
-        state.buzzerQuestionSeq = Number(data.questionSeq || 1);
-        state.buzzerCooldowns = data.cooldowns || {};
+          state.phoneActiveGame = data.activeGame || 'board';
+          state.phoneContestants = Array.isArray(data.contestants) ? data.contestants : [];
+          state.phoneAllowedIds = Array.isArray(data.allowedIds) ? data.allowedIds : [];
+          state.buzzerStatus = data.status || 'open';
+          state.buzzerWinnerId = data.winnerId || null;
+          state.buzzerWinnerName = data.winnerName || '';
+          state.buzzerWinnerColor = data.winnerColor || '#ffd166';
+          state.buzzerQuestionSeq = Number(data.questionSeq || 1);
+          state.buzzerCooldowns = data.cooldowns || {};
 
-        if (state.phoneMyName) {
-          const matched = state.phoneContestants.find((c) => c.name === state.phoneMyName);
-          state.phoneMyId = matched ? matched.id : '';
-        }
+          if (state.phoneMyName) {
+            const matched = state.phoneContestants.find((c) => c.name === state.phoneMyName);
+            state.phoneMyId = matched ? matched.id : '';
+          }
 
-        if (state.buzzerQuestionSeq !== prevSeq) {
-          state.phoneCooldownUntil = 0;
-        }
-        if (state.phoneMyId && data.cooldowns && data.cooldowns[state.phoneMyId]) {
-          state.phoneCooldownUntil = Math.max(state.phoneCooldownUntil, Number(data.cooldowns[state.phoneMyId]));
-        }
-        renderFull();
-      });
+          if (state.buzzerQuestionSeq !== prevSeq) {
+            state.phoneCooldownUntil = 0;
+          }
+          if (state.phoneMyId && data.cooldowns && data.cooldowns[state.phoneMyId]) {
+            state.phoneCooldownUntil = Math.max(state.phoneCooldownUntil, Number(data.cooldowns[state.phoneMyId]));
+          }
+          renderFull();
+        },
+        (err) => console.warn('참가자 부저 리스너 오류:', err)
+      );
 
       if (state.phoneAutoFromHub && state.buzzerCode) {
         if (state.phoneRoomUnsub) { state.phoneRoomUnsub(); state.phoneRoomUnsub = null; }
-        state.phoneRoomUnsub = onSnapshot(doc(db, 'rooms', state.buzzerCode), (snap) => {
-          if (!snap.exists()) return;
-          const rData = snap.data();
-          if (rData?.customBuzzer && rData.customBuzzer.active === false) {
-            if (window.location.protocol !== 'blob:') {
-              window.location.href = 'index.html';
+        state.phoneRoomUnsub = onSnapshot(
+          doc(db, 'rooms', state.buzzerCode),
+          (snap) => {
+            if (!snap.exists()) return;
+            const rData = snap.data();
+            if (rData?.customBuzzer && rData.customBuzzer.active === false) {
+              if (window.location.protocol !== 'blob:') {
+                const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
+                window.location.href = `index.html?room=${encodeURIComponent(state.buzzerCode)}${pidQs}`;
+              }
             }
-          }
-        });
+          },
+          (err) => console.warn('방 복귀 리스너 오류:', err)
+        );
       }
 
       if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
@@ -1281,7 +1324,7 @@
     }
 
     // =========================================================================
-    // CORS-Free JSONP Song Audio Loader (iTunes KR -> iTunes US -> Deezer)
+    // 7. CORS-Free JSONP Song Audio Loader (iTunes KR -> iTunes US -> Deezer)
     // =========================================================================
     let jsonpSeq = 0;
     function fetchJsonp(url, callbackParam = 'callback', timeoutMs = 4200) {
@@ -1448,10 +1491,9 @@
     }
 
     // =========================================================================
-    // Song Playback Engine
+    // 8. Song Playback Engine (No crossOrigin block)
     // =========================================================================
     const audioEl = new Audio();
-    audioEl.crossOrigin = 'anonymous';
     let snippetStopTimer = null;
     let currentBlobUrl = '';
 
@@ -1615,7 +1657,7 @@
     }
 
     // =========================================================================
-    // Fast Anime Image Loader (AniList Batch 8 + Wikipedia Parallel + Timeout)
+    // 9. Fast Anime Image Loader (AniList Batch 8 + Wikipedia Parallel + Timeout)
     // =========================================================================
     function getRemainingAnimePoolCount() {
       const used = loadUsedSet(LS_USED_ANIME_KEYS);
@@ -1905,7 +1947,7 @@
     }
 
     // =========================================================================
-    // Board & Room Sync (Never overwrites 1~10 card names!)
+    // 10. Board & Room Sync (Never overwrites 1~10 card names!)
     // =========================================================================
     function buildBoardCards() {
       const prevUsed = new Map(state.boardCards.map((c) => [c.idx, c.used]));
@@ -1930,11 +1972,13 @@
         state.roomPlayers = list.map((x) => x.name);
         state.roomCode = roomCode;
         state.isRoomLinked = true;
-      } catch (_) {}
+      } catch (err) {
+        console.warn('방 참가자 목록 불러오기 실패:', err);
+      }
     }
 
     // =========================================================================
-    // UI Renderers
+    // 11. UI Renderers
     // =========================================================================
     function renderHeader() {
       return `
@@ -1950,7 +1994,7 @@
               ${state.view !== 'board' ? `<button onclick="window.__custom.goBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">📋 10개 게임판</button>` : ''}
               <button onclick="window.__custom.openBoardEditor()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/45 text-xs font-black text-sideB transition">✏️ 게임판 수정</button>
               <button onclick="window.__custom.toggleFullscreen()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
-              <button onclick="window.__custom.goHub()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🏠 허브</button>
+              <button onclick="window.__custom.goHub()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🏠 허브 (폰 복귀)</button>
             </div>
           </div>
         </header>
@@ -2051,6 +2095,7 @@
       const isSD = state.matchPhase === 'sudden_death';
       const isDone = state.matchPhase === 'finished';
       const now = Date.now();
+      const gridCls = getContestantGridClass(state.matchContestants.length);
 
       return `
         <div class="shrink-0 neon-card rounded-2xl p-3 sm:p-4 border ${isSD ? 'border-sideA glow-a' : 'border-gold/35'} space-y-2.5">
@@ -2107,7 +2152,7 @@
               `).join('')}
             </div>
           ` : `
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-${Math.min(5, Math.max(2, state.matchContestants.length))} gap-2.5">
+            <div class="grid ${gridCls} gap-2.5">
               ${state.matchContestants.map((c) => {
                 const isAllowed = allowedIds.includes(c.id);
                 const isBuzzed = state.buzzerStatus === 'locked' && state.buzzerWinnerId === c.id;
@@ -2149,7 +2194,6 @@
 
       return `
         <div class="flex-1 min-h-0 flex flex-col gap-3 max-w-6xl w-full mx-auto overflow-y-auto pb-4">
-          <!-- 상단 게임 정보 & 컨트롤 -->
           <div class="shrink-0 neon-card rounded-2xl px-4 py-3 border border-sideA/40 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2.5 py-0.5 rounded-full bg-sideA/20 border border-sideA/55 text-pink-200 text-[11px] font-black">GAME #1</span>
@@ -2173,7 +2217,6 @@
 
           ${renderHostScoreboardPanel(peekLabel)}
 
-          <!-- 중앙 플레이어 카드 -->
           <div class="neon-card rounded-3xl p-4 sm:p-6 border border-white/15 flex flex-col items-center justify-between gap-5">
             <div class="w-full flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -2189,7 +2232,6 @@
               </div>
             </div>
 
-            <!-- LP 레코드 & 이퀄라이저 -->
             <div class="flex items-center justify-center gap-6 py-2">
               <div class="flex items-end gap-1.5 h-14">
                 ${[0.1, 0.25, 0.4, 0.15, 0.35].map((d, i) => `<div class="w-2 rounded-full ${state.isPlaying ? 'eq-bar' : ''} ${i % 2 === 0 ? 'bg-sideA' : 'bg-sideB'}" style="height:${state.isPlaying ? '100%' : '26%'}; animation-delay:${d}s;"></div>`).join('')}
@@ -2202,7 +2244,6 @@
               </div>
             </div>
 
-            <!-- 정답 표시 영역 -->
             <div class="w-full max-w-2xl rounded-2xl p-5 bg-slate-950/90 border ${state.answerRevealed ? 'border-gold glow-gold' : 'border-white/10'} text-center space-y-1.5">
               <div class="text-xs font-black ${state.answerRevealed ? 'text-gold' : 'text-sideA'}">
                 ${state.answerRevealed ? '🎉 정답 공개!' : `❓ QUESTION ${state.matchQuestionCount} / ${state.matchMaxQuestions}`}
@@ -2215,7 +2256,6 @@
               `}
             </div>
 
-            <!-- 하단 재생 액션 버튼 -->
             <div class="flex flex-wrap items-center justify-center gap-2.5">
               <button onclick="window.__custom.playNewSnippet()" ${state.isFetchingAudio ? 'disabled' : ''} class="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-sideA to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-base shadow-xl glow-gold transition">
                 ${state.isPlaying ? '🔊 재생 중...' : `▶️ 랜덤 ${state.snippetDuration}초 듣기`}
@@ -2270,7 +2310,6 @@
               <button onclick="window.__custom.nextRandomAnime()" class="px-5 py-2 rounded-xl bg-emerald hover:brightness-110 text-bgDark text-xs sm:text-sm font-black shadow-lg transition">⏭️ 다음 랜덤 문제 출제 →</button>
             </div>
 
-            <!-- 캐릭터 이미지 프레임 -->
             <div class="w-full max-w-md aspect-[4/3] rounded-3xl bg-slate-950 border-2 border-white/15 overflow-hidden flex items-center justify-center relative shadow-2xl">
               ${state.isFetchingAnime ? `
                 <div class="text-center space-y-2">
@@ -2293,7 +2332,6 @@
               `)}
             </div>
 
-            <!-- 힌트 / 정답 영역 -->
             <div class="w-full max-w-2xl rounded-2xl p-4 bg-slate-950/90 border ${state.animeAnswerRevealed ? 'border-gold glow-gold' : 'border-white/10'} text-center space-y-1.5">
               ${state.animeAnswerRevealed && cur ? `
                 <div class="text-xs font-black text-gold">🎉 정답 공개!</div>
@@ -2319,7 +2357,7 @@
     }
 
     // =========================================================================
-    // Participant Smartphone Buzzer View (?mode=buzzer)
+    // 12. Participant Smartphone Buzzer View (?mode=buzzer)
     // =========================================================================
     function renderPhoneBuzzerView() {
       const contestants = state.phoneContestants;
@@ -2359,8 +2397,8 @@
                 </p>
               </div>
               <div class="grid grid-cols-2 gap-2 pt-1">
-                ${contestants.map((c) => `
-                  <button onclick="window.__custom.phonePickSelf('${c.id}', '${escapeHtml(c.name)}')"
+                ${contestants.map((c, idx) => `
+                  <button onclick="window.__custom.phonePickByIdx(${idx})"
                     class="p-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 hover:border-gold transition flex flex-col items-center gap-1">
                     <span class="w-3 h-3 rounded-full" style="background:${c.color}"></span>
                     <span class="text-sm font-black text-white">${escapeHtml(c.name)}</span>
@@ -2382,8 +2420,8 @@
               <p class="text-xs text-slate-300">대결 참가자 중 본인 이름을 눌러 부저에 입장하세요!</p>
             </div>
             <div class="grid grid-cols-2 gap-3">
-              ${contestants.map((c) => `
-                <button onclick="window.__custom.phonePickSelf('${c.id}', '${escapeHtml(c.name)}')"
+              ${contestants.map((c, idx) => `
+                <button onclick="window.__custom.phonePickByIdx(${idx})"
                   class="p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 active:scale-95 border-2 border-white/15 hover:border-gold transition flex flex-col items-center gap-1.5">
                   <span class="w-4 h-4 rounded-full" style="background:${c.color}"></span>
                   <span class="text-lg font-black text-white">${escapeHtml(c.name)}</span>
@@ -2465,7 +2503,7 @@
     }
 
     // =========================================================================
-    // Modals Renderers
+    // 13. Modals Renderers
     // =========================================================================
     function renderBoardEditorModal() {
       const body = document.getElementById('board-editor-body');
@@ -2486,10 +2524,14 @@
       `).join('');
     }
 
+    function getMatchSetupCandidatePool() {
+      return Array.from(new Set([...state.roomPlayers, ...state.cardNames])).filter(Boolean);
+    }
+
     function renderMatchSetupModal() {
       const body = document.getElementById('match-setup-body');
       if (!body) return;
-      const pool = Array.from(new Set([...state.roomPlayers, ...state.cardNames])).filter(Boolean);
+      const pool = getMatchSetupCandidatePool();
       const pickedSet = new Set(state.matchSetupDraftNames);
 
       body.innerHTML = `
@@ -2507,10 +2549,10 @@
             <button onclick="window.__custom.selectAllDraftContestants()" class="text-xs font-bold text-sideB hover:underline">전체 선택</button>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            ${pool.map((name) => {
+            ${pool.map((name, idx) => {
               const on = pickedSet.has(name);
               return `
-                <button onclick="window.__custom.toggleDraftContestant('${escapeHtml(name)}')"
+                <button onclick="window.__custom.toggleDraftContestantByIdx(${idx})"
                   class="p-2.5 rounded-xl border-2 text-xs font-black transition ${on ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-900 border-white/10 text-slate-300'}">
                   ${on ? '✅ ' : ''}${escapeHtml(name)}
                 </button>
@@ -2620,6 +2662,7 @@
       const body = document.getElementById('buzzer-qr-body');
       if (!body) return;
       const buzzerUrl = `${window.location.origin}${window.location.pathname}?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`;
+      state.lastBuzzerUrl = buzzerUrl;
       body.innerHTML = `
         <div class="text-xs text-slate-300 leading-relaxed">
           ${state.isRoomLinked
@@ -2631,7 +2674,7 @@
           <div class="text-[11px] font-black text-slate-700 mt-2">부저 코드: ${escapeHtml(state.buzzerCode)}</div>
         </div>
         <div class="flex flex-col gap-2">
-          <button onclick="window.__custom.copyBuzzerUrl('${escapeHtml(buzzerUrl)}')" class="w-full py-2.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">🔗 부저 접속 링크 복사</button>
+          <button onclick="window.__custom.copyBuzzerUrl()" class="w-full py-2.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">🔗 부저 접속 링크 복사</button>
           <button onclick="window.__custom.simBuzzer()" class="w-full py-2.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-gold font-black text-xs transition">🤖 테스트: 가상 참가자 부저 1회 눌러보기</button>
         </div>
       `;
@@ -2668,7 +2711,7 @@
     }
 
     // =========================================================================
-    // Static Modal Event Bindings & Global API
+    // 14. Static Modal Event Bindings & Global API
     // =========================================================================
     function bindStaticEvents() {
       document.getElementById('close-board-editor-btn').onclick = () => closeModal('board-editor-modal');
@@ -2689,10 +2732,8 @@
         }
         state.cardNames = nextNames;
         state.games = nextGames;
-        try {
-          localStorage.setItem(LS_CARD_NAMES, JSON.stringify(nextNames));
-          localStorage.setItem(LS_TIEBREAK_GAMES, JSON.stringify(nextGames));
-        } catch (_) {}
+        safeLSSet(LS_CARD_NAMES, JSON.stringify(nextNames));
+        safeLSSet(LS_TIEBREAK_GAMES, JSON.stringify(nextGames));
         buildBoardCards();
         closeModal('board-editor-modal');
         sfx.open();
@@ -2732,7 +2773,7 @@
         state.view = 'board';
         state.selectedCardIdx = -1;
         await syncBuzzerDocToFirestore();
-        await broadcastRoomBuzzerSignal(false);
+        if (state.roomCode) await broadcastRoomBuzzerSignal(true);
         sfx.pop();
         renderFull();
       },
@@ -2742,7 +2783,14 @@
           showToast('프리뷰 환경에서는 허브 이동이 제한됩니다. 배포된 사이트에서 동작합니다!', 'info');
           return;
         }
-        window.location.href = 'index.html';
+        if (state.mode === 'host' && state.roomCode) {
+          window.location.href = `index.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+        } else if (state.mode === 'buzzer' && state.buzzerCode) {
+          const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
+          window.location.href = `index.html?room=${encodeURIComponent(state.buzzerCode)}${pidQs}`;
+        } else {
+          window.location.href = 'index.html';
+        }
       },
       toggleFullscreen: async () => {
         try {
@@ -2796,7 +2844,6 @@
       },
       openBoardEditor: () => { renderBoardEditorModal(); openModal('board-editor-modal'); },
 
-      // Match & Buzzer controls
       openMatchSetup: () => {
         state.matchSetupDraftNames = state.matchContestants.map((c) => c.name);
         state.matchSetupDraftTarget = state.matchTargetScore;
@@ -2804,15 +2851,17 @@
         openModal('match-setup-modal');
       },
       setDraftTarget: (pt) => { state.matchSetupDraftTarget = pt; renderMatchSetupModal(); },
-      toggleDraftContestant: (name) => {
+      toggleDraftContestantByIdx: (poolIdx) => {
+        const pool = getMatchSetupCandidatePool();
+        const name = pool[poolIdx];
+        if (!name) return;
         const idx = state.matchSetupDraftNames.indexOf(name);
         if (idx >= 0) state.matchSetupDraftNames.splice(idx, 1);
         else if (state.matchSetupDraftNames.length < 10) state.matchSetupDraftNames.push(name);
         renderMatchSetupModal();
       },
       selectAllDraftContestants: () => {
-        const pool = Array.from(new Set([...state.roomPlayers, ...state.cardNames])).filter(Boolean).slice(0, 10);
-        state.matchSetupDraftNames = pool;
+        state.matchSetupDraftNames = getMatchSetupCandidatePool().slice(0, 10);
         renderMatchSetupModal();
       },
       addCustomDraftContestant: () => {
@@ -2829,16 +2878,21 @@
       undoLastScore: undoLastMatchScore,
       resetScores: resetMatchScores,
       openBuzzerQr: openBuzzerQrModal,
-      copyBuzzerUrl: (url) => copyText(url),
+      copyBuzzerUrl: () => copyText(state.lastBuzzerUrl || ''),
       simBuzzer: hostSimulateBuzzerPress,
       markBuzzerWrong: hostMarkBuzzerWrong,
 
-      // Phone Buzzer controls
-      phonePickSelf: (id, name) => { state.phoneMyId = id; state.phoneMyName = name; sfx.pop(); renderFull(); },
+      phonePickByIdx: (idx) => {
+        const c = state.phoneContestants[idx];
+        if (!c) return;
+        state.phoneMyId = c.id;
+        state.phoneMyName = c.name;
+        sfx.pop();
+        renderFull();
+      },
       phoneChangeSelf: () => { state.phoneMyId = ''; state.phoneMyName = ''; renderFull(); },
       phoneBuzz: phonePressBuzzer,
 
-      // Song Quiz controls
       setSnippetSec: (sec) => { state.snippetDuration = sec; sfx.pop(); renderFull(); },
       playNewSnippet: () => playSnippet(false),
       replaySnippet: () => playSnippet(true),
@@ -2897,7 +2951,6 @@
         renderFull();
       },
 
-      // Anime Quiz controls
       toggleAnimeHint: () => { state.animeHintVisible = !state.animeHintVisible; sfx.pop(); renderFull(); },
       toggleRevealAnime: () => { state.animeAnswerRevealed = !state.animeAnswerRevealed; if (state.animeAnswerRevealed) sfx.reveal(); renderFull(); },
       nextRandomAnime: pickNextRandomAnime,
@@ -2954,91 +3007,111 @@
       },
     };
 
+    // =========================================================================
+    // 15. Initialization (Immediate Paint + Safe Async Hydration)
+    // =========================================================================
+    let initialized = false;
     async function init() {
-      bindStaticEvents();
-      const params = new URLSearchParams(window.location.search);
-      const qMode = (params.get('mode') || '').trim().toLowerCase();
-      const qRoom = (params.get('room') || '').trim().toUpperCase();
-      const qGame = (params.get('game') || '').trim().toLowerCase();
+      if (initialized) return;
+      initialized = true;
 
-      if (qMode === 'buzzer') {
-        state.mode = 'buzzer';
-        state.buzzerCode = qRoom || (localStorage.getItem(LS_BUZZER_ROOM) || '').trim().toUpperCase();
-        state.phonePid = (params.get('pid') || '').trim();
-        state.phoneAutoFromHub = params.get('from') === 'hub';
-        const qName = (params.get('name') || '').trim();
-        if (qName) {
-          state.phoneMyName = qName;
-        } else if (db && state.buzzerCode) {
-          try {
-            let pid = state.phonePid;
-            if (!pid) {
-              const rawSess = localStorage.getItem(LS_PLAYER_SESSION);
-              if (rawSess) {
-                const parsed = JSON.parse(rawSess);
-                if (parsed?.roomCode === state.buzzerCode && parsed?.playerId) pid = parsed.playerId;
+      try {
+        bindStaticEvents();
+        const params = new URLSearchParams(window.location.search);
+        const qMode = (params.get('mode') || '').trim().toLowerCase();
+        const qRoom = (params.get('room') || '').trim().toUpperCase();
+        const qGame = (params.get('game') || '').trim().toLowerCase();
+
+        if (qMode === 'buzzer') {
+          state.mode = 'buzzer';
+          state.buzzerCode = qRoom || safeLSGet(LS_BUZZER_ROOM, '').trim().toUpperCase();
+          state.phonePid = (params.get('pid') || '').trim();
+          state.phoneAutoFromHub = params.get('from') === 'hub';
+          const qName = (params.get('name') || '').trim();
+          if (qName) {
+            state.phoneMyName = qName;
+          } else if (db && state.buzzerCode) {
+            try {
+              let pid = state.phonePid;
+              if (!pid) {
+                const rawSess = safeLSGet(LS_PLAYER_SESSION, '');
+                if (rawSess) {
+                  const parsed = JSON.parse(rawSess);
+                  if (parsed?.roomCode === state.buzzerCode && parsed?.playerId) pid = parsed.playerId;
+                }
               }
-            }
-            if (pid) {
-              state.phonePid = pid;
-              const pSnap = await getDoc(doc(db, 'rooms', state.buzzerCode, 'players', pid));
-              if (pSnap.exists() && pSnap.data()?.name) state.phoneMyName = pSnap.data().name;
-            }
-          } catch (_) {}
+              if (pid) {
+                state.phonePid = pid;
+                const pSnap = await getDoc(doc(db, 'rooms', state.buzzerCode, 'players', pid));
+                if (pSnap.exists() && pSnap.data()?.name) state.phoneMyName = pSnap.data().name;
+              }
+            } catch (_) {}
+          }
+          renderFull();
+          attachPhoneBuzzerListener();
+          return;
         }
-        attachPhoneBuzzerListener();
+
+        // 호스트 모드: 네트워크 응답 전 기본 보드 즉시 렌더링
+        buildBoardCards();
+        initDefaultMatchContestants(state.cardNames.slice(0, 3));
+
+        let buzzerCode = qRoom || safeLSGet(LS_BUZZER_ROOM, '').trim().toUpperCase();
+        if (!buzzerCode) {
+          buzzerCode = genShortCode();
+          safeLSSet(LS_BUZZER_ROOM, buzzerCode);
+        }
+        state.buzzerCode = buzzerCode;
         renderFull();
-        return;
+
+        // 로컬 보관함(노래/애니) 로드
+        state.songs = await idbGetAll(IDB_SONG_STORE);
+        if (state.songs.length > 0) {
+          state.currentSongId = state.songs[0].id;
+          prefetchOnlineSongsInBackground();
+        }
+
+        state.animeItems = await idbGetAll(IDB_ANIME_STORE);
+        if (state.animeItems.length > 0) {
+          state.currentAnimeId = state.animeItems[0].id;
+          prefetchAnimeImagesInBackground();
+        }
+
+        // 파티 방 연동 시 실제 입장 참가자를 기본 대결 멤버로 자동 세팅
+        if (qRoom) {
+          await fetchRoomPlayerNames(qRoom);
+          if (state.roomPlayers.length >= 2) {
+            initDefaultMatchContestants(state.roomPlayers.slice(0, 10));
+          }
+        }
+
+        if (qGame === 'song') {
+          switchMatchContextForGame('song_quiz');
+          state.view = 'song_quiz';
+        } else if (qGame === 'anime') {
+          switchMatchContextForGame('anime_quiz');
+          state.view = 'anime_quiz';
+        }
+
+        renderFull();
+        attachHostBuzzerListener();
+        await syncBuzzerDocToFirestore({ type: 'init', at: Date.now() });
+        if (state.roomCode) {
+          await broadcastRoomBuzzerSignal(true);
+        }
+      } catch (err) {
+        console.error('초기화 중 오류:', err);
+        buildBoardCards();
+        renderFull();
       }
-
-      buildBoardCards();
-
-      let buzzerCode = qRoom || (localStorage.getItem(LS_BUZZER_ROOM) || '').trim().toUpperCase();
-      if (!buzzerCode) {
-        buzzerCode = genShortCode();
-        try { localStorage.setItem(LS_BUZZER_ROOM, buzzerCode); } catch (_) {}
-      }
-      state.buzzerCode = buzzerCode;
-
-      state.songs = await idbGetAll(IDB_SONG_STORE);
-      if (state.songs.length > 0) {
-        state.currentSongId = state.songs[0].id;
-        prefetchOnlineSongsInBackground();
-      }
-
-      state.animeItems = await idbGetAll(IDB_ANIME_STORE);
-      if (state.animeItems.length > 0) {
-        state.currentAnimeId = state.animeItems[0].id;
-        prefetchAnimeImagesInBackground();
-      }
-
-      if (qRoom) {
-        await fetchRoomPlayerNames(qRoom);
-      }
-
-      const initialContestants = state.roomPlayers.length >= 2
-        ? state.roomPlayers.slice(0, 10)
-        : state.cardNames.slice(0, 3);
-      initDefaultMatchContestants(initialContestants);
-
-      if (qGame === 'song') {
-        switchMatchContextForGame('song_quiz');
-        state.view = 'song_quiz';
-        await broadcastRoomBuzzerSignal(true);
-      } else if (qGame === 'anime') {
-        switchMatchContextForGame('anime_quiz');
-        state.view = 'anime_quiz';
-        await broadcastRoomBuzzerSignal(true);
-      }
-
-      attachHostBuzzerListener();
-      await syncBuzzerDocToFirestore({ type: 'init', at: Date.now() });
-      renderFull();
     }
 
-    window.addEventListener('load', () => {
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
       init();
-    });
+    } else {
+      window.addEventListener('DOMContentLoaded', () => init());
+      window.addEventListener('load', () => init());
+    }
   </script>
 </body>
 </html>
