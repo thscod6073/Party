@@ -294,6 +294,7 @@
     const LS_G5_WORDS = 'party2026_charades_words_v3';
     const LS_G5_PENALTIES = 'party2026_g5_last_penalties_v1';
     const LS_GEMINI_API_KEY = 'party2026_gemini_api_key'; // 3번 게임과 동일 키 공유
+    const MAX_G5_PENALTIES = 20;
 
     const DEFAULT_G5_PENALTIES = [
       '🍻 1등에게 술 한 잔 공손히 따라드리고 원샷!',
@@ -1566,6 +1567,7 @@
         const sRect = slotBox.getBoundingClientRect();
         const targetX = sRect.left + sRect.width / 2;
         const targetY = sRect.top + sRect.height / 2;
+        const staggerMs = Math.min(75, Math.max(35, Math.round(950 / cards.length)));
 
         cards.forEach((card, idx) => {
           const cRect = card.getBoundingClientRect();
@@ -1575,12 +1577,13 @@
             card.classList.add('penalty-card-fly');
             card.style.transform = `translate(${dx}px, ${dy}px) scale(0.12) rotate(${(idx % 2 === 0 ? 1 : -1) * 18}deg)`;
             card.style.opacity = '0';
-            playTone(420 + idx * 55, 0.08, 'triangle', 0.1);
-          }, idx * 75);
+            playTone(420 + Math.min(idx, 18) * 35, 0.08, 'triangle', 0.09);
+          }, idx * staggerMs);
         });
       }
 
-      const suckTotalMs = Math.max(700, cards.length * 75 + 560);
+      const staggerMsTotal = Math.min(75, Math.max(35, Math.round(950 / Math.max(1, cards.length))));
+      const suckTotalMs = Math.max(700, cards.length * staggerMsTotal + 560);
 
       // 2단계: 슬롯머신 고속 회전 → 점진적 감속 → 최종 벌칙 당첨!
       setTimeout(() => {
@@ -2488,16 +2491,19 @@
     }
 
     function renderLastPenaltySlotView(loser) {
-      const list = state.g5Penalties;
+      const list = state.g5Penalties.slice(0, MAX_G5_PENALTIES);
       const isBusy = state.slotPhase === 'sucking' || state.slotPhase === 'spinning';
       const isDone = state.slotPhase === 'done';
-      // 주변에 네모 상자를 예쁘게 배치 (위/왼쪽/오른쪽/아래로 자동 분할)
+      const isMaxed = list.length >= MAX_G5_PENALTIES;
+      // 주변에 네모 상자를 예쁘게 배치 (위/아래로 자동 분할 · 최대 20개 지원)
       const half = Math.ceil(list.length / 2);
       const topCards = list.slice(0, half);
       const bottomCards = list.slice(half);
+      const gridColsClass = list.length > 12 ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4';
+      const cardPadClass = list.length > 12 ? 'p-2.5 min-h-[58px]' : 'p-3.5 min-h-[74px]';
 
       return `
-        <div class="max-w-5xl mx-auto space-y-5 animate-pop">
+        <div class="max-w-6xl mx-auto space-y-5 animate-pop">
           <!-- 상단 꼴찌 안내 & 돌아가기 -->
           <div class="neon-card rounded-3xl p-4 sm:p-5 border-2 border-sideA/50 flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center gap-3.5">
@@ -2518,24 +2524,27 @@
             </button>
           </div>
 
-          <!-- 벌칙 직접 추가 / 초기화 바 -->
+          <!-- 벌칙 직접 추가 / 개수 표시(최대 20개) / 초기화 바 -->
           <div class="neon-card rounded-2xl p-3.5 border border-white/10 flex flex-wrap items-center gap-2">
-            <input id="g5-new-penalty-input" maxlength="36" placeholder="벌칙 내용을 직접 입력 후 Enter (예: 커피 쏘기, 노래 부르기)"
+            <span class="px-3 py-2 rounded-xl ${isMaxed ? 'bg-sideA/25 border border-sideA text-pink-200' : 'bg-gold/15 border border-gold/40 text-gold'} text-xs font-black tabular-nums shrink-0">
+              벌칙 ${list.length} / ${MAX_G5_PENALTIES}개
+            </span>
+            <input id="g5-new-penalty-input" maxlength="36" placeholder="${isMaxed ? '최대 20개까지 모두 채워졌습니다!' : '벌칙 내용을 직접 입력 후 Enter (최대 20개까지 작성 가능)'}"
               onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__g5.addG5Penalty(); }"
-              ${isBusy ? 'disabled' : ''}
-              class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideA" />
-            <button onclick="window.__g5.addG5Penalty()" ${isBusy ? 'disabled' : ''}
+              ${(isBusy || isMaxed) ? 'disabled' : ''}
+              class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideA disabled:opacity-50" />
+            <button onclick="window.__g5.addG5Penalty()" ${(isBusy || isMaxed) ? 'disabled' : ''}
               class="px-4 py-2.5 rounded-xl bg-sideA hover:brightness-110 disabled:opacity-40 text-white font-black text-xs shrink-0 transition">➕ 벌칙 추가</button>
             <button onclick="window.__g5.resetG5Penalties()" ${isBusy ? 'disabled' : ''}
               class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold text-xs shrink-0 transition">🔄 기본 벌칙 복원</button>
           </div>
 
           <!-- 메인 벌칙 판: 주변 벌칙 네모 상자들 + 가운데 슬롯머신 상자 -->
-          <div id="slot-arena" class="neon-card rounded-3xl p-5 sm:p-7 border-2 border-gold/40 space-y-6 relative overflow-hidden">
+          <div id="slot-arena" class="neon-card rounded-3xl p-5 sm:p-7 border-2 border-gold/40 space-y-5 relative overflow-hidden">
             <!-- 상단 벌칙 네모 상자들 -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="grid ${gridColsClass} gap-2.5 sm:gap-3">
               ${topCards.map((txt, idx) => `
-                <div class="penalty-card-item relative rounded-2xl p-3.5 bg-slate-900/95 border-2 border-sideB/45 shadow-lg flex items-center justify-center text-center min-h-[74px] ${isDone ? 'opacity-30' : ''}">
+                <div class="penalty-card-item relative rounded-2xl ${cardPadClass} bg-slate-900/95 border-2 border-sideB/45 shadow-lg flex items-center justify-center text-center ${isDone ? 'opacity-30' : ''}">
                   <span class="text-xs sm:text-sm font-black text-white break-keep leading-snug">${escapeHtml(txt)}</span>
                   ${state.slotPhase === 'idle' ? `
                     <button onclick="window.__g5.removeG5Penalty(${idx})" title="삭제"
@@ -2583,11 +2592,11 @@
             </div>
 
             <!-- 하단 벌칙 네모 상자들 -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="grid ${gridColsClass} gap-2.5 sm:gap-3">
               ${bottomCards.map((txt, bIdx) => {
                 const realIdx = half + bIdx;
                 return `
-                  <div class="penalty-card-item relative rounded-2xl p-3.5 bg-slate-900/95 border-2 border-sideA/45 shadow-lg flex items-center justify-center text-center min-h-[74px] ${isDone ? 'opacity-30' : ''}">
+                  <div class="penalty-card-item relative rounded-2xl ${cardPadClass} bg-slate-900/95 border-2 border-sideA/45 shadow-lg flex items-center justify-center text-center ${isDone ? 'opacity-30' : ''}">
                     <span class="text-xs sm:text-sm font-black text-white break-keep leading-snug">${escapeHtml(txt)}</span>
                     ${state.slotPhase === 'idle' ? `
                       <button onclick="window.__g5.removeG5Penalty(${realIdx})" title="삭제"
@@ -3228,6 +3237,10 @@
       },
       addG5Penalty: () => {
         if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
+        if (state.g5Penalties.length >= MAX_G5_PENALTIES) {
+          showToast(`벌칙은 최대 ${MAX_G5_PENALTIES}개까지 작성할 수 있습니다!`, 'warn');
+          return;
+        }
         const inp = document.getElementById('g5-new-penalty-input');
         const val = (inp?.value || '').trim();
         if (!val) { showToast('추가할 벌칙 내용을 입력해 주세요!', 'warn'); return; }
@@ -3236,7 +3249,7 @@
         sfx.pop();
         renderFull();
         const nextInp = document.getElementById('g5-new-penalty-input');
-        if (nextInp) nextInp.focus();
+        if (nextInp && !nextInp.disabled) nextInp.focus();
       },
       removeG5Penalty: (idx) => {
         if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
