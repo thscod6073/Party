@@ -115,15 +115,24 @@
     </div>
   </div>
 
-  <!-- 🎵 업로드된 MP3 곡 목록 관리 모달 -->
+  <!-- 🎵 등록된 노래 목록 관리 & 온라인 곡 검색 추가 모달 -->
   <div id="song-list-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
     <div class="neon-card rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col border border-sideB/40 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
         <div>
-          <h2 class="text-lg sm:text-xl font-black text-sideB">🎵 등록된 MP3 노래 목록 관리</h2>
-          <p class="text-xs text-slate-400 mt-0.5">정답 제목을 직접 수정하거나, 출제 완료 상태를 초기화할 수 있습니다. (브라우저 자동 저장)</p>
+          <h2 class="text-lg sm:text-xl font-black text-sideB">🎵 등록된 노래 목록 관리 & 곡 검색 추가</h2>
+          <p class="text-xs text-slate-400 mt-0.5">2010년 히트곡, 직접 검색한 노래, 업로드한 MP3를 한 곳에서 관리합니다.</p>
         </div>
         <button id="close-song-list-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <!-- 빠른 온라인 노래 검색 추가 바 -->
+      <div class="px-4 sm:px-5 py-3 bg-slate-950/75 border-b border-white/10 flex gap-2">
+        <input id="online-song-search-input" placeholder="추가할 노래 검색 (예: 아이유 좋은 날, 빅뱅 거짓말)"
+          onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__custom.searchAndAddOnlineSong(); }"
+          class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideB" />
+        <button onclick="window.__custom.searchAndAddOnlineSong()" class="px-4 py-2 rounded-xl bg-sideB hover:brightness-110 text-bgDark font-black text-xs shrink-0 transition">
+          🔍 검색 추가
+        </button>
       </div>
       <div id="song-list-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-2.5"></div>
       <div class="px-5 py-3.5 border-t border-white/10 bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
@@ -170,7 +179,7 @@
     }
 
     // =========================================================================
-    // 2. Constants & LocalStorage Keys (game5.html과 자동 공유!)
+    // 2. Constants, LocalStorage Keys & 2010 Korean Hit Songs (30 Tracks)
     // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const LS_CARD_NAMES = 'party2026_tiebreak_card_names_v1';
@@ -194,6 +203,40 @@
       { id: 'slot_8', title: '미니게임 8 (준비 중)', playable: false },
       { id: 'slot_9', title: '미니게임 9 (준비 중)', playable: false },
       { id: 'slot_10', title: '미니게임 10 (준비 중)', playable: false },
+    ];
+
+    // 🔥 2010년 대한민국 대중 히트곡 30선 (가온/멜론 2010년 대표 차트곡)
+    const CURATED_2010_SONGS = [
+      { key: '2010_01', title: 'miss A - Bad Girl Good Girl', query: 'miss A Bad Girl Good Girl', fallback: 'Bad Girl Good Girl' },
+      { key: '2010_02', title: '아이유, 임슬옹 - 잔소리', query: '아이유 잔소리', fallback: 'IU Nagging' },
+      { key: '2010_03', title: '아이유 - 좋은 날', query: '아이유 좋은 날', fallback: 'IU Good Day' },
+      { key: '2010_04', title: '소녀시대 - Oh!', query: '소녀시대 Oh!', fallback: 'Girls Generation Oh' },
+      { key: '2010_05', title: '소녀시대 - Run Devil Run', query: '소녀시대 Run Devil Run', fallback: 'Girls Generation Run Devil Run' },
+      { key: '2010_06', title: '소녀시대 - 훗 (Hoot)', query: '소녀시대 훗', fallback: 'Girls Generation Hoot' },
+      { key: '2010_07', title: '2AM - 죽어도 못 보내', query: '2AM 죽어도 못 보내', fallback: '2AM Can t Let You Go' },
+      { key: '2010_08', title: '2NE1 - Go Away', query: '2NE1 Go Away', fallback: '2NE1 Go Away' },
+      { key: '2010_09', title: '카라 (KARA) - 루팡 (Lupin)', query: '카라 루팡', fallback: 'KARA Lupin' },
+      { key: '2010_10', title: '티아라 (T-ara) - 너 때문에 미쳐', query: '티아라 너 때문에 미쳐', fallback: 'T-ara I Go Crazy Because of You' },
+      { key: '2010_11', title: '씨엔블루 (CNBLUE) - 외톨이야', query: '씨엔블루 외톨이야', fallback: 'CNBLUE I m a Loner' },
+      { key: '2010_12', title: '샤이니 (SHINee) - Lucifer', query: '샤이니 Lucifer', fallback: 'SHINee Lucifer' },
+      { key: '2010_13', title: '원더걸스 - 2 Different Tears', query: '원더걸스 2 Different Tears', fallback: 'Wonder Girls 2 Different Tears' },
+      { key: '2010_14', title: 'f(x) - NU 예삐오 (NU ABO)', query: 'f(x) NU ABO', fallback: 'NU 예삐오' },
+      { key: '2010_15', title: '다비치 - 시간아 멈춰라', query: '다비치 시간아 멈춰라', fallback: 'Davichi Time Please Stop' },
+      { key: '2010_16', title: 'DJ DOC - 나 이런사람이야', query: 'DJ DOC 나 이런사람이야', fallback: 'DJ DOC I m This Kind of Person' },
+      { key: '2010_17', title: '옴므 (창민, 이현) - 밥만 잘 먹더라', query: '옴므 밥만 잘 먹더라', fallback: 'Homme I Was Able to Eat Well' },
+      { key: '2010_18', title: '시크릿 (Secret) - Magic', query: '시크릿 Magic', fallback: 'Secret Magic' },
+      { key: '2010_19', title: '시크릿 (Secret) - Madonna', query: '시크릿 Madonna', fallback: 'Secret Madonna' },
+      { key: '2010_20', title: '비 (Rain) - 널 붙잡을 노래', query: '비 널 붙잡을 노래', fallback: 'Rain Love Song' },
+      { key: '2010_21', title: '이효리 - Chitty Chitty Bang Bang', query: '이효리 Chitty Chitty Bang Bang', fallback: 'Lee Hyori Chitty Chitty Bang Bang' },
+      { key: '2010_22', title: '2PM - Without U', query: '2PM Without U', fallback: '2PM Without U' },
+      { key: '2010_23', title: '포미닛 (4MINUTE) - HUH', query: '포미닛 HUH', fallback: '4MINUTE HUH' },
+      { key: '2010_24', title: 'FT아일랜드 - 사랑사랑사랑', query: 'FT아일랜드 사랑사랑사랑', fallback: 'FTISLAND Love Love Love' },
+      { key: '2010_25', title: '성시경, 아이유 - 그대네요', query: '성시경 아이유 그대네요', fallback: 'Sung Si Kyung It s You' },
+      { key: '2010_26', title: '가인, 조권 - 우리 사랑하게 됐어요', query: '가인 조권 우리 사랑하게 됐어요', fallback: 'We Fell in Love Ga In Jo Kwon' },
+      { key: '2010_27', title: '강승윤 - 본능적으로', query: '강승윤 본능적으로', fallback: 'Kang Seung Yoon Instinctively' },
+      { key: '2010_28', title: '허각 - 언제나', query: '허각 언제나', fallback: 'Huh Gak Always' },
+      { key: '2010_29', title: '백지영 - 그여자 (시크릿 가든 OST)', query: '백지영 그여자', fallback: 'Baek Z Young That Woman' },
+      { key: '2010_30', title: '씨스타 (SISTAR) - Push Push', query: '씨스타 Push Push', fallback: 'SISTAR Push Push' },
     ];
 
     const CARD_COLORS = [
@@ -225,19 +268,20 @@
       // 10개 게임판 상태
       cardNames: loadSavedArray(LS_CARD_NAMES, DEFAULT_CARD_NAMES),
       gameTitles: loadSavedArray(LS_TIEBREAK_GAMES, DEFAULT_GAMES.map((g) => g.title)),
-      boardCards: [],          // [{ idx, name, gameSlotIdx, gameTitle, playable, used }]
-      boardBlindMode: true,    // true: 이름만 보임(블라인드) | false: 게임 목록 바로 보기
-      selectedCardIdx: -1,     // 블라인드 모드에서 열린 카드 팝업 인덱스
+      boardCards: [],
+      boardBlindMode: true,
+      selectedCardIdx: -1,
 
       // 🎵 1번 게임: 노래 1~2초 듣고 맞히기 상태
-      songs: [],               // [{ id, title, fileName, blob, url, duration, played, isDemo }]
+      songs: [], // [{ id, title, fileName, source, query, fallback, blob, url, previewUrl, artwork, duration, played, isDemo }]
       currentSongId: null,
-      snippetSec: 1,           // 1 또는 2 (초)
-      lastStartSec: null,      // 직전 재생한 랜덤 시작 초
+      snippetSec: 1,
+      lastStartSec: null,
+      isFetchingTrack: false,
       isPlayingSnippet: false,
       isPlayingFull: false,
       songAnswerRevealed: false,
-      snippetProgress: 0,      // 0 ~ 100
+      snippetProgress: 0,
       audioEl: null,
       snippetStopTimer: null,
       snippetRafId: null,
@@ -245,7 +289,7 @@
     };
 
     // =========================================================================
-    // 4. IndexedDB Storage (MP3 파일 영구 저장 · 새로고침해도 유지!)
+    // 4. IndexedDB Storage (MP3 파일 + 2010년 히트곡 목록 영구 저장)
     // =========================================================================
     function openSongDB() {
       return new Promise((resolve, reject) => {
@@ -270,8 +314,13 @@
           tx.objectStore(IDB_STORE).put({
             id: songRecord.id,
             title: songRecord.title,
-            fileName: songRecord.fileName,
-            blob: songRecord.blob,
+            fileName: songRecord.fileName || '',
+            source: songRecord.source || 'local',
+            query: songRecord.query || '',
+            fallback: songRecord.fallback || '',
+            previewUrl: songRecord.previewUrl || '',
+            artwork: songRecord.artwork || '',
+            blob: songRecord.blob || null,
             duration: songRecord.duration || 0,
             played: !!songRecord.played,
             isDemo: !!songRecord.isDemo,
@@ -281,7 +330,7 @@
           tx.onerror = () => reject(tx.error);
         });
       } catch (err) {
-        console.warn('IndexedDB 저장 건너뜀 (메모리 모드):', err);
+        console.warn('IndexedDB 저장 건너뜀:', err);
       }
     }
 
@@ -297,7 +346,7 @@
         rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         return rows.map((r) => ({
           ...r,
-          url: r.blob ? URL.createObjectURL(r.blob) : '',
+          url: r.blob ? URL.createObjectURL(r.blob) : (r.previewUrl || ''),
         }));
       } catch (err) {
         console.warn('IndexedDB 로드 건너뜀:', err);
@@ -330,7 +379,167 @@
     }
 
     // =========================================================================
-    // 5. Web Audio SFX & Confetti Engine
+    // 5. iTunes Official 30s Audio Preview Search (JSONP - CORS 완전 우회!)
+    // =========================================================================
+    function searchItunesJsonp(term, country = 'KR', limit = 5) {
+      return new Promise((resolve) => {
+        const cbName = `__itunesCb_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+        const script = document.createElement('script');
+        let finished = false;
+
+        const cleanup = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve([]);
+        }, 6500);
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(Array.isArray(data?.results) ? data.results : []);
+        };
+
+        script.onerror = () => {
+          cleanup();
+          resolve([]);
+        };
+
+        script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=${country}&media=music&entity=song&limit=${limit}&callback=${cbName}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function resolveOnlineSongPreview(song) {
+      if (!song) return false;
+      if (song.url) return true;
+      if (song.source !== 'itunes') return false;
+
+      const queries = [
+        { term: song.query, country: 'KR' },
+        ...(song.fallback ? [{ term: song.fallback, country: 'KR' }, { term: song.fallback, country: 'US' }] : []),
+      ];
+
+      for (const q of queries) {
+        const results = await searchItunesJsonp(q.term, q.country, 5);
+        // MR/Instrumental 제외하고 실제 음원 previewUrl 우선 선택
+        const valid = results.filter((r) => r.previewUrl && !/instrumental|\bmr\b|inst\./i.test(r.trackName || ''));
+        const picked = valid[0] || results.find((r) => r.previewUrl);
+        if (picked && picked.previewUrl) {
+          song.previewUrl = picked.previewUrl;
+          song.url = picked.previewUrl;
+          song.artwork = picked.artworkUrl100 ? picked.artworkUrl100.replace('100x100', '300x300') : '';
+          song.duration = 29.8;
+          await idbSaveSong(song);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    async function load2010HitSongsPreset() {
+      stopAudioPlayback(false);
+      const shuffled = shuffleArray(CURATED_2010_SONGS);
+      let addedCount = 0;
+
+      for (let i = 0; i < shuffled.length; i++) {
+        const item = shuffled[i];
+        const exists = state.songs.some((s) => s.id === item.key || s.title === item.title);
+        if (exists) continue;
+        const rec = {
+          id: item.key,
+          title: item.title,
+          fileName: `${item.title} (2010)`,
+          source: 'itunes',
+          query: item.query,
+          fallback: item.fallback,
+          previewUrl: '',
+          artwork: '',
+          blob: null,
+          url: '',
+          duration: 30,
+          played: false,
+          isDemo: false,
+          createdAt: Date.now() + i,
+        };
+        state.songs.push(rec);
+        await idbSaveSong(rec);
+        addedCount++;
+      }
+
+      // 2010년 히트곡 중 첫 번째 미출제 곡을 즉시 선택
+      const first2010 = state.songs.find((s) => s.source === 'itunes' && !s.played) || state.songs[0];
+      if (first2010) {
+        state.currentSongId = first2010.id;
+        state.lastStartSec = null;
+        state.songAnswerRevealed = false;
+        // 첫 곡은 백그라운드에서 미리 음원 주소 준비!
+        resolveOnlineSongPreview(first2010).then(() => {
+          if (state.view === 'song_quiz') renderFull();
+        });
+      }
+
+      sfx.fanfare();
+      renderFull();
+      showToast(
+        addedCount > 0
+          ? `🔥 2010년 한국 대중 히트곡 ${addedCount}곡이 출제 목록에 추가되었습니다!`
+          : '🔥 2010년 히트곡 30선이 이미 등록되어 있습니다! 바로 재생해 보세요!',
+        'success'
+      );
+    }
+
+    async function searchAndAddOnlineSong() {
+      const inp = document.getElementById('online-song-search-input');
+      const term = (inp?.value || '').trim();
+      if (!term) {
+        showToast('검색할 노래 제목이나 가수 이름을 입력해 주세요!', 'warn');
+        return;
+      }
+      showToast(`🔍 "${term}" 음원 검색 중...`, 'info');
+      let results = await searchItunesJsonp(term, 'KR', 5);
+      if (!results.length) results = await searchItunesJsonp(term, 'US', 5);
+      const valid = results.filter((r) => r.previewUrl && !/instrumental|\bmr\b|inst\./i.test(r.trackName || ''));
+      const picked = valid[0] || results.find((r) => r.previewUrl);
+
+      if (!picked || !picked.previewUrl) {
+        showToast(`"${term}"의 미리듣기 음원을 찾지 못했습니다. 가수명+제목으로 다시 검색해 보세요.`, 'error');
+        return;
+      }
+
+      const rec = {
+        id: `itunes_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title: `${picked.artistName} - ${picked.trackName}`,
+        fileName: `${picked.artistName} - ${picked.trackName}`,
+        source: 'itunes',
+        query: term,
+        fallback: '',
+        previewUrl: picked.previewUrl,
+        artwork: picked.artworkUrl100 ? picked.artworkUrl100.replace('100x100', '300x300') : '',
+        blob: null,
+        url: picked.previewUrl,
+        duration: 29.8,
+        played: false,
+        isDemo: false,
+        createdAt: Date.now(),
+      };
+      state.songs.unshift(rec);
+      await idbSaveSong(rec);
+      if (inp) inp.value = '';
+      if (!state.currentSongId) state.currentSongId = rec.id;
+      sfx.pop();
+      renderSongListModalBody();
+      renderFull();
+      showToast(`🎵 [${rec.title}] 추가 완료!`, 'success');
+    }
+
+    // =========================================================================
+    // 6. Web Audio SFX & Confetti Engine
     // =========================================================================
     let audioCtx = null;
     function getAudioCtx() {
@@ -412,7 +621,7 @@
     }
 
     // =========================================================================
-    // 6. General Helpers & Built-in Demo Melody WAV Generator (즉시 테스트용!)
+    // 7. General Helpers
     // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
@@ -440,7 +649,7 @@
         el.style.opacity = '0';
         el.style.transform = 'translateY(-8px)';
         setTimeout(() => el.remove(), 300);
-      }, 2600);
+      }, 2800);
     }
 
     function showConfirm(title, message) {
@@ -493,77 +702,8 @@
         .trim();
     }
 
-    // MP3 파일이 없을 때도 바로 테스트해 볼 수 있는 내장 WAV 멜로디 생성기
-    function synthesizeDemoWavBlob(notesHz) {
-      const sampleRate = 22050;
-      const noteDur = 0.42;
-      const totalSamples = Math.floor(sampleRate * noteDur * notesHz.length);
-      const buffer = new ArrayBuffer(44 + totalSamples * 2);
-      const view = new DataView(buffer);
-      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
-
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + totalSamples * 2, true);
-      writeStr(8, 'WAVE');
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeStr(36, 'data');
-      view.setUint32(40, totalSamples * 2, true);
-
-      let offset = 44;
-      const samplesPerNote = Math.floor(sampleRate * noteDur);
-      for (let n = 0; n < notesHz.length; n++) {
-        const freq = notesHz[n];
-        for (let i = 0; i < samplesPerNote; i++) {
-          const t = i / sampleRate;
-          const env = Math.min(1, i / 400) * Math.min(1, (samplesPerNote - i) / 900);
-          const sample = freq > 0 ? Math.sin(2 * Math.PI * freq * t) * 0.45 * env : 0;
-          view.setInt16(offset, Math.max(-1, Math.min(1, sample)) * 32767, true);
-          offset += 2;
-        }
-      }
-      return new Blob([buffer], { type: 'audio/wav' });
-    }
-
-    async function loadDemoSongsForTest() {
-      const demos = [
-        { title: '[샘플] 작은 별 (반짝반짝)', notes: [262,262,392,392,440,440,392,0,349,349,330,330,294,294,262,0,392,392,349,349,330,330,294,0,392,392,349,349,330,330,294,0] },
-        { title: '[샘플] 학교종이 땡땡땡', notes: [392,392,440,440,392,392,330,0,392,392,330,330,294,294,294,0,392,392,440,440,392,392,330,0,392,330,294,330,262,262,262,0] },
-        { title: '[샘플] 생일 축하합니다', notes: [262,262,294,262,349,330,0,262,262,294,262,392,349,0,262,262,523,440,349,330,294,0,466,466,440,349,392,349,0,0] },
-      ];
-      for (let i = 0; i < demos.length; i++) {
-        const d = demos[i];
-        const blob = synthesizeDemoWavBlob(d.notes);
-        const rec = {
-          id: `demo_${Date.now()}_${i}`,
-          title: d.title,
-          fileName: `${d.title}.wav`,
-          blob,
-          url: URL.createObjectURL(blob),
-          duration: Number((d.notes.length * 0.42).toFixed(1)),
-          played: false,
-          isDemo: true,
-          createdAt: Date.now() + i,
-        };
-        state.songs.push(rec);
-        await idbSaveSong(rec);
-      }
-      if (!state.currentSongId && state.songs.length > 0) {
-        selectSongById(state.songs[0].id);
-      }
-      sfx.pop();
-      renderFull();
-      showToast('🎹 테스트용 샘플 멜로디 3곡이 추가되었습니다! 1초/2초 듣기를 눌러보세요!', 'success');
-    }
-
     // =========================================================================
-    // 7. Board Logic (10 Cards · Editable Names & Games · Firebase Sync)
+    // 8. Board Logic (10 Cards · Editable Names & Games · Firebase Sync)
     // =========================================================================
     function isSongQuizGameTitle(title, slotIdx) {
       const t = String(title || '');
@@ -625,7 +765,6 @@
         state.isRoomLinked = true;
         state.roomPlayers = list;
 
-        // 사용자가 아직 카드 이름을 직접 수정한 적이 없거나, 명시적으로 불러오기 요청 시 반영
         const hasCustomNames = !!localStorage.getItem(LS_CARD_NAMES);
         if (list.length > 0 && (overwriteCardNames || !hasCustomNames)) {
           for (let i = 0; i < 10; i++) {
@@ -641,7 +780,7 @@
     }
 
     // =========================================================================
-    // 8. GAME 1: 🎵 노래 1~2초 듣고 맞히기 (MP3 Upload + Random 1s/2s Snippet)
+    // 9. GAME 1: 🎵 노래 1~2초 듣고 맞히기 (2010 히트곡 + MP3 업로드 통합 플레이어)
     // =========================================================================
     function getCurrentSong() {
       return state.songs.find((s) => s.id === state.currentSongId) || null;
@@ -701,6 +840,11 @@
           id: `song_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           title: cleanSongTitle(f.name),
           fileName: f.name,
+          source: 'local',
+          query: '',
+          fallback: '',
+          previewUrl: '',
+          artwork: '',
           blob: f,
           url,
           duration: Number(duration.toFixed(1)),
@@ -728,17 +872,20 @@
       state.currentSongId = songId;
       state.lastStartSec = null;
       state.songAnswerRevealed = false;
+      const picked = getCurrentSong();
+      if (picked && !picked.url && picked.source === 'itunes') {
+        resolveOnlineSongPreview(picked);
+      }
       renderFull();
     }
 
     function pickNextRandomSong() {
       if (state.songs.length === 0) {
-        showToast('먼저 MP3 노래 파일을 업로드해 주세요!', 'warn');
+        showToast('먼저 [🔥 2010년 히트곡 30선 불러오기] 또는 MP3 업로드를 눌러주세요!', 'warn');
         return;
       }
       stopAudioPlayback(false);
 
-      // 현재 곡을 출제 완료로 표시
       const cur = getCurrentSong();
       if (cur && !cur.played) {
         cur.played = true;
@@ -755,6 +902,9 @@
       state.currentSongId = next.id;
       state.lastStartSec = null;
       state.songAnswerRevealed = false;
+      if (!next.url && next.source === 'itunes') {
+        resolveOnlineSongPreview(next);
+      }
       sfx.pop();
       renderFull();
     }
@@ -762,15 +912,18 @@
     function pickSmartRandomStartSec(duration, snippetSec, prevStartSec = null) {
       if (!isFinite(duration) || duration <= snippetSec + 1) return 0;
 
-      // 앞쪽 무음 인트로(10%)와 끝쪽 페이드아웃(15%)을 가급적 피해 하이라이트 구간 위주로 랜덤 추출
-      const minStart = duration > 20 ? Math.min(duration * 0.10, 12) : 0;
-      const maxStart = Math.max(minStart, duration - Math.max(snippetSec + 1, duration * 0.15));
+      // 30초 공식 하이라이트(iTunes)는 전체가 핵심 구간이므로 앞뒤 1초만 제외!
+      const isShortPreview = duration <= 35;
+      const minStart = isShortPreview ? 1 : Math.min(duration * 0.10, 12);
+      const maxStart = isShortPreview
+        ? Math.max(minStart, duration - snippetSec - 1)
+        : Math.max(minStart, duration - Math.max(snippetSec + 1, duration * 0.15));
       const span = Math.max(0.5, maxStart - minStart);
+      const minGap = isShortPreview ? 4 : Math.min(8, span * 0.35);
 
-      // 직전 구간과 최소 6초 이상 떨어진 다른 랜덤 구간을 우선 선택!
-      for (let attempt = 0; attempt < 12; attempt++) {
+      for (let attempt = 0; attempt < 14; attempt++) {
         const candidate = minStart + Math.random() * span;
-        if (prevStartSec === null || span < 12 || Math.abs(candidate - prevStartSec) >= Math.min(8, span * 0.35)) {
+        if (prevStartSec === null || span < 6 || Math.abs(candidate - prevStartSec) >= minGap) {
           return Number(candidate.toFixed(2));
         }
       }
@@ -779,24 +932,42 @@
 
     async function playSnippet({ newRandom = true, durationOverride = null } = {}) {
       const song = getCurrentSong();
-      if (!song || !song.url) {
-        showToast('먼저 MP3 노래 파일을 업로드하거나 샘플 노래를 추가해 주세요!', 'warn');
+      if (!song) {
+        showToast('먼저 [🔥 2010년 히트곡 30선]을 불러오거나 MP3를 업로드해 주세요!', 'warn');
         return;
       }
 
       stopAudioPlayback(false);
+
+      // 온라인 곡(2010년 히트곡 등)은 첫 재생 시 공식 30초 음원 URL을 자동 로딩
+      if (!song.url && song.source === 'itunes') {
+        state.isFetchingTrack = true;
+        renderFull();
+        const ok = await resolveOnlineSongPreview(song);
+        state.isFetchingTrack = false;
+        if (!ok || !song.url) {
+          renderFull();
+          showToast('이 곡의 음원을 불러오지 못했습니다. [⏭️ 다음 랜덤 곡]을 눌러주세요!', 'error');
+          return;
+        }
+      }
+
+      if (!song.url) {
+        showToast('재생할 음원이 없습니다. 다른 곡을 선택해 주세요!', 'warn');
+        return;
+      }
+
       const audio = ensureAudioElement();
       if (audio.src !== song.url) {
         audio.src = song.url;
         audio.load();
       }
 
-      // 메타데이터(길이) 확보 대기
       if (!isFinite(audio.duration) || audio.duration <= 0) {
         await new Promise((resolve) => {
           const onMeta = () => { cleanup(); resolve(); };
           const onErr = () => { cleanup(); resolve(); };
-          const timer = setTimeout(() => { cleanup(); resolve(); }, 1500);
+          const timer = setTimeout(() => { cleanup(); resolve(); }, 2500);
           const cleanup = () => {
             clearTimeout(timer);
             audio.removeEventListener('loadedmetadata', onMeta);
@@ -807,7 +978,7 @@
         });
       }
 
-      const realDur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (song.duration || 12);
+      const realDur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (song.duration || 29.8);
       if (song.duration !== Number(realDur.toFixed(1))) {
         song.duration = Number(realDur.toFixed(1));
       }
@@ -824,7 +995,7 @@
         await audio.play();
       } catch (err) {
         console.warn('오디오 재생 오류:', err);
-        showToast('오디오를 재생하지 못했습니다. MP3 파일을 다시 확인해 주세요.', 'error');
+        showToast('오디오 재생에 실패했습니다. 한 번 더 눌러주세요!', 'error');
         return;
       }
 
@@ -834,7 +1005,6 @@
       state.snippetPlayStartedAt = performance.now();
       renderFull();
 
-      // 진행 바 실시간 애니메이션
       function updateBar(now) {
         if (!state.isPlayingSnippet) return;
         const elapsed = (now - state.snippetPlayStartedAt) / 1000;
@@ -848,7 +1018,6 @@
       }
       state.snippetRafId = requestAnimationFrame(updateBar);
 
-      // 정확히 1초 또는 2초 뒤 깔끔하게 정지!
       state.snippetStopTimer = setTimeout(() => {
         stopAudioPlayback(true);
       }, playSec * 1000);
@@ -856,8 +1025,12 @@
 
     async function playFullFromCurrentSnippet() {
       const song = getCurrentSong();
-      if (!song || !song.url) return;
+      if (!song) return;
       stopAudioPlayback(false);
+      if (!song.url && song.source === 'itunes') {
+        await resolveOnlineSongPreview(song);
+      }
+      if (!song.url) return;
       const audio = ensureAudioElement();
       if (audio.src !== song.url) {
         audio.src = song.url;
@@ -870,7 +1043,7 @@
         state.isPlayingSnippet = false;
         renderFull();
       } catch (_) {
-        showToast('전체 듣기 재생에 실패했습니다.', 'error');
+        showToast('이어 듣기 재생에 실패했습니다.', 'error');
       }
     }
 
@@ -888,7 +1061,7 @@
     }
 
     // =========================================================================
-    // 9. View Renderers (Header, 10-Card Board, Song Quiz Game)
+    // 10. View Renderers (Header, 10-Card Board, Song Quiz Game)
     // =========================================================================
     function renderHeader() {
       return `
@@ -924,7 +1097,6 @@
 
       return `
         <div class="flex-1 min-h-0 w-full max-w-[1720px] mx-auto flex flex-col gap-2.5 overflow-hidden">
-          <!-- 상단 컨트롤 바 -->
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-gold/35 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h1 class="text-lg sm:text-2xl font-black text-white">⚔️ 순위 결정전 & <span class="text-gold">10개 미니게임판</span></h1>
@@ -945,7 +1117,6 @@
             </div>
           </div>
 
-          <!-- 중앙 5×2 균일 10개 카드 판 -->
           <div class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-4 border border-white/15 relative overflow-hidden flex flex-col">
             <div class="flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-5 sm:grid-rows-2 gap-2.5 sm:gap-4">
               ${state.boardCards.map((c, idx) => {
@@ -982,7 +1153,6 @@
               }).join('')}
             </div>
 
-            <!-- 카드 선택 시 중앙 게임 공개 오버레이 -->
             ${pickedCard ? `
               <div class="absolute inset-0 z-30 bg-bgDark/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
                 <div class="animate-pop w-full max-w-2xl rounded-[34px] p-6 sm:p-9 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-4 border-gold glow-gold shadow-2xl text-center space-y-5">
@@ -1030,49 +1200,49 @@
 
       return `
         <div class="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col gap-3 overflow-hidden">
-          <!-- 상단 MP3 업로드 & 곡 관리 바 -->
+          <!-- 상단 2010년 히트곡 불러오기 & MP3 업로드 바 -->
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-sideA/40 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 flex-wrap">
               <span class="px-3 py-1 rounded-full bg-sideA/20 border border-sideA text-pink-200 text-xs font-black">GAME #1</span>
               <h1 class="text-lg sm:text-2xl font-black text-white">🎵 노래 <span class="text-gold">1~2초</span> 듣고 맞히기</h1>
               <span class="px-2.5 py-1 rounded-xl bg-white/10 text-xs font-black text-sideB tabular-nums">
-                총 ${totalCount}곡 · 남은 미출제 ${unplayedCount}곡
+                총 ${totalCount}곡 · 미출제 ${unplayedCount}곡
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <label class="px-4 py-2 rounded-xl bg-gradient-to-r from-sideA to-pink-500 hover:brightness-110 text-white font-black text-xs sm:text-sm cursor-pointer shadow-lg transition">
-                📁 MP3 파일 업로드 (여러 곡 가능)
+              <button onclick="window.__custom.load2010Hits()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-xs sm:text-sm shadow-lg glow-gold transition">
+                🔥 2010년 히트곡 30선 불러오기
+              </button>
+              <label class="px-3.5 py-2 rounded-xl bg-sideA/25 hover:bg-sideA/35 border border-sideA/60 text-pink-100 font-black text-xs cursor-pointer transition">
+                📁 MP3 직접 업로드
                 <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple class="hidden" onchange="window.__custom.uploadMp3(this)" />
               </label>
               <button onclick="window.__custom.openSongList()" class="px-3.5 py-2 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">
-                📜 곡 목록 관리 (${totalCount})
-              </button>
-              <button onclick="window.__custom.loadDemoSongs()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-xs transition">
-                🎹 샘플 3곡 테스트
+                📜 곡 목록 · 검색 추가 (${totalCount})
               </button>
             </div>
           </div>
 
-          <!-- 중앙 메인 플레이어 영역 (스크롤 없이 한 화면 꽉 채움) -->
+          <!-- 중앙 메인 플레이어 영역 -->
           <div class="flex-1 min-h-0 neon-card rounded-3xl p-4 sm:p-7 border-2 ${isPlaying ? 'border-sideB glow-b' : (state.songAnswerRevealed ? 'border-gold glow-gold' : 'border-white/15')} flex flex-col items-center justify-between gap-4 overflow-hidden">
 
             ${!song ? `
-              <!-- 업로드 안내 화면 -->
+              <!-- 첫 진입 안내 화면 -->
               <div class="my-auto text-center space-y-5 max-w-xl">
                 <div class="text-7xl">🎧</div>
-                <h2 class="text-2xl sm:text-4xl font-black text-white">MP3 노래 파일을 올려주세요!</h2>
+                <h2 class="text-2xl sm:text-4xl font-black text-white">노래를 불러오면 바로 시작됩니다!</h2>
                 <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-                  여러 곡의 MP3 파일을 한꺼번에 올리면 브라우저에 자동 저장되며,<br/>
-                  각 곡의 <b>랜덤한 구간을 정확히 1초 또는 2초</b>만 들려주는 노래 맞히기 게임이 바로 시작됩니다!
+                  MP3 파일이 없어도 <b class="text-gold">2010년 대한민국 대표 히트곡 30선</b>의 실제 음원을<br/>
+                  바로 불러와 <b>랜덤 1초·2초 구간 듣기 게임</b>을 즐길 수 있습니다!
                 </p>
                 <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <label class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 text-bgDark font-black text-lg cursor-pointer shadow-2xl glow-gold transition">
-                    📁 내 컴퓨터에서 MP3 선택하기
+                  <button onclick="window.__custom.load2010Hits()" class="px-9 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-lg sm:text-xl shadow-2xl glow-gold transition">
+                    🔥 2010년 히트곡 30선 바로 출제하기!
+                  </button>
+                  <label class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border-2 border-sideB text-sideB font-black text-base cursor-pointer transition">
+                    📁 내 MP3 파일 올리기
                     <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple class="hidden" onchange="window.__custom.uploadMp3(this)" />
                   </label>
-                  <button onclick="window.__custom.loadDemoSongs()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border-2 border-sideB text-sideB font-black text-base transition">
-                    🎹 샘플 멜로디 3곡으로 먼저 테스트
-                  </button>
                 </div>
               </div>
             ` : `
@@ -1092,8 +1262,7 @@
 
                 <div class="flex items-center gap-2">
                   <span class="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 text-xs font-black text-slate-300 tabular-nums">
-                    현재 구간: <span class="text-sideB">${startLabel}</span>
-                    ${song.duration > 0 ? ` / 전체 ${formatTimeMMSS(song.duration)}` : ''}
+                    ${song.source === 'itunes' ? '🌐 2010 히트곡 음원' : '📁 업로드 MP3'} · 구간: <span class="text-sideB">${startLabel}</span>
                   </span>
                   <button onclick="window.__custom.nextRandomSong()"
                     class="px-5 py-2.5 rounded-xl bg-emerald hover:brightness-110 text-bgDark font-black text-xs sm:text-sm shadow-lg glow-emerald transition">
@@ -1105,7 +1274,6 @@
               <!-- 중앙: 네온 바이닐 레코드 & 이퀄라이저 + 정답 박스 -->
               <div class="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-4">
                 <div class="flex items-center justify-center gap-6 sm:gap-10">
-                  <!-- 좌측 이퀄라이저 -->
                   <div class="hidden sm:flex items-end gap-1.5 h-20">
                     ${[0.0, 0.14, 0.28, 0.08, 0.22].map((d, i) => `
                       <div class="w-2.5 rounded-full bg-gradient-to-t from-sideA to-gold ${isPlaying ? 'eq-bar' : 'opacity-30'}"
@@ -1113,16 +1281,19 @@
                     `).join('')}
                   </div>
 
-                  <!-- 중앙 바이닐 LP 디스크 -->
-                  <div class="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full bg-slate-950 border-4 ${isPlaying ? 'border-sideB glow-b vinyl-spinning' : 'border-gold/70'} flex items-center justify-center shadow-2xl">
-                    <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/15 flex items-center justify-center">
-                      <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-sideA to-gold flex items-center justify-center text-2xl sm:text-3xl shadow-inner">
-                        ${state.songAnswerRevealed ? '🎉' : (isPlaying ? '🎶' : '🎵')}
+                  <!-- 중앙 바이닐 LP 디스크 (정답 공개 시 앨범 재킷 표시!) -->
+                  <div class="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full bg-slate-950 border-4 ${isPlaying ? 'border-sideB glow-b vinyl-spinning' : 'border-gold/70'} flex items-center justify-center shadow-2xl overflow-hidden">
+                    ${state.songAnswerRevealed && song.artwork ? `
+                      <img src="${song.artwork}" class="w-full h-full object-cover" alt="album" />
+                    ` : `
+                      <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/15 flex items-center justify-center">
+                        <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-sideA to-gold flex items-center justify-center text-2xl sm:text-3xl shadow-inner">
+                          ${state.isFetchingTrack ? '⏳' : (state.songAnswerRevealed ? '🎉' : (isPlaying ? '🎶' : '🎵'))}
+                        </div>
                       </div>
-                    </div>
+                    `}
                   </div>
 
-                  <!-- 우측 이퀄라이저 -->
                   <div class="hidden sm:flex items-end gap-1.5 h-20">
                     ${[0.22, 0.08, 0.28, 0.14, 0.0].map((d, i) => `
                       <div class="w-2.5 rounded-full bg-gradient-to-t from-sideB to-emerald ${isPlaying ? 'eq-bar' : 'opacity-30'}"
@@ -1132,7 +1303,7 @@
                 </div>
 
                 <!-- 1초/2초 재생 진행 바 -->
-                <div class="w-full max-w-xl space-y-1">
+                <div class="w-full max-w-xl">
                   <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-white/15">
                     <div id="snippet-progress-bar" class="h-full bg-gradient-to-r from-sideA via-gold to-sideB transition-all duration-75" style="width:${state.snippetProgress}%"></div>
                   </div>
@@ -1148,7 +1319,9 @@
                   ` : `
                     <div class="text-xs font-black text-sideB uppercase tracking-widest mb-1">❓ MYSTERY TRACK (${state.songs.findIndex((s) => s.id === song.id) + 1} / ${totalCount})</div>
                     <div class="text-2xl sm:text-4xl font-black text-slate-200">
-                      ${isPlaying ? `🔊 집중해서 들으세요!! (${state.isPlayingFull ? '이어 듣기 중' : `${state.snippetSec}초 재생 중`})` : '버튼을 눌러 랜덤 구간을 들어보세요!'}
+                      ${state.isFetchingTrack
+                        ? '⏳ 음원을 불러오는 중입니다...'
+                        : (isPlaying ? `🔊 집중해서 들으세요!! (${state.isPlayingFull ? '이어 듣기 중' : `${state.snippetSec}초 재생 중`})` : '버튼을 눌러 랜덤 구간을 들어보세요!')}
                     </div>
                   `}
                 </div>
@@ -1157,16 +1330,16 @@
               <!-- 하단 핵심 조작 버튼 5종 -->
               <div class="w-full flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-1">
                 ${state.lastStartSec === null ? `
-                  <button onclick="window.__custom.playRandomSnippet()"
-                    class="px-9 sm:px-12 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-lg sm:text-2xl shadow-2xl glow-gold transition">
-                    ▶️ 랜덤 ${state.snippetSec}초 듣기!
+                  <button onclick="window.__custom.playRandomSnippet()" ${state.isFetchingTrack ? 'disabled' : ''}
+                    class="px-9 sm:px-12 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-lg sm:text-2xl shadow-2xl glow-gold transition">
+                    ${state.isFetchingTrack ? '⏳ 음원 불러오는 중...' : `▶️ 랜덤 ${state.snippetSec}초 듣기!`}
                   </button>
                 ` : `
-                  <button onclick="window.__custom.replaySameSnippet()"
+                  <button onclick="window.__custom.replaySameSnippet()" ${state.isFetchingTrack ? 'disabled' : ''}
                     class="px-7 py-4 rounded-2xl bg-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-xl glow-b transition">
                     🔁 방금 구간 다시 듣기 (${state.snippetSec}초)
                   </button>
-                  <button onclick="window.__custom.playOtherRandomSnippet()"
+                  <button onclick="window.__custom.playOtherRandomSnippet()" ${state.isFetchingTrack ? 'disabled' : ''}
                     class="px-7 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-xl glow-gold transition">
                     🎲 다른 랜덤 구간 듣기 (${state.snippetSec}초)
                   </button>
@@ -1187,7 +1360,7 @@
                 ` : `
                   <button onclick="window.__custom.playFull()"
                     class="px-6 py-4 rounded-2xl bg-gold/25 hover:bg-gold/35 border-2 border-gold text-gold font-black text-base sm:text-lg transition">
-                    🎧 이어서 전체 듣기
+                    🎧 하이라이트 이어 듣기
                   </button>
                 `}
               </div>
@@ -1202,7 +1375,6 @@
       if (!body) return;
       body.innerHTML = `
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <!-- 좌측: 10개 카드(참가자) 이름 수정 -->
           <div class="space-y-2.5">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-black text-gold">🏷️ 게임판 10개 카드 이름</h3>
@@ -1221,7 +1393,6 @@
             </div>
           </div>
 
-          <!-- 우측: 10개 미니게임 이름 수정 -->
           <div class="space-y-2.5">
             <h3 class="text-sm font-black text-sideB">🎮 카드 뒤에 숨겨질 10개 게임</h3>
             <div class="space-y-1.5">
@@ -1242,15 +1413,15 @@
       const body = document.getElementById('song-list-body');
       if (!body) return;
       if (state.songs.length === 0) {
-        body.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">등록된 MP3 노래가 없습니다. 상단 [📁 MP3 파일 업로드]로 노래를 올려주세요!</div>`;
+        body.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">등록된 노래가 없습니다. 위 검색창에서 노래를 추가하거나 [🔥 2010년 히트곡 30선 불러오기]를 눌러보세요!</div>`;
         return;
       }
       body.innerHTML = state.songs.map((s, idx) => `
         <div class="flex items-center gap-2.5 bg-slate-900/85 p-2.5 rounded-2xl border ${s.id === state.currentSongId ? 'border-gold' : 'border-white/10'}">
           <span class="w-6 text-center text-xs font-black ${s.played ? 'text-emerald' : 'text-slate-400'}">${s.played ? '✅' : idx + 1}</span>
+          <span class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-black ${s.source === 'itunes' ? 'text-gold' : 'text-sideB'} shrink-0">${s.source === 'itunes' ? '2010' : 'MP3'}</span>
           <input value="${escapeHtml(s.title)}" onchange="window.__custom.renameSong('${s.id}', this.value)"
             class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/10 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideB" />
-          <span class="text-[11px] text-slate-400 tabular-nums shrink-0">${s.duration > 0 ? formatTimeMMSS(s.duration) : ''}</span>
           <button onclick="window.__custom.pickSongFromList('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-sideB/20 hover:bg-sideB/30 text-sideB text-xs font-black shrink-0">출제</button>
           <button onclick="window.__custom.deleteSong('${s.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-slate-400 hover:text-white text-xs font-black shrink-0">✕</button>
         </div>
@@ -1270,7 +1441,7 @@
     }
 
     // =========================================================================
-    // 10. Event Bindings & Bootstrapping
+    // 11. Event Bindings & Bootstrapping
     // =========================================================================
     function bindStaticEvents() {
       document.getElementById('close-board-editor-btn').onclick = () => closeModal('board-editor-modal');
@@ -1415,11 +1586,12 @@
       },
 
       // 🎵 노래 1~2초 게임 제어
+      load2010Hits: load2010HitSongsPreset,
+      searchAndAddOnlineSong,
       uploadMp3: (input) => {
         handleUploadMp3Files(input?.files);
         if (input) input.value = '';
       },
-      loadDemoSongs: loadDemoSongsForTest,
       setSnippetSec: (sec) => {
         state.snippetSec = sec;
         sfx.pop();
@@ -1455,7 +1627,7 @@
         if (idx === -1) return;
         if (state.currentSongId === id) stopAudioPlayback(false);
         const [removed] = state.songs.splice(idx, 1);
-        if (removed?.url) URL.revokeObjectURL(removed.url);
+        if (removed?.blob && removed?.url) URL.revokeObjectURL(removed.url);
         await idbDeleteSong(id);
         if (state.currentSongId === id) {
           state.currentSongId = state.songs[0]?.id || null;
@@ -1475,11 +1647,11 @@
         showToast('🔄 모든 노래의 출제 기록을 초기화했습니다!', 'info');
       },
       clearAllSongs: async () => {
-        const ok = await showConfirm('전체 곡 삭제', '업로드된 모든 MP3 노래를 삭제할까요?');
+        const ok = await showConfirm('전체 곡 삭제', '등록된 모든 노래를 삭제할까요?');
         if (!ok) return;
         stopAudioPlayback(false);
         for (const s of state.songs) {
-          if (s.url) URL.revokeObjectURL(s.url);
+          if (s.blob && s.url) URL.revokeObjectURL(s.url);
         }
         state.songs = [];
         state.currentSongId = null;
@@ -1496,13 +1668,11 @@
       bindStaticEvents();
       buildBoardCards(true);
 
-      // IndexedDB에서 기존 업로드해 둔 MP3 노래 자동 불러오기
       state.songs = await idbLoadAllSongs();
       if (state.songs.length > 0) {
         state.currentSongId = state.songs[0].id;
       }
 
-      // URL 파라미터 확인 (?room=XXXX&game=song)
       const params = new URLSearchParams(window.location.search);
       const qRoom = (params.get('room') || localStorage.getItem(LS_HOST_ROOM) || '').trim().toUpperCase();
       const qGame = (params.get('game') || '').trim().toLowerCase();
