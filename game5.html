@@ -409,14 +409,18 @@
           const raw = localStorage.getItem(LS_G5_PENALTIES);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length >= 2) return parsed;
+            if (Array.isArray(parsed) && parsed.length >= 2) return parsed.slice(0, MAX_G5_PENALTIES);
           }
         } catch (_) {}
         return [...DEFAULT_G5_PENALTIES];
       })(),
-      slotPhase: 'idle', // 'idle' | 'sucking' | 'spinning' | 'done'
+      slotPhase: 'idle', // 'idle' | 'sucking' | 'spinning' | 'decide' | 'reveal_skipped' | 'done'
+      slotAttempt: 1,    // 1: 1차 추첨 | 2: 마지막 2차 재추첨
       slotCurrentText: '🎰 벌칙을 기다리는 중...',
+      slotPendingPenalty: '',
+      slotSkippedPenalty: '',
       slotWinnerPenalty: '',
+      slotRerollTimer: null,
       tickInterval: null,
       lastTickSec: -1,
       lastTurnTickSec: -1,
@@ -1253,7 +1257,11 @@
       state.settleStage = 'g5_result';
       state.grandRaceStep = 0;
       stopGrandRaceAuto();
+      if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
       state.slotPhase = 'idle';
+      state.slotAttempt = 1;
+      state.slotPendingPenalty = '';
+      state.slotSkippedPenalty = '';
       state.slotWinnerPenalty = '';
 
       const g5 = {
@@ -1482,7 +1490,11 @@
       state.grandRacePrevRanks = {};
       state.grandRacePrevScores = {};
       stopGrandRaceAuto();
+      if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
       state.slotPhase = 'idle';
+      state.slotAttempt = 1;
+      state.slotPendingPenalty = '';
+      state.slotSkippedPenalty = '';
       state.slotWinnerPenalty = '';
       await writeRoomMeta({ phase: 'g5_settlement' });
       sfx.fanfare();
@@ -1627,31 +1639,32 @@
       state.grandRaceAutoPlaying = true;
       renderFull();
 
-      function scheduleNext() {
-        if (!state.grandRaceAutoPlaying || state.settleStage !== 'grand_race') return;
+      function advanceNext() {
+        if (!state.grandRaceAutoPlaying || state.settleStage !== 'grand_race') {
+          stopGrandRaceAuto();
+          return;
+        }
         if (state.grandRaceStep >= 6) {
           stopGrandRaceAuto();
           renderFull();
           return;
         }
-        const next = state.grandRaceStep + 1;
-        setGrandRaceStep(next);
-        if (next >= 6) {
+        setGrandRaceStep(state.grandRaceStep + 1);
+        if (state.grandRaceStep < 6) {
+          state.grandRaceTimer = setTimeout(advanceNext, 1850);
+        } else {
           stopGrandRaceAuto();
           renderFull();
-          return;
         }
-        // G5/최종 직전에는 살짝 더 쫄깃한 딜레이!
-        const delayMs = next >= 4 ? 2600 : 2100;
-        state.grandRaceTimer = setTimeout(scheduleNext, delayMs);
       }
 
-      state.grandRaceTimer = setTimeout(scheduleNext, 450);
+      state.grandRaceTimer = setTimeout(advanceNext, 950);
     }
 
     function toggleGrandRaceAuto() {
       if (state.grandRaceAutoPlaying) {
         stopGrandRaceAuto();
+        sfx.pop();
         renderFull();
       } else {
         startGrandRaceAuto();
@@ -1662,24 +1675,82 @@
       try { localStorage.setItem(LS_G5_PENALTIES, JSON.stringify(list)); } catch (_) {}
     }
 
-    async function persistG5Penalties(showSuccessToast = false) {
-      const cleaned = state.g5Penalties.map((s) => String(s || '').trim()).filter(Boolean).slice(0, MAX_G5_PENALTIES);
-      if (cleaned.length < 2) {
-        showToast('최소 2개 이상의 벌칙이 필요합니다!', 'warn');
-        return;
+    async function persistG5Penalties(showMsg = false) {
+      const cleaned = state.g5Penalties
+        .map((s) => String(s || '').trim())
+        .filter(Boolean)
+        .slice(0, MAX_G5_PENALTIES);
+      state.g5Penalties = cleaned.length >= 2 ? cleaned : [...DEFAULT_G5_PENALTIES];
+      saveG5PenaltiesLocal(state.g5Penalties);
+      if (state.roomCode && state.role === 'host') {
+        await writeRoomMeta({ g5Penalties: state.g5Penalties });
       }
-      state.g5Penalties = cleaned;
-      saveG5PenaltiesLocal(cleaned);
-      if (state.roomCode && state.room) {
-        await writeRoomMeta({ g5Penalties: cleaned });
-      }
-      if (showSuccessToast) {
+      if (showMsg) {
         sfx.correct();
-        showToast(`💾 벌칙 ${cleaned.length}개가 브라우저와 방에 영구 저장되었습니다!`, 'success');
+        showToast(`💾 벌칙 ${state.g5Penalties.length}개가 저장되었습니다! (브라우저 + 방 동기화 완료)`, 'success');
       }
     }
 
-    // 꼴찌 벌칙 슬롯머신 작동: 주변 네모 상자 벌칙들이 슬롯 안으로 쏙쏙 빨려 들어간 뒤 회전 → 랜덤 당첨!
+    // 꼴찌 벌칙 슬롯머신 작동:
+    // 1차 추첨: 주변 벌칙 박스 흡수 → 회전 → 비공개 정지 ('decide': 확정 vs 단 1번 재추첨 선택!)
+    // 2차 재추첨: 포기한 1차 벌칙 공개 → 2차 회전 → 즉시 최종 벌칙 공개 ('done')
+    function startSlotReelSpin(attemptNum) {
+      const list = state.g5Penalties.filter((s) => String(s).trim());
+      if (list.length < 2) return;
+      if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
+
+      state.slotAttempt = attemptNum;
+      state.slotPhase = 'spinning';
+      state.slotCurrentText = attemptNum === 2 ? '🔥 마지막 2차 슬롯 돌아가는 중!!' : '🎰 슬롯 돌아가는 중!!';
+      renderFull();
+
+      const statusEl = document.getElementById('slot-display-text');
+      if (statusEl) statusEl.classList.add('slot-spinning-text');
+
+      const winIdx = Math.floor(Math.random() * list.length);
+      const totalSteps = 28 + Math.floor(Math.random() * 8);
+      let curStep = 0;
+
+      function spinTick() {
+        if (state.settleStage !== 'penalty') return;
+        curStep++;
+        const showIdx = curStep >= totalSteps
+          ? winIdx
+          : (winIdx + (totalSteps - curStep)) % list.length;
+        state.slotCurrentText = list[showIdx];
+        const el = document.getElementById('slot-display-text');
+        if (el) el.textContent = state.slotCurrentText;
+        sfx.tick();
+
+        if (curStep >= totalSteps) {
+          if (attemptNum === 1) {
+            // 1차 추첨 완료 → 바로 공개하지 않고 비공개 선택 화면으로!
+            state.slotPendingPenalty = list[winIdx];
+            state.slotPhase = 'decide';
+            state.slotCurrentText = '🔒 1차 벌칙이 정해졌습니다! (비공개)';
+            playTone(392, 0.14, 'triangle', 0.14, 0);
+            playTone(523, 0.24, 'triangle', 0.16, 0.12);
+            renderFull();
+          } else {
+            // 2차 재추첨 완료 → 선택지 없이 즉시 최종 벌칙 공개!
+            state.slotWinnerPenalty = list[winIdx];
+            state.slotPhase = 'done';
+            sfx.fanfare();
+            launchConfetti(190);
+            renderFull();
+          }
+          return;
+        }
+
+        // 초반 고속(55ms) → 막판 쫄깃한 감속(360ms)
+        const progress = curStep / totalSteps;
+        const delay = Math.round(55 + Math.pow(progress, 3) * 320);
+        setTimeout(spinTick, delay);
+      }
+
+      spinTick();
+    }
+
     function runPenaltySlotMachine() {
       if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
       const list = state.g5Penalties.filter((s) => String(s).trim());
@@ -1688,7 +1759,11 @@
         return;
       }
 
+      if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
       state.slotPhase = 'sucking';
+      state.slotAttempt = 1;
+      state.slotPendingPenalty = '';
+      state.slotSkippedPenalty = '';
       state.slotWinnerPenalty = '';
       state.slotCurrentText = '🌪️ 벌칙을 모두 빨아들이는 중...';
 
@@ -1702,7 +1777,7 @@
         spinBtn.textContent = '🌪️ 벌칙 흡수 중...';
       }
 
-      // 1단계: 주변 벌칙 네모 상자들이 가운데 슬롯 상자 중심으로 순차적으로 빨려 들어감!
+      // 1단계: 주변 벌칙 박스들이 가운데 슬롯 상자 중심으로 순차적으로 빨려 들어감!
       if (slotBox && cards.length > 0) {
         const sRect = slotBox.getBoundingClientRect();
         const targetX = sRect.left + sRect.width / 2;
@@ -1727,50 +1802,43 @@
       const staggerMsTotal = Math.min(75, Math.max(35, Math.round(950 / Math.max(1, cards.length))));
       const suckTotalMs = Math.max(700, cards.length * staggerMsTotal + 560);
 
-      // 2단계: 슬롯머신 고속 회전 → 점진적 감속 → 최종 벌칙 당첨!
+      // 2단계: 1차 슬롯머신 회전 시작!
       setTimeout(() => {
         if (state.settleStage !== 'penalty') return;
-        state.slotPhase = 'spinning';
-        if (spinBtn) spinBtn.textContent = '🎰 슬롯 돌아가는 중!!';
-        if (statusEl) statusEl.classList.add('slot-spinning-text');
-
-        const winIdx = Math.floor(Math.random() * list.length);
-        const totalSteps = 30 + Math.floor(Math.random() * 8);
-        let curStep = 0;
-
-        function spinTick() {
-          if (state.settleStage !== 'penalty') return;
-          curStep++;
-          const showIdx = curStep >= totalSteps
-            ? winIdx
-            : (winIdx + (totalSteps - curStep)) % list.length;
-          state.slotCurrentText = list[showIdx];
-          const el = document.getElementById('slot-display-text');
-          if (el) el.textContent = state.slotCurrentText;
-          sfx.tick();
-
-          if (curStep >= totalSteps) {
-            state.slotPhase = 'done';
-            state.slotWinnerPenalty = list[winIdx];
-            sfx.fanfare();
-            launchConfetti(170);
-            renderFull();
-            return;
-          }
-
-          // 초반 고속(55ms) → 막판 쫄깃한 감속(360ms)
-          const progress = curStep / totalSteps;
-          const delay = Math.round(55 + Math.pow(progress, 3) * 320);
-          setTimeout(spinTick, delay);
-        }
-
-        spinTick();
+        startSlotReelSpin(1);
       }, suckTotalMs);
+    }
+
+    function confirmFirstPenalty() {
+      if (state.slotPhase !== 'decide' || !state.slotPendingPenalty) return;
+      state.slotWinnerPenalty = state.slotPendingPenalty;
+      state.slotPhase = 'done';
+      sfx.fanfare();
+      launchConfetti(190);
+      renderFull();
+    }
+
+    function rerollPenaltySlot() {
+      if (state.slotPhase !== 'decide' || !state.slotPendingPenalty) return;
+      if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
+      state.slotSkippedPenalty = state.slotPendingPenalty;
+      state.slotPhase = 'reveal_skipped';
+      state.slotCurrentText = state.slotSkippedPenalty;
+      sfx.pass();
+      renderFull();
+
+      // 3초간 포기한 원래 벌칙을 보여준 뒤 자동으로 마지막 2차 슬롯머신 회전!
+      state.slotRerollTimer = setTimeout(() => {
+        if (state.settleStage === 'penalty' && state.slotPhase === 'reveal_skipped') {
+          startSlotReelSpin(2);
+        }
+      }, 3200);
     }
 
     async function backToG5Lobby() {
       state.botAutoSim = false;
       stopGrandRaceAuto();
+      if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
       await writeRoomMeta({ isPractice: false, phase: 'g5_lobby' });
       sfx.pop();
     }
@@ -2629,8 +2697,12 @@
     function renderLastPenaltySlotView(loser) {
       const list = state.g5Penalties.slice(0, MAX_G5_PENALTIES);
       const n = list.length;
-      const isBusy = state.slotPhase === 'sucking' || state.slotPhase === 'spinning';
+      const isIdle = state.slotPhase === 'idle';
+      const isBusy = state.slotPhase === 'sucking' || state.slotPhase === 'spinning' || state.slotPhase === 'reveal_skipped';
+      const isDecide = state.slotPhase === 'decide';
+      const isRevealSkipped = state.slotPhase === 'reveal_skipped';
       const isDone = state.slotPhase === 'done';
+      const isLockedEdit = !isIdle;
       const isMaxed = n >= MAX_G5_PENALTIES;
 
       // 모든 벌칙 박스가 100% 동일한 크기(가로·세로 동일)가 되도록 균일 그리드 바깥 둘레 좌표 생성
@@ -2697,13 +2769,13 @@
             </span>
             <input id="g5-new-penalty-input" maxlength="40" placeholder="${isMaxed ? '최대 20개까지 모두 채워졌습니다!' : '벌칙 내용을 직접 입력 후 Enter (최대 20개까지 작성 가능)'}"
               onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__g5.addG5Penalty(); }"
-              ${(isBusy || isMaxed) ? 'disabled' : ''}
+              ${(isLockedEdit || isMaxed) ? 'disabled' : ''}
               class="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideA disabled:opacity-50" />
-            <button onclick="window.__g5.addG5Penalty()" ${(isBusy || isMaxed) ? 'disabled' : ''}
+            <button onclick="window.__g5.addG5Penalty()" ${(isLockedEdit || isMaxed) ? 'disabled' : ''}
               class="px-3.5 py-1.5 rounded-xl bg-sideA hover:brightness-110 disabled:opacity-40 text-white font-black text-xs shrink-0 transition">➕ 추가</button>
-            <button onclick="window.__g5.saveG5Penalties()" ${isBusy ? 'disabled' : ''}
+            <button onclick="window.__g5.saveG5Penalties()" ${isLockedEdit ? 'disabled' : ''}
               class="px-4 py-1.5 rounded-xl bg-emerald hover:brightness-110 disabled:opacity-40 text-bgDark font-black text-xs shrink-0 shadow-lg transition">💾 벌칙 저장</button>
-            <button onclick="window.__g5.resetG5Penalties()" ${isBusy ? 'disabled' : ''}
+            <button onclick="window.__g5.resetG5Penalties()" ${isLockedEdit ? 'disabled' : ''}
               class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold text-xs shrink-0 transition">🔄 기본 10개 복원</button>
           </div>
 
@@ -2717,11 +2789,12 @@
                 const pos = perimeterCells[idx];
                 if (!pos) return '';
                 const theme = cardThemes[idx % cardThemes.length];
+                const absorbedFade = !isIdle && state.slotPhase !== 'sucking' ? 'opacity-20 scale-95' : '';
                 return `
-                  <div class="penalty-card-item ${state.slotPhase === 'idle' ? 'animate-float' : ''} relative w-full h-full rounded-[28px] px-4 py-3 bg-gradient-to-br ${theme} border-2 shadow-xl flex items-center justify-center text-center overflow-hidden ${isDone ? 'opacity-25' : ''}"
+                  <div class="penalty-card-item ${isIdle ? 'animate-float' : ''} relative w-full h-full rounded-[28px] px-4 py-3 bg-gradient-to-br ${theme} border-2 shadow-xl flex items-center justify-center text-center overflow-hidden transition-all ${absorbedFade}"
                     style="grid-column: ${pos.c}; grid-row: ${pos.r}; animation-delay:${(idx % 5) * 0.25}s;">
                     <span class="${textSizeClass} font-black text-white break-keep leading-snug tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">${escapeHtml(txt)}</span>
-                    ${state.slotPhase === 'idle' ? `
+                    ${isIdle ? `
                       <button onclick="window.__g5.removeG5Penalty(${idx})" title="삭제"
                         class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 hover:bg-sideA border border-white/25 text-[11px] font-black text-slate-200 hover:text-white flex items-center justify-center shadow-md transition">✕</button>
                     ` : ''}
@@ -2732,37 +2805,76 @@
               <!-- 정중앙 슬롯머신 상자 -->
               <div class="flex items-center justify-center p-1"
                 style="grid-column: 2 / ${cols}; grid-row: 2 / ${rows};">
-                <div id="slot-machine-box" class="w-full h-full rounded-[32px] p-3.5 sm:p-5 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-4 ${isDone ? 'border-gold glow-gold' : (isBusy ? 'border-sideA glow-a' : 'border-gold/80')} shadow-2xl flex flex-col items-center justify-center gap-2.5 text-center relative">
+                <div id="slot-machine-box" class="w-full h-full rounded-[32px] p-3.5 sm:p-5 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-4 ${isDone ? 'border-gold glow-gold' : (isDecide ? 'border-sideB glow-b' : (isBusy ? 'border-sideA glow-a' : 'border-gold/80'))} shadow-2xl flex flex-col items-center justify-center gap-2.5 text-center relative">
                   <div class="flex items-center justify-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full ${isBusy ? 'bg-sideA animate-ping' : 'bg-gold'}"></span>
-                    <span class="text-[11px] font-black tracking-widest text-gold uppercase">ULTIMATE PENALTY SLOT MACHINE</span>
-                    <span class="w-2.5 h-2.5 rounded-full ${isBusy ? 'bg-sideB animate-ping' : 'bg-gold'}"></span>
+                    <span class="w-2.5 h-2.5 rounded-full ${isBusy || isDecide ? 'bg-sideA animate-ping' : 'bg-gold'}"></span>
+                    <span class="text-[11px] font-black tracking-widest text-gold uppercase">
+                      ${state.slotAttempt === 2 ? 'FINAL REROLL · 2ND & LAST CHANCE' : 'ULTIMATE PENALTY SLOT MACHINE'}
+                    </span>
+                    <span class="w-2.5 h-2.5 rounded-full ${isBusy || isDecide ? 'bg-sideB animate-ping' : 'bg-gold'}"></span>
                   </div>
 
                   <!-- 슬롯 릴 표시창 -->
-                  <div class="w-full flex-1 min-h-[76px] rounded-2xl bg-black/90 border-2 ${isDone ? 'border-gold' : 'border-white/25'} px-4 py-3 flex items-center justify-center overflow-hidden shadow-inner">
-                    <div id="slot-display-text" class="${isDone ? 'text-2xl sm:text-3xl lg:text-4xl text-gold animate-pop' : 'text-lg sm:text-2xl text-white'} font-black break-keep leading-snug">
-                      ${isDone ? `🎉 ${escapeHtml(state.slotWinnerPenalty)}` : escapeHtml(state.slotCurrentText)}
-                    </div>
+                  <div class="w-full flex-1 min-h-[76px] rounded-2xl bg-black/90 border-2 ${isDone ? 'border-gold' : (isDecide ? 'border-sideB' : (isRevealSkipped ? 'border-sideA' : 'border-white/25'))} px-4 py-3 flex flex-col items-center justify-center gap-1.5 overflow-hidden shadow-inner">
+                    ${isDecide ? `
+                      <div class="animate-pop space-y-1.5">
+                        <div class="text-2xl sm:text-3xl font-black text-sideB">🔒 1차 벌칙이 정해졌습니다!</div>
+                        <div class="text-xs sm:text-base font-bold text-slate-200 break-keep">
+                          이 벌칙을 <b class="text-emerald">확정</b>하시겠습니까, 아니면 <b class="text-sideA">재추첨</b>하시겠습니까?<br/>
+                          <span class="text-gold text-xs sm:text-sm font-black">(⚠️ 재추첨은 단 한 번의 기회뿐이며, 2차 결과는 즉시 공개됩니다!)</span>
+                        </div>
+                      </div>
+                    ` : (isRevealSkipped ? `
+                      <div class="animate-pop space-y-1.5">
+                        <div class="text-xs sm:text-sm font-black text-pink-300">😱 방금 포기한 원래 1차 벌칙은...</div>
+                        <div class="text-xl sm:text-3xl font-black text-gold break-keep leading-snug">「 ${escapeHtml(state.slotSkippedPenalty)} 」</div>
+                        <div class="text-xs sm:text-sm font-black text-sideB animate-pulse pt-0.5">🔥 이 벌칙을 포기하고 마지막 2차 슬롯머신을 돌립니다!!</div>
+                      </div>
+                    ` : `
+                      <div id="slot-display-text" class="${isDone ? 'text-2xl sm:text-3xl lg:text-4xl text-gold animate-pop' : 'text-lg sm:text-2xl text-white'} font-black break-keep leading-snug">
+                        ${isDone ? `🎉 ${escapeHtml(state.slotWinnerPenalty)}` : escapeHtml(state.slotCurrentText)}
+                      </div>
+                    `)}
                   </div>
 
                   ${isDone && loser ? `
-                    <div class="animate-pop bg-sideA/25 border border-sideA rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black text-pink-100">
-                      😭 ${escapeHtml(loser.name)}님의 최종 벌칙이 확정되었습니다!!
+                    <div class="animate-pop space-y-1">
+                      <div class="bg-sideA/25 border border-sideA rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-black text-pink-100">
+                        😭 ${escapeHtml(loser.name)}님의 최종 벌칙이 확정되었습니다!! ${state.slotAttempt === 2 ? '(2차 재추첨 최종 확정)' : '(1차 확정)'}
+                      </div>
+                      ${state.slotSkippedPenalty ? `
+                        <div class="text-[11px] sm:text-xs font-bold text-slate-400">
+                          (참고 · 아까 포기한 1차 벌칙: <span class="text-slate-200 line-through">${escapeHtml(state.slotSkippedPenalty)}</span>)
+                        </div>
+                      ` : ''}
                     </div>
                   ` : ''}
 
-                  <div class="shrink-0 flex flex-wrap items-center justify-center gap-2">
-                    ${isDone ? `
+                  <div class="shrink-0 flex flex-wrap items-center justify-center gap-2.5">
+                    ${isDecide ? `
+                      <button onclick="window.__g5.confirmFirstPenalty()"
+                        class="px-6 sm:px-8 py-3 rounded-2xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-lg shadow-xl glow-emerald transition">
+                        ✅ 이 벌칙 확정 & 공개!
+                      </button>
+                      <button onclick="window.__g5.rerollPenaltySlot()"
+                        class="px-6 sm:px-8 py-3 rounded-2xl bg-gradient-to-r from-sideA to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-lg shadow-xl glow-a transition">
+                        🎲 재추첨하기 (단 1번의 기회!)
+                      </button>
+                    ` : (isRevealSkipped ? `
+                      <button onclick="window.__g5.startSecondSlotNow()"
+                        class="px-7 py-2.5 rounded-2xl bg-sideA hover:brightness-110 text-white font-black text-sm sm:text-base shadow-xl glow-a transition">
+                        ⚡ 바로 2차 슬롯 돌리기!
+                      </button>
+                    ` : (isDone ? `
                       <button onclick="window.__g5.resetSlotReady()" class="px-7 py-2.5 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
-                        🔄 벌칙 상자 다시 꺼내기 (재추첨)
+                        🔄 처음부터 다시 뽑기
                       </button>
                     ` : `
                       <button id="slot-spin-btn" onclick="window.__g5.spinPenaltySlot()" ${isBusy ? 'disabled' : ''}
                         class="px-7 sm:px-10 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
                         🎰 슬롯머신 작동!! (벌칙 추첨)
                       </button>
-                    `}
+                    `))}
                   </div>
                 </div>
               </div>
@@ -3543,21 +3655,27 @@
       toggleGrandRaceAuto,
       openPenaltySlot: () => {
         stopGrandRaceAuto();
+        if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
         state.settleStage = 'penalty';
         state.slotPhase = 'idle';
+        state.slotAttempt = 1;
+        state.slotPendingPenalty = '';
+        state.slotSkippedPenalty = '';
         state.slotWinnerPenalty = '';
         state.slotCurrentText = '🎰 버튼을 누르면 주변 벌칙들이 빨려 들어갑니다!';
         sfx.pop();
         renderFull();
       },
       closePenaltySlot: () => {
+        if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
         state.settleStage = 'podium';
         state.slotPhase = 'idle';
+        state.slotAttempt = 1;
         sfx.pop();
         renderFull();
       },
       addG5Penalty: () => {
-        if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
+        if (state.slotPhase !== 'idle') return;
         if (state.g5Penalties.length >= MAX_G5_PENALTIES) {
           showToast(`벌칙은 최대 ${MAX_G5_PENALTIES}개까지 작성할 수 있습니다!`, 'warn');
           return;
@@ -3573,11 +3691,11 @@
         if (nextInp && !nextInp.disabled) nextInp.focus();
       },
       saveG5Penalties: () => {
-        if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
+        if (state.slotPhase !== 'idle') return;
         persistG5Penalties(true);
       },
       removeG5Penalty: (idx) => {
-        if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
+        if (state.slotPhase !== 'idle') return;
         if (state.g5Penalties.length <= 2) {
           showToast('최소 2개 이상의 벌칙이 필요합니다!', 'warn');
           return;
@@ -3588,7 +3706,7 @@
         renderFull();
       },
       resetG5Penalties: () => {
-        if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
+        if (state.slotPhase !== 'idle') return;
         state.g5Penalties = [...DEFAULT_G5_PENALTIES];
         persistG5Penalties(false);
         sfx.pop();
@@ -3596,13 +3714,20 @@
         showToast('작성하신 기본 꼴찌 벌칙 10개로 복원되었습니다!', 'info');
       },
       resetSlotReady: () => {
+        if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
         state.slotPhase = 'idle';
+        state.slotAttempt = 1;
+        state.slotPendingPenalty = '';
+        state.slotSkippedPenalty = '';
         state.slotWinnerPenalty = '';
         state.slotCurrentText = '🎰 버튼을 누르면 주변 벌칙들이 빨려 들어갑니다!';
         sfx.pop();
         renderFull();
       },
       spinPenaltySlot: runPenaltySlotMachine,
+      confirmFirstPenalty,
+      rerollPenaltySlot,
+      startSecondSlotNow: () => startSlotReelSpin(2),
       simBotCorrect: simulateRandomBotCorrect,
       toggleBotAuto: toggleBotAutoSim,
 
