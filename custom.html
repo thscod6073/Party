@@ -616,11 +616,14 @@
       buzzerQuestionSeq: 1,
       buzzerCooldowns: {},
       connectedPhones: {},
+      hostRemoteConnectedAt: 0,
+      qrModalTab: 'host_remote', // 'host_remote' | 'buzzer'
       buzzerUnsub: null,
       phoneRoomUnsub: null,
       buzzerTickInterval: null,
       hostRemoteLastSeq: Date.now(),
       hostRemoteOpen: false,
+      isDedicatedHostRemote: false,
 
       // Phone Buzzer Client State
       phoneMyId: '',
@@ -629,10 +632,14 @@
       phoneAutoFromHub: false,
       phoneSawActiveTrue: false,
       phoneActiveGame: 'board',
+      phoneBoardCards: [],
+      phoneShowBoardSecrets: false,
       phoneContestants: [],
       phoneAllowedIds: [],
       phoneCooldownUntil: 0,
       phoneAnswerSummary: '',
+      phoneMatchQuestionCount: 1,
+      phoneMatchTargetScore: 7,
       phoneBuzzBusy: false,
     };
 
@@ -1071,6 +1078,14 @@
         questionSeq: state.buzzerQuestionSeq,
         cooldowns: state.buzzerCooldowns || {},
         answerSummary: getCurrentAnswerSummary(),
+        matchQuestionCount: state.matchQuestionCount,
+        matchTargetScore: state.matchTargetScore,
+        boardCards: state.boardCards.map((c) => ({
+          idx: c.idx,
+          name: c.name,
+          gameTitle: c.gameTitle,
+          used: !!c.used,
+        })),
         contestants: state.matchContestants.map((c) => ({
           id: c.id,
           pid: c.pid || '',
@@ -1089,11 +1104,26 @@
       }
     }
 
+    function isHostRemoteConnected() {
+      return state.hostRemoteConnectedAt > 0 && (Date.now() - state.hostRemoteConnectedAt) < 120000;
+    }
+
+    async function registerHostRemotePresence(connected = true) {
+      if (state.mode !== 'buzzer' || !db || !state.buzzerCode) return;
+      const safeCode = String(state.buzzerCode).trim().toUpperCase();
+      try {
+        await setDoc(doc(db, 'custom_buzzers', safeCode), {
+          hostRemoteAt: connected ? Date.now() : 0,
+        }, { merge: true });
+      } catch (_) {}
+    }
+
     async function sendHostRemoteCommand(action, payloadId = '') {
       if (!db || !state.buzzerCode) return;
       const safeCode = String(state.buzzerCode).trim().toUpperCase();
       try {
         await setDoc(doc(db, 'custom_buzzers', safeCode), {
+          hostRemoteAt: Date.now(),
           hostCommand: {
             seq: Date.now() + Math.random(),
             action,
@@ -1157,6 +1187,18 @@
             const data = snap.data();
             state.connectedPhones = data.phones || {};
 
+            // 방장 리모컨 실시간 연결 감지
+            const wasRemoteConnected = isHostRemoteConnected();
+            state.hostRemoteConnectedAt = Number(data.hostRemoteAt || 0);
+            if (!wasRemoteConnected && isHostRemoteConnected()) {
+              sfx.reveal();
+              showToast('👑 방장 비밀 리모컨이 연결되었습니다! 어떤 게임을 골라도 자동 연동됩니다.', 'success');
+              const qrModal = document.getElementById('buzzer-qr-modal');
+              if (qrModal && !qrModal.classList.contains('hidden') && state.qrModalTab === 'host_remote') {
+                closeModal('buzzer-qr-modal');
+              }
+            }
+
             // 스마트폰 방장 비밀 리모컨 명령 수신 처리
             const cmd = data.hostCommand;
             if (cmd && Number(cmd.seq || 0) > state.hostRemoteLastSeq) {
@@ -1165,6 +1207,8 @@
                 awardPoint(cmd.contestantId);
               } else if (cmd.action === 'wrong') {
                 markBuzzerWrong();
+              } else if (cmd.action === 'undo') {
+                undoLastScore();
               } else if (cmd.action === 'next') {
                 if (state.view === 'anime_quiz') pickNextRandomAnime();
                 else if (state.view === 'song_quiz') pickNextRandomSong();
@@ -1173,12 +1217,20 @@
                 else if (state.view === 'song_quiz') { revealCurrentSongAnswer(); }
               } else if (cmd.action === 'hint' && state.view === 'anime_quiz') {
                 state.animeHintRevealed = true; sfx.pop(); renderFull();
+              } else if (cmd.action === 'mask' && state.view === 'anime_quiz') {
+                state.animeMaskText = !state.animeMaskText; sfx.pop(); renderFull();
               } else if (cmd.action === 'play1' && state.view === 'song_quiz') {
                 playSnippet(1);
               } else if (cmd.action === 'play2' && state.view === 'song_quiz') {
                 playSnippet(2);
+              } else if (cmd.action === 'play3' && state.view === 'song_quiz') {
+                playSnippet(3);
+              } else if (cmd.action === 'playFull' && state.view === 'song_quiz') {
+                playFullFromCurrentSnippet();
               } else if (cmd.action === 'stop' && state.view === 'song_quiz') {
                 stopAudioPlayback();
+              } else if (cmd.action === 'goBoard') {
+                window.__custom.goBoard();
               }
             }
 
@@ -1220,6 +1272,10 @@
 
     async function registerPhonePresence() {
       if (state.mode !== 'buzzer' || !db || !state.buzzerCode) return;
+      if (state.isDedicatedHostRemote) {
+        await registerHostRemotePresence(true);
+        return;
+      }
       const safeCode = String(state.buzzerCode).trim().toUpperCase();
       const key = (state.phonePid || state.phoneMyId || state.phoneMyName || `anon_${Date.now()}`).replace(/[^a-zA-Z0-9가-힣_-]/g, '_');
       try {
@@ -1230,6 +1286,7 @@
               at: Date.now(),
             },
           },
+          ...(state.hostRemoteOpen ? { hostRemoteAt: Date.now() } : {}),
         }, { merge: true });
       } catch (_) {}
     }
@@ -1247,7 +1304,9 @@
             if (!snap.exists()) { renderFull(); return; }
             const data = snap.data();
             const prevSeq = state.buzzerQuestionSeq;
+            const prevGame = state.phoneActiveGame;
             state.phoneActiveGame = data.activeGame || 'board';
+            state.phoneBoardCards = Array.isArray(data.boardCards) ? data.boardCards : [];
             state.phoneContestants = Array.isArray(data.contestants) ? data.contestants : [];
             state.phoneAllowedIds = Array.isArray(data.allowedIds) ? data.allowedIds : [];
             state.buzzerStatus = data.status || 'open';
@@ -1257,6 +1316,14 @@
             state.buzzerQuestionSeq = Number(data.questionSeq || 1);
             state.buzzerCooldowns = data.cooldowns || {};
             state.phoneAnswerSummary = data.answerSummary || '';
+            state.phoneMatchQuestionCount = Number(data.matchQuestionCount || 1);
+            state.phoneMatchTargetScore = Number(data.matchTargetScore || 7);
+
+            // 방장 리모컨 모드일 때 게임이 전환되면 가벼운 진동/알림으로 자동 전환 안내
+            if (state.hostRemoteOpen && prevGame !== state.phoneActiveGame && state.phoneActiveGame !== 'board') {
+              sfx.pop();
+              if (navigator.vibrate) navigator.vibrate(70);
+            }
 
             // 고유 ID(pid) 우선 매칭 → 없으면 이름 매칭
             let matched = null;
@@ -1281,8 +1348,8 @@
         console.warn('참가자 부저 리스너 연결 실패:', err);
       }
 
-      // 허브 / 5번 게임에서 자동 이동해 온 경우 종료 신호 감지 시 안전 복귀 (시계 오차 무관!)
-      if (state.phoneAutoFromHub && safeCode) {
+      // 허브 / 5번 게임에서 자동 이동해 온 경우 종료 신호 감지 시 안전 복귀 (전용 방장 리모컨은 유지!)
+      if (state.phoneAutoFromHub && !state.isDedicatedHostRemote && safeCode) {
         if (state.phoneRoomUnsub) { state.phoneRoomUnsub(); state.phoneRoomUnsub = null; }
         try {
           state.phoneRoomUnsub = onSnapshot(
@@ -1308,8 +1375,14 @@
       }
 
       if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
+      let hbCount = 0;
       state.buzzerTickInterval = setInterval(() => {
+        hbCount++;
         if (state.phoneCooldownUntil > Date.now() - 600) renderFull();
+        // 방장 리모컨 연결 유지 하트비트 (20초마다 갱신)
+        if ((state.hostRemoteOpen || state.isDedicatedHostRemote) && hbCount % 80 === 0) {
+          registerHostRemotePresence(true);
+        }
       }, 250);
 
       registerPhonePresence();
@@ -1631,6 +1704,7 @@
         state.currentSongId = state.songs[0].id;
         state.songAnswerRevealed = false;
         sfx.reveal();
+        syncBuzzerDocToFirestore();
         renderFull();
         showToast(`📁 MP3 ${added}곡이 추가되었습니다!`, 'success');
       }
@@ -1892,6 +1966,7 @@
         state.animeHintRevealed = false;
         state.animeAnswerRevealed = false;
         sfx.reveal();
+        syncBuzzerDocToFirestore();
         renderFull();
         showToast(`🖼️ 애니메이션 이미지 ${added}장이 추가되었습니다!`, 'success');
       }
@@ -1908,6 +1983,7 @@
 
     function renderHostHeader() {
       const phones = getConnectedPhonesList();
+      const remoteOn = isHostRemoteConnected();
       const returnLabel = state.fromSource === 'game5' ? '🏆 5번 게임 복귀 (폰 복귀)' : '🏠 허브 (폰 복귀)';
       return `
         <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-5 py-2">
@@ -1915,12 +1991,18 @@
             <div class="flex items-center gap-2 flex-wrap">
               <button onclick="window.__custom.goBoard()" class="text-sm sm:text-base font-black text-white hover:text-gold transition">⚔️ 순위 결정전 · 미니게임판</button>
               <span class="px-2.5 py-0.5 rounded-lg bg-emerald/20 border border-emerald/45 text-emerald font-black text-[11px] tracking-widest">ROOM ${escapeHtml(state.buzzerCode)}</span>
+              <button onclick="window.__custom.openHostRemoteQr()" class="px-2.5 py-0.5 rounded-lg font-black text-[11px] transition ${remoteOn ? 'bg-gold/25 border border-gold text-gold glow-gold' : 'bg-amber-500/15 border border-amber-400/50 text-amber-200 hover:bg-amber-500/25'}">
+                ${remoteOn ? '👑 방장리모컨 연결됨' : '👑 방장리모컨 미연결 (클릭)'}
+              </button>
               <span class="px-2.5 py-0.5 rounded-lg ${phones.length > 0 ? 'bg-sideB/20 border border-sideB/50 text-sideB' : 'bg-slate-800 border border-white/10 text-slate-400'} font-black text-[11px]">
-                📱 폰 연결됨: ${phones.length}명${phones.length > 0 ? ` (${escapeHtml(phones.slice(0, 3).map((p) => p.name).join(', '))}${phones.length > 3 ? ' 외' : ''})` : ''}
+                📱 참가자 폰: ${phones.length}명${phones.length > 0 ? ` (${escapeHtml(phones.slice(0, 3).map((p) => p.name).join(', '))}${phones.length > 3 ? ' 외' : ''})` : ''}
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               ${state.view !== 'board' ? `<button onclick="window.__custom.goBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">🎴 게임판으로</button>` : ''}
+              <button onclick="window.__custom.openHostRemoteQr()" class="px-3 py-1.5 rounded-xl ${remoteOn ? 'bg-emerald/20 border border-emerald/60 text-emerald' : 'bg-gradient-to-r from-gold to-amber-400 text-bgDark glow-gold'} text-xs font-black hover:brightness-110 transition">
+                ${remoteOn ? '👑 리모컨 QR' : '👑 방장 리모컨 연결'}
+              </button>
               <button onclick="window.__custom.pingPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
               <button onclick="window.__custom.openBoardEditor()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">✏️ 게임판 수정</button>
               <button onclick="window.__custom.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
@@ -1941,19 +2023,24 @@
       ];
       const badgeCols = ['bg-sideA text-white', 'bg-sideB text-bgDark', 'bg-gold text-bgDark', 'bg-emerald text-bgDark', 'bg-purple-400 text-bgDark'];
       const picked = state.selectedCardIdx >= 0 ? state.boardCards[state.selectedCardIdx] : null;
+      const remoteOn = isHostRemoteConnected();
 
       return `
         <div class="flex-1 min-h-0 flex flex-col gap-3 w-full max-w-[1640px] mx-auto">
           <!-- 상단 타이틀 바 -->
           <div class="shrink-0 neon-card rounded-2xl px-4 py-3 border border-white/15 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <h1 class="text-lg sm:text-2xl font-black text-white">⚔️ 순위 결정전 &amp; 10개 미니게임판</h1>
                 <span class="px-2.5 py-0.5 rounded-full bg-emerald/20 border border-emerald/45 text-emerald text-[10px] font-black">📌 1:1 고정 매칭</span>
+                ${remoteOn ? `<span class="px-2.5 py-0.5 rounded-full bg-gold/20 border border-gold text-gold text-[10px] font-black">✅ 방장 리모컨 대기 중 (게임 선택 시 자동 전환)</span>` : ''}
               </div>
-              <p class="text-xs text-slate-300 mt-0.5">🔒 블라인드 모드: 이름 카드를 고르면 해당 번호에 고정된 게임이 공개됩니다!</p>
+              <p class="text-xs text-slate-300 mt-0.5">🔒 블라인드 모드: 카드를 고르기 전에 <b>[👑 방장 리모컨 연결]</b>을 해두면 어떤 게임을 선택해도 리모컨이 자동 연동됩니다!</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__custom.openHostRemoteQr()" class="px-3.5 py-2 rounded-xl font-black text-xs transition ${remoteOn ? 'bg-emerald/20 border border-emerald/60 text-emerald' : 'bg-gradient-to-r from-gold to-amber-400 text-bgDark glow-gold hover:brightness-110'}">
+                ${remoteOn ? '👑 방장 리모컨 연결됨 ✓' : '👑 방장 리모컨 미리 연결 (QR)'}
+              </button>
               <button onclick="window.__custom.toggleBlindMode()" class="px-3.5 py-2 rounded-xl font-black text-xs transition ${state.boardBlindMode ? 'bg-gold text-bgDark' : 'bg-white/10 text-slate-200 border border-white/20'}">
                 ${state.boardBlindMode ? '🔒 블라인드 (이름만 보기)' : '👀 전체 게임 미리보기'}
               </button>
@@ -2069,9 +2156,13 @@
               <div class="text-xs sm:text-sm font-black text-white mt-0.5 break-keep">${peekLabel}</div>
             </div>
           ` : `
-            <div class="shrink-0 px-3 py-2 rounded-xl bg-emerald/12 border border-emerald/40 flex items-center justify-between gap-2">
-              <div class="text-[11px] font-bold text-emerald leading-snug">🛡️ 빔프 정답 숨김 ON — 방장 폰의 <b>[👑 방장리모컨]</b>에서 정답을 몰래 확인하세요!</div>
-              <button onclick="window.__custom.openBuzzerQr()" class="px-2.5 py-1 rounded-lg bg-gold text-bgDark text-[10px] font-black shrink-0">📱 리모컨 QR</button>
+            <div class="shrink-0 px-3 py-2 rounded-xl ${isHostRemoteConnected() ? 'bg-gold/15 border border-gold/50' : 'bg-emerald/12 border border-emerald/40'} flex items-center justify-between gap-2">
+              <div class="text-[11px] font-bold ${isHostRemoteConnected() ? 'text-gold' : 'text-emerald'} leading-snug">
+                ${isHostRemoteConnected()
+                  ? '👑 <b>방장 리모컨 연결 완료!</b> 빔프엔 정답이 숨겨지며 방장 폰에서 실시간 정답 확인·조작 중입니다.'
+                  : '🛡️ 빔프 정답 숨김 ON — 방장 폰을 <b>[👑 방장 리모컨 QR]</b>로 연결하면 폰에서만 정답을 볼 수 있어요!'}
+              </div>
+              <button onclick="window.__custom.openHostRemoteQr()" class="px-2.5 py-1 rounded-lg bg-gold text-bgDark text-[10px] font-black shrink-0">📱 리모컨 QR</button>
             </div>
           `}
 
@@ -2345,6 +2436,9 @@
       const isAllowed = !state.phoneAllowedIds.length || state.phoneAllowedIds.includes(state.phoneMyId);
       const isWaitingBoard = state.phoneActiveGame === 'board';
       const isHostRemote = !!state.hostRemoteOpen;
+      const activeGameLabel = state.phoneActiveGame === 'song_quiz'
+        ? '🎵 노래 1~2초 맞히기'
+        : (state.phoneActiveGame === 'anime_quiz' ? '📺 애니메이션 맞히기' : '🎴 게임판 선택 대기 중');
 
       if (!me && !isHostRemote && contestants.length > 0 && !state.phoneMyName) {
         return `
@@ -2372,24 +2466,63 @@
       return `
         <div class="h-full flex flex-col p-4 max-w-md w-full mx-auto gap-3 overflow-hidden">
           <!-- 상단 상태 바 -->
-          <div class="shrink-0 neon-card rounded-2xl px-4 py-3 border border-white/15 flex items-center justify-between gap-2">
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-3 border ${isHostRemote ? 'border-gold/60' : 'border-white/15'} flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-[10px] font-black text-sideB">🔔 CODE ${escapeHtml(state.buzzerCode)} · ${state.phoneActiveGame === 'song_quiz' ? '노래 맞히기' : (state.phoneActiveGame === 'anime_quiz' ? '애니 맞히기' : '게임 선택 대기')}</div>
-              <div class="text-base font-black text-white truncate">${escapeHtml(me?.name || state.phoneMyName || '방장/참가자')} ${me ? `<span class="text-emerald text-sm ml-1">${me.score}점</span>` : ''}</div>
+              <div class="text-[10px] font-black ${isHostRemote ? 'text-gold' : 'text-sideB'}">${isHostRemote ? '👑 방장 리모컨' : '🔔 부저'} · ROOM ${escapeHtml(state.buzzerCode)} · ${activeGameLabel}</div>
+              <div class="text-base font-black text-white truncate">
+                ${isHostRemote ? '👑 방장 전용 비밀 리모컨 (연결 유지)' : `${escapeHtml(me?.name || state.phoneMyName || '참가자')} ${me ? `<span class="text-emerald text-sm ml-1">${me.score}점</span>` : ''}`}
+              </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button onclick="window.__custom.toggleHostRemote()" class="px-2.5 py-1.5 rounded-xl font-black text-[11px] transition ${isHostRemote ? 'bg-gold text-bgDark glow-gold' : 'bg-gold/20 border border-gold/50 text-gold'}">
                 ${isHostRemote ? '🔔 부저모드' : '👑 방장리모컨'}
               </button>
-              <button onclick="window.__custom.phoneResetIdentity()" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-slate-300">이름변경</button>
+              ${!state.isDedicatedHostRemote ? `<button onclick="window.__custom.phoneResetIdentity()" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-slate-300">이름변경</button>` : ''}
             </div>
           </div>
 
-          ${isHostRemote ? `
-            <!-- 👑 방장 전용 비밀 리모컨 (빔프에 정답 노출 ZERO!) -->
+          ${isHostRemote ? (isWaitingBoard ? `
+            <!-- 👑 게임 선택 전: 방장 리모컨 사전 연결 대기 화면 -->
+            <div class="flex-1 min-h-0 overflow-y-auto space-y-3 pb-2">
+              <div class="neon-card rounded-3xl p-6 text-center border-2 border-emerald/70 glow-emerald space-y-3">
+                <div class="text-5xl animate-bounce">👑✅</div>
+                <h2 class="text-xl font-black text-emerald">방장 비밀 리모컨 연결 완료!</h2>
+                <p class="text-xs text-slate-200 leading-relaxed">
+                  이제 노트북 게임판에서 <b class="text-gold">어떤 게임을 선택해도</b><br/>
+                  별도 재연결 없이 이 화면이 자동으로 해당 게임의<br/>
+                  <b>비밀 정답 &amp; 원격 조작 리모컨</b>으로 전환됩니다!
+                </p>
+                <div class="inline-block px-3 py-1 rounded-full bg-gold/15 border border-gold/50 text-gold text-[11px] font-black">
+                  📡 ROOM ${escapeHtml(state.buzzerCode)} 실시간 동기화 중
+                </div>
+              </div>
+
+              ${state.phoneBoardCards.length > 0 ? `
+                <div class="neon-card rounded-2xl p-4 border border-white/15 space-y-2.5">
+                  <button onclick="window.__custom.togglePhoneBoardSecrets()" class="w-full py-2.5 rounded-xl bg-slate-900 border border-gold/40 text-gold font-black text-xs transition">
+                    ${state.phoneShowBoardSecrets ? '🙈 1~10번 숨겨진 게임 목록 접기' : '👀 1~10번 카드 뒤 숨겨진 게임 몰래 보기'}
+                  </button>
+                  ${state.phoneShowBoardSecrets ? `
+                    <div class="space-y-1.5 pt-1">
+                      ${state.phoneBoardCards.map((c) => `
+                        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-white/10 text-xs ${c.used ? 'opacity-40 line-through' : ''}">
+                          <span class="font-black text-gold shrink-0">#${c.idx + 1} ${escapeHtml(c.name)}</span>
+                          <span class="font-bold text-slate-200 truncate">${escapeHtml(c.gameTitle)}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+          ` : `
+            <!-- 👑 게임 진행 중: 방장 전용 비밀 리모컨 (빔프에 정답 노출 ZERO!) -->
             <div class="flex-1 min-h-0 overflow-y-auto space-y-3 pb-2">
               <div class="neon-card rounded-2xl p-4 border-2 border-gold glow-gold space-y-1.5">
-                <div class="text-[11px] font-black text-gold">👑 방장 전용 비밀 정답 (빔프엔 안 보임!)</div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-black text-gold">👑 방장 전용 비밀 정답 (빔프엔 안 보임!)</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-black text-slate-200">Q${state.phoneMatchQuestionCount} · 목표 ${state.phoneMatchTargetScore}점</span>
+                </div>
                 <div class="text-xl font-black text-white break-keep leading-snug">${escapeHtml(state.phoneAnswerSummary || '문제 대기 중')}</div>
               </div>
 
@@ -2405,19 +2538,26 @@
 
               ${state.phoneActiveGame === 'song_quiz' ? `
                 <div class="grid grid-cols-3 gap-2">
-                  <button onclick="window.__custom.remoteCmd('play1')" class="py-2.5 rounded-xl bg-sideA/25 border border-sideA/60 text-pink-100 font-black text-xs">⚡ 1초 재생</button>
-                  <button onclick="window.__custom.remoteCmd('play2')" class="py-2.5 rounded-xl bg-gold/25 border border-gold/60 text-gold font-black text-xs">🎵 2초 재생</button>
-                  <button onclick="window.__custom.remoteCmd('stop')" class="py-2.5 rounded-xl bg-slate-800 border border-white/15 text-slate-200 font-black text-xs">⏹️ 정지</button>
+                  <button onclick="window.__custom.remoteCmd('play1')" class="py-2.5 rounded-xl bg-sideA/25 border border-sideA/60 text-pink-100 font-black text-xs active:scale-95">⚡ 1초</button>
+                  <button onclick="window.__custom.remoteCmd('play2')" class="py-2.5 rounded-xl bg-gold/25 border border-gold/60 text-gold font-black text-xs active:scale-95">🎵 2초</button>
+                  <button onclick="window.__custom.remoteCmd('play3')" class="py-2.5 rounded-xl bg-sideB/25 border border-sideB/60 text-sideB font-black text-xs active:scale-95">🎶 3초</button>
+                  <button onclick="window.__custom.remoteCmd('playFull')" class="py-2.5 rounded-xl bg-emerald/20 border border-emerald/60 text-emerald font-black text-xs active:scale-95">🔊 하이라이트</button>
+                  <button onclick="window.__custom.remoteCmd('stop')" class="py-2.5 rounded-xl bg-slate-800 border border-white/15 text-slate-200 font-black text-xs active:scale-95">⏹️ 정지</button>
+                  <button onclick="window.__custom.remoteCmd('reveal')" class="py-2.5 rounded-xl bg-gold/20 border border-gold/60 text-gold font-black text-xs active:scale-95">👀 정답 공개</button>
                 </div>
               ` : (state.phoneActiveGame === 'anime_quiz' ? `
-                <div class="grid grid-cols-2 gap-2">
-                  <button onclick="window.__custom.remoteCmd('hint')" class="py-2.5 rounded-xl bg-sideB/20 border border-sideB/60 text-sideB font-black text-xs">💡 힌트 띄우기</button>
-                  <button onclick="window.__custom.remoteCmd('reveal')" class="py-2.5 rounded-xl bg-gold/20 border border-gold/60 text-gold font-black text-xs">👀 빔프 정답 공개</button>
+                <div class="grid grid-cols-3 gap-2">
+                  <button onclick="window.__custom.remoteCmd('hint')" class="py-2.5 rounded-xl bg-sideB/20 border border-sideB/60 text-sideB font-black text-xs active:scale-95">💡 힌트</button>
+                  <button onclick="window.__custom.remoteCmd('mask')" class="py-2.5 rounded-xl bg-sideA/20 border border-sideA/60 text-pink-200 font-black text-xs active:scale-95">✂️ 글자 가림</button>
+                  <button onclick="window.__custom.remoteCmd('reveal')" class="py-2.5 rounded-xl bg-gold/20 border border-gold/60 text-gold font-black text-xs active:scale-95">👀 정답 공개</button>
                 </div>
               ` : '')}
 
               <div class="space-y-1.5">
-                <div class="text-[11px] font-black text-slate-400 px-1">참가자 빠른 득점 (+1)</div>
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-[11px] font-black text-slate-400">참가자 빠른 득점 (+1)</span>
+                  <button onclick="window.__custom.remoteCmd('undo')" class="text-[11px] font-black text-amber-300">↩️ 직전 점수 취소</button>
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                   ${contestants.map((c) => `
                     <button onclick="window.__custom.remoteAward('${c.id}')" class="p-3 rounded-xl bg-slate-900 border border-white/15 active:scale-95 text-left flex items-center justify-between">
@@ -2431,8 +2571,12 @@
               <button onclick="window.__custom.remoteNext()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-gold to-emerald text-bgDark font-black text-base shadow-xl active:scale-95 transition">
                 ⏭️ 다음 랜덤 문제 출제
               </button>
+
+              <button onclick="window.__custom.remoteCmd('goBoard')" class="w-full py-2.5 rounded-xl bg-slate-800 border border-white/15 text-slate-300 font-bold text-xs active:scale-95 transition">
+                🎴 10개 미니게임판으로 돌아가기 (리모컨 연결 유지)
+              </button>
             </div>
-          ` : `
+          `) : `
             <!-- 🔔 참가자 초대형 부저 화면 -->
             <div class="flex-1 flex flex-col items-center justify-center gap-4">
               ${isWaitingBoard ? `
@@ -2587,11 +2731,11 @@
           </div>
           ${state.animeSearching ? `<div class="text-xs text-slate-400">검색 중...</div>` : ''}
           ${state.animeSearchResults.length ? `
-            <div class="space-y-1.5 max-h-48 overflow-y-auto">
+            <div class="space-y-1.5 max-h-44 overflow-y-auto">
               ${state.animeSearchResults.map((r, idx) => `
                 <div class="flex items-center justify-between gap-2 bg-slate-950/90 p-2 rounded-xl border border-white/10">
-                  <div class="flex items-center gap-2 min-w-0">
-                    ${r.imageUrl ? `<img src="${escapeHtml(r.imageUrl)}" class="w-9 h-9 rounded-lg object-cover shrink-0" />` : ''}
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="${escapeHtml(r.imageUrl)}" class="w-10 h-10 rounded-lg object-cover shrink-0 border border-white/15" alt="캐릭터" />
                     <div class="min-w-0">
                       <div class="text-xs font-black text-white truncate">${escapeHtml(r.animeTitle)}</div>
                       <div class="text-[10px] text-sideB truncate">${escapeHtml(r.charName)}</div>
@@ -2608,11 +2752,15 @@
           <div class="text-xs font-black text-slate-300">현재 보관함 (${state.animeItems.length}문제 · 클릭 시 바로 출제)</div>
           ${state.animeItems.map((a, idx) => `
             <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl border ${a.id === state.currentAnimeId ? 'border-gold' : 'border-white/10'}">
-              <button onclick="window.__custom.selectAnimeById('${a.id}')" class="flex-1 text-left flex items-center gap-2 min-w-0">
-                <span class="text-[11px] font-black text-gold">${idx + 1}.</span>
-                ${a.imageUrl ? `<img src="${escapeHtml(a.imageUrl)}" class="w-7 h-7 rounded-md object-cover shrink-0" />` : ''}
-                <span class="text-xs font-black text-white truncate">${escapeHtml(a.animeTitle)}</span>
-                <span class="text-[10px] text-sideB truncate">(${escapeHtml(a.charName)})</span>
+              <button onclick="window.__custom.selectAnimeById('${a.id}')" class="flex-1 text-left flex items-center gap-2.5 min-w-0">
+                ${a.imageUrl
+                  ? `<img src="${escapeHtml(a.imageUrl)}" class="w-8 h-8 rounded-lg object-cover shrink-0 border border-white/15" alt="캐릭터" />`
+                  : `<span class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-xs shrink-0">📺</span>`}
+                <div class="min-w-0">
+                  <span class="text-[11px] font-black text-gold mr-1">${idx + 1}.</span>
+                  <span class="text-xs font-black text-white">${escapeHtml(a.animeTitle)}</span>
+                  <span class="text-[10px] text-slate-400 ml-1">(${escapeHtml(a.charName)})</span>
+                </div>
               </button>
               <button onclick="window.__custom.deleteAnimeById('${a.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white shrink-0">✕</button>
             </div>
@@ -2621,30 +2769,66 @@
       `;
     }
 
-    function openBuzzerQrModal() {
+    function openBuzzerQrModal(tab = 'buzzer') {
+      state.qrModalTab = tab === 'host_remote' ? 'host_remote' : 'buzzer';
+      renderBuzzerQrModalBody();
+      openModal('buzzer-qr-modal');
+    }
+
+    function renderBuzzerQrModalBody() {
       const body = document.getElementById('buzzer-qr-body');
       if (!body) return;
+      const isHostTab = state.qrModalTab === 'host_remote';
+      const remoteOn = isHostRemoteConnected();
       const baseOrigin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
-      const url = baseOrigin
-        ? `${baseOrigin}${window.location.pathname}?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`
-        : `custom.html?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`;
+      const qs = isHostTab
+        ? `?mode=buzzer&role=hostremote&room=${encodeURIComponent(state.buzzerCode)}`
+        : `?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`;
+      const url = baseOrigin ? `${baseOrigin}${window.location.pathname}${qs}` : `custom.html${qs}`;
 
       body.innerHTML = `
-        <div class="text-xs text-slate-300 leading-relaxed">
-          참가자는 QR 스캔 후 본인 이름을 골라 <b class="text-sideA">부저</b>로 참여하고,<br/>
-          방장님은 폰 우측 상단 <b class="text-gold">[👑 방장리모컨]</b>을 켜면 <b>빔프에 안 보이게 정답 확인 &amp; 원격 조작</b>이 가능합니다!
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-2xl border border-white/10">
+          <button onclick="window.__custom.switchQrTab('host_remote')" class="py-2 rounded-xl text-xs font-black transition ${isHostTab ? 'bg-gold text-bgDark shadow-lg' : 'text-slate-300 hover:text-white'}">
+            👑 방장 리모컨 QR
+          </button>
+          <button onclick="window.__custom.switchQrTab('buzzer')" class="py-2 rounded-xl text-xs font-black transition ${!isHostTab ? 'bg-sideA text-white shadow-lg' : 'text-slate-300 hover:text-white'}">
+            🔔 참가자 부저 QR
+          </button>
         </div>
-        <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto">
+
+        ${isHostTab ? `
+          <div class="text-xs text-slate-200 leading-relaxed">
+            방장님 스마트폰으로 스캔하면 <b class="text-gold">즉시 방장 비밀 리모컨</b>이 열립니다!<br/>
+            게임판에서 <b>어떤 게임을 골라도 연결이 유지</b>되며 빔프에 안 보이게 정답 확인·조작이 가능합니다.
+          </div>
+          ${remoteOn ? `
+            <div class="px-3 py-2 rounded-xl bg-emerald/20 border border-emerald text-emerald text-xs font-black">
+              ✅ 방장 리모컨이 이미 연결되어 있습니다!
+            </div>
+          ` : ''}
+        ` : `
+          <div class="text-xs text-slate-300 leading-relaxed">
+            참가자가 QR 스캔 후 본인 이름을 골라 <b class="text-sideA">실시간 부저</b>로 참여합니다.<br/>
+            (기존 파티 방 참가자는 자동 이동되므로 미연결 시에만 사용하세요!)
+          </div>
+        `}
+
+        <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto border-4 ${isHostTab ? 'border-gold' : 'border-sideA'}">
           <div id="buzzer-qr-canvas" class="w-[180px] h-[180px] flex items-center justify-center"></div>
-          <div class="text-[11px] font-black text-slate-700 mt-2">부저 코드: ${escapeHtml(state.buzzerCode)}</div>
+          <div class="text-[11px] font-black text-slate-700 mt-2">
+            ${isHostTab ? '👑 방장 리모컨 전용' : '🔔 참가자 부저용'} · CODE ${escapeHtml(state.buzzerCode)}
+          </div>
         </div>
         <div class="space-y-2">
-          <button onclick="window.__custom.copyBuzzerUrl()" class="w-full py-2.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">🔗 스마트폰 부저·리모컨 링크 복사</button>
-          <button onclick="window.__custom.simTestBuzz()" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-gold font-black text-xs transition">🤖 테스트: 가상 참가자 부저 1회 눌러보기</button>
+          <button onclick="window.__custom.copyBuzzerUrl()" class="w-full py-2.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">
+            🔗 ${isHostTab ? '방장 리모컨 전용 링크 복사' : '참가자 부저 링크 복사'}
+          </button>
+          ${!isHostTab ? `
+            <button onclick="window.__custom.simTestBuzz()" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-gold font-black text-xs transition">🤖 테스트: 가상 참가자 부저 1회 눌러보기</button>
+          ` : ''}
         </div>
       `;
       state._lastBuzzerUrl = url;
-      openModal('buzzer-qr-modal');
       setTimeout(() => {
         const box = document.getElementById('buzzer-qr-canvas');
         if (box && typeof QRCode !== 'undefined') {
@@ -2653,7 +2837,7 @@
             new QRCode(box, { text: url, width: 176, height: 176, colorDark: '#0b0e1d', colorLight: '#ffffff' });
           } catch (_) {}
         }
-      }, 40);
+      }, 30);
     }
 
     // =========================================================================
@@ -2716,6 +2900,7 @@
         buildBoardCards();
         closeModal('board-editor-modal');
         sfx.reveal();
+        syncBuzzerDocToFirestore();
         renderFull();
         showToast('💾 1~10번 카드 이름과 게임이 저장되었습니다!', 'success');
       });
@@ -3029,7 +3214,13 @@
       },
 
       // Buzzer QR & Phone Client + Host Remote
-      openBuzzerQr: openBuzzerQrModal,
+      openBuzzerQr: () => openBuzzerQrModal('buzzer'),
+      openHostRemoteQr: () => openBuzzerQrModal('host_remote'),
+      switchQrTab: (tab) => {
+        state.qrModalTab = tab === 'host_remote' ? 'host_remote' : 'buzzer';
+        sfx.pop();
+        renderBuzzerQrModalBody();
+      },
       copyBuzzerUrl: () => copyTextFallback(state._lastBuzzerUrl || window.location.href),
       simTestBuzz: simulateTestBuzz,
       phoneSelectMe: (cid) => {
@@ -3050,6 +3241,12 @@
       phoneBuzz: phonePressBuzzer,
       toggleHostRemote: () => {
         state.hostRemoteOpen = !state.hostRemoteOpen;
+        sfx.pop();
+        registerHostRemotePresence(state.hostRemoteOpen);
+        renderFull();
+      },
+      togglePhoneBoardSecrets: () => {
+        state.phoneShowBoardSecrets = !state.phoneShowBoardSecrets;
         sfx.pop();
         renderFull();
       },
@@ -3079,6 +3276,7 @@
         bindStaticEvents();
         const params = new URLSearchParams(window.location.search);
         const qMode = (params.get('mode') || '').trim().toLowerCase();
+        const qRole = (params.get('role') || '').trim().toLowerCase();
         const qRoom = (params.get('room') || '').trim().toUpperCase();
         const qGame = (params.get('game') || '').trim().toLowerCase();
         const qFrom = (params.get('from') || '').trim().toLowerCase();
@@ -3093,11 +3291,13 @@
         if (qMode === 'buzzer') {
           state.mode = 'buzzer';
           state.buzzerCode = qRoom || safeLSGet(LS_BUZZER_ROOM, '') || safeLSGet(LS_HOST_ROOM, '');
-          state.phoneAutoFromHub = (qFrom === 'hub' || qFrom === 'game5');
-          state.phonePid = qPid;
-          state.phoneMyName = qName;
+          state.isDedicatedHostRemote = (qRole === 'hostremote');
+          state.hostRemoteOpen = state.isDedicatedHostRemote;
+          state.phoneAutoFromHub = !state.isDedicatedHostRemote && (qFrom === 'hub' || qFrom === 'game5');
+          state.phonePid = state.isDedicatedHostRemote ? '' : qPid;
+          state.phoneMyName = state.isDedicatedHostRemote ? '👑 방장 리모컨' : qName;
 
-          if (!state.phonePid && state.buzzerCode) {
+          if (!state.isDedicatedHostRemote && !state.phonePid && state.buzzerCode) {
             try {
               const rawSess = safeLSGet(LS_PLAYER_SESSION, '');
               if (rawSess) {
@@ -3106,7 +3306,7 @@
               }
             } catch (_) {}
           }
-          if (state.phonePid && !state.phoneMyName && db && state.buzzerCode) {
+          if (!state.isDedicatedHostRemote && state.phonePid && !state.phoneMyName && db && state.buzzerCode) {
             try {
               const pSnap = await getDoc(doc(db, 'rooms', state.buzzerCode, 'players', state.phonePid));
               if (pSnap.exists() && pSnap.data()?.name) state.phoneMyName = pSnap.data().name;
