@@ -225,6 +225,7 @@
     const LS_USED_ANIME_KEYS = 'party2026_used_anime_keys_v1';
     const LS_BUZZER_ROOM = 'party2026_custom_buzzer_code_v1';
     const LS_PLAYER_SESSION = 'party2026_player_session';
+    const LS_HOST_ROOM = 'party2026_host_room_code';
 
     const IDB_NAME = 'party2026_custom_minigames_db_v2';
     const IDB_SONG_STORE = 'songs';
@@ -524,6 +525,9 @@
       roomCode: '',
       isRoomLinked: false,
       roomPlayers: [],
+      roomPlayerObjs: [],
+      roomPlayersUnsub: null,
+      connectedPhones: {},
       isFullscreen: false,
 
       buzzerCode: '',
@@ -1085,6 +1089,7 @@
             active: !!active,
             game: state.view,
             buzzerCode: state.buzzerCode,
+            from: state.returnTarget || 'hub',
             at: Date.now(),
           },
         }, { merge: true });
@@ -1167,6 +1172,46 @@
       showToast(`🔔 [테스트] ${pick.name}님이 가장 먼저 부저를 눌렀습니다!`, 'success');
     }
 
+    function getConnectedPhoneNames() {
+      const now = Date.now();
+      const map = state.connectedPhones || {};
+      return Object.values(map)
+        .filter((item) => item && item.name && now - Number(item.at || 0) < 1000 * 60 * 30)
+        .map((item) => item.name);
+    }
+
+    function updateHostPhoneBadgeDOM() {
+      const el = document.getElementById('host-phone-status-badge');
+      if (!el) return;
+      const names = getConnectedPhoneNames();
+      if (names.length > 0) {
+        const preview = names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명`;
+        el.className = 'px-2.5 py-0.5 rounded-full bg-emerald/20 border border-emerald/55 text-emerald text-[11px] font-black';
+        el.textContent = `📱 폰 연결됨: ${names.length}명 (${preview})`;
+      } else {
+        el.className = 'px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-300 text-[11px] font-bold';
+        el.textContent = '📱 폰 연결 대기 중';
+      }
+    }
+
+    async function reportPhonePresence() {
+      const safeCode = String(state.buzzerCode || '').trim();
+      if (!db || !safeCode || state.mode !== 'buzzer') return;
+      const key = (state.phonePid || state.phoneMyId || state.phoneMyName || 'guest').replace(/[^a-zA-Z0-9가-힣_-]/g, '_');
+      const displayName = state.phoneMyName || '참가자';
+      try {
+        await setDoc(doc(db, 'custom_buzzers', safeCode), {
+          connectedPhones: {
+            [key]: {
+              pid: state.phonePid || '',
+              name: displayName,
+              at: Date.now(),
+            },
+          },
+        }, { merge: true });
+      } catch (_) {}
+    }
+
     function attachHostBuzzerListener() {
       const safeCode = String(state.buzzerCode || '').trim();
       if (!db || !safeCode) return;
@@ -1185,6 +1230,8 @@
             state.buzzerWinnerName = data.winnerName || '';
             state.buzzerWinnerColor = data.winnerColor || '#ffd166';
             state.buzzerCooldowns = data.cooldowns || {};
+            state.connectedPhones = data.connectedPhones || {};
+            updateHostPhoneBadgeDOM();
 
             if (state.buzzerStatus === 'locked' && (prevStatus !== 'locked' || prevWinner !== state.buzzerWinnerId)) {
               stopAudioPlayback(false);
@@ -1221,6 +1268,8 @@
       const safeCode = String(state.buzzerCode || '').trim();
       if (!db || !safeCode) return;
       if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
+      reportPhonePresence();
+
       try {
         state.buzzerUnsub = onSnapshot(
           doc(db, 'custom_buzzers', safeCode),
@@ -1240,10 +1289,10 @@
             state.buzzerCooldowns = data.cooldowns || {};
 
             if (state.phonePid || state.phoneMyName) {
-              const targetName = String(state.phoneMyName || '').trim();
+              const targetName = String(state.phoneMyName || '').trim().toLowerCase();
               const matched = state.phoneContestants.find((c) =>
                 (state.phonePid && c.pid && c.pid === state.phonePid) ||
-                (targetName && String(c.name || '').trim() === targetName)
+                (targetName && String(c.name || '').trim().toLowerCase() === targetName)
               );
               state.phoneMyId = matched ? matched.id : '';
               if (matched && !state.phoneMyName) state.phoneMyName = matched.name;
@@ -1263,6 +1312,7 @@
         console.warn('참가자 부저 리스너 연결 실패:', err);
       }
 
+      // 방장이 실제로 종료(active: true -> false)를 눌렀을 때만 복귀 (기기 간 시계 오차로 인한 오작동 튕김 원천 차단!)
       if (state.phoneAutoFromHub && safeCode) {
         if (state.phoneRoomUnsub) { state.phoneRoomUnsub(); state.phoneRoomUnsub = null; }
         try {
@@ -1275,8 +1325,7 @@
                 state.phoneSawBuzzerActive = true;
                 return;
               }
-              const sigAt = Number(rData?.customBuzzer?.at || 0);
-              if (rData?.customBuzzer && rData.customBuzzer.active === false && (state.phoneSawBuzzerActive || sigAt >= state.phoneJoinedAt)) {
+              if (state.phoneSawBuzzerActive && rData?.customBuzzer && rData.customBuzzer.active === false) {
                 if (window.location.protocol !== 'blob:') {
                   const targetPage = state.phoneReturnTarget === 'game5' ? 'game5.html' : 'index.html';
                   const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
@@ -2001,37 +2050,93 @@
     }
 
     async function fetchRoomPlayerNames(roomCode) {
-      if (!db || !roomCode) return;
+      if (!db || !roomCode) return [];
       try {
         const snap = await getDocs(collection(db, 'rooms', roomCode, 'players'));
         const list = [];
         snap.forEach((d) => {
           const data = d.data();
-          if (data?.name) list.push({ name: data.name, joinedAt: Number(data.joinedAt || 0) });
+          if (data?.name) list.push({ id: d.id, name: data.name, joinedAt: Number(data.joinedAt || 0) });
         });
         list.sort((a, b) => a.joinedAt - b.joinedAt);
+        state.roomPlayerObjs = list;
         state.roomPlayers = list.map((x) => x.name);
         state.roomCode = roomCode;
         state.isRoomLinked = true;
+        return list;
       } catch (err) {
         console.warn('방 참가자 목록 불러오기 실패:', err);
+        return [];
       }
+    }
+
+    function buildContestantsFromRoomList(list) {
+      if (!list || list.length === 0) return null;
+      const names = list.slice(0, 10).map((x) => x.name);
+      const pids = list.slice(0, 10).map((x) => x.id);
+      // 1명만 폰으로 입장해 단독 테스트 중일 때도 해당 참가자가 관전으로 밀리지 않도록 2인 대결 자동 구성!
+      if (names.length === 1) {
+        const extraName = state.cardNames.find((n) => n !== names[0]) || '도전자';
+        names.push(extraName);
+        pids.push('');
+      }
+      return { names, pids };
+    }
+
+    function subscribeRoomPlayersLive(roomCode, autoUpdateContestants) {
+      if (!db || !roomCode) return;
+      if (state.roomPlayersUnsub) { state.roomPlayersUnsub(); state.roomPlayersUnsub = null; }
+      try {
+        state.roomPlayersUnsub = onSnapshot(
+          collection(db, 'rooms', roomCode, 'players'),
+          (qs) => {
+            const list = [];
+            qs.forEach((d) => {
+              const data = d.data();
+              if (data?.name) list.push({ id: d.id, name: data.name, joinedAt: Number(data.joinedAt || 0) });
+            });
+            list.sort((a, b) => a.joinedAt - b.joinedAt);
+            const prevKey = state.roomPlayerObjs.map((x) => `${x.id}:${x.name}`).join('|');
+            const nextKey = list.map((x) => `${x.id}:${x.name}`).join('|');
+            state.roomPlayerObjs = list;
+            state.roomPlayers = list.map((x) => x.name);
+
+            if (autoUpdateContestants && list.length > 0 && prevKey !== nextKey && state.matchHistory.length === 0) {
+              const built = buildContestantsFromRoomList(list);
+              if (built) {
+                initDefaultMatchContestants(built.names, built.pids);
+                syncBuzzerDocToFirestore({ type: 'players_synced', at: Date.now() });
+                renderFull();
+              }
+            }
+          },
+          (err) => console.warn('방 참가자 실시간 구독 오류:', err)
+        );
+      } catch (_) {}
     }
 
     // =========================================================================
     // 11. UI Renderers
     // =========================================================================
     function renderHeader() {
+      const connectedNames = getConnectedPhoneNames();
+      const phonePreview = connectedNames.length <= 3
+        ? connectedNames.join(', ')
+        : `${connectedNames.slice(0, 3).join(', ')} 외 ${connectedNames.length - 3}명`;
       return `
         <header class="shrink-0 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-5 py-2.5 z-30">
           <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
               <button onclick="window.__custom.goBoard()" class="text-sm sm:text-base font-black text-white hover:text-gold transition">⚔️ 순위 결정전 · 미니게임판</button>
               ${state.isRoomLinked
                 ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald/20 border border-emerald/45 text-emerald text-[11px] font-black">🔗 ROOM ${escapeHtml(state.roomCode)}</span>`
                 : `<span class="px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold text-[11px] font-black">⚡ 단독 실행 모드</span>`}
+              <span id="host-phone-status-badge" class="${connectedNames.length > 0 ? 'px-2.5 py-0.5 rounded-full bg-emerald/20 border border-emerald/55 text-emerald text-[11px] font-black' : 'px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-300 text-[11px] font-bold'}">
+                ${connectedNames.length > 0 ? `📱 폰 연결됨: ${connectedNames.length}명 (${escapeHtml(phonePreview)})` : '📱 폰 연결 대기 중'}
+              </span>
             </div>
             <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              ${state.isRoomLinked ? `<button onclick="window.__custom.resendPhoneSignal()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/55 text-xs font-black text-pink-100 transition">📡 폰 재호출</button>` : ''}
               ${state.view !== 'board' ? `<button onclick="window.__custom.goBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">📋 10개 게임판</button>` : ''}
               <button onclick="window.__custom.openBoardEditor()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/45 text-xs font-black text-sideB transition">✏️ 게임판 수정</button>
               <button onclick="window.__custom.toggleFullscreen()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
@@ -2796,7 +2901,9 @@
           return;
         }
         state.matchTargetScore = state.matchSetupDraftTarget;
-        initDefaultMatchContestants(state.matchSetupDraftNames);
+        const pidMap = new Map(state.roomPlayerObjs.map((p) => [p.name, p.id]));
+        const pids = state.matchSetupDraftNames.map((n) => pidMap.get(n) || '');
+        initDefaultMatchContestants(state.matchSetupDraftNames, pids);
         await syncBuzzerDocToFirestore({ type: 'setup', at: Date.now() });
         closeModal('match-setup-modal');
         sfx.open();
@@ -2823,6 +2930,12 @@
         if (state.roomCode) await broadcastRoomBuzzerSignal(true);
         sfx.pop();
         renderFull();
+      },
+      resendPhoneSignal: async () => {
+        await syncBuzzerDocToFirestore({ type: 'reping', at: Date.now() });
+        await broadcastRoomBuzzerSignal(true);
+        sfx.pop();
+        showToast(`📡 ROOM ${state.roomCode} 참가자 폰에 부저 연결 신호를 다시 전송했습니다!`, 'success');
       },
       goHub: async () => {
         if (state.mode === 'host') await broadcastRoomBuzzerSignal(false);
@@ -2948,6 +3061,8 @@
         if (!c) return;
         state.phoneMyId = c.id;
         state.phoneMyName = c.name;
+        if (c.pid) state.phonePid = c.pid;
+        reportPhonePresence();
         sfx.pop();
         renderFull();
       },
@@ -3129,10 +3244,35 @@
         const passedPids = qPids
           ? qPids.split(',').map((s) => s.trim())
           : [];
+
+        // URL에 room이 없더라도 기존 파티 허브에서 열어둔 방 코드(LS_HOST_ROOM)가 있으면 자동 연동!
+        let linkedRoom = qRoom;
+        if (!linkedRoom && db) {
+          const savedHostRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+          if (savedHostRoom) {
+            try {
+              const rSnap = await getDoc(doc(db, 'rooms', savedHostRoom));
+              if (rSnap.exists()) linkedRoom = savedHostRoom;
+            } catch (_) {}
+          }
+        }
+
+        if (linkedRoom) {
+          state.roomCode = linkedRoom;
+          state.isRoomLinked = true;
+        }
+
         if (passedContestants.length >= 2) {
           initDefaultMatchContestants(passedContestants, passedPids);
         } else {
-          initDefaultMatchContestants(state.cardNames.slice(0, 3));
+          // 기존 파티 방 참가자 목록을 먼저 불러와 pid까지 포함한 대결 멤버로 즉시 세팅!
+          let built = null;
+          if (linkedRoom) {
+            const roomList = await fetchRoomPlayerNames(linkedRoom);
+            built = buildContestantsFromRoomList(roomList);
+          }
+          if (built) initDefaultMatchContestants(built.names, built.pids);
+          else initDefaultMatchContestants(state.cardNames.slice(0, 3));
         }
 
         if (qGame === 'song') {
@@ -3143,34 +3283,25 @@
           state.view = 'anime_quiz';
         }
 
-        if (qRoom) {
-          state.roomCode = qRoom;
-          state.isRoomLinked = true;
-        }
-
-        let buzzerCode = qRoom || safeLSGet(LS_BUZZER_ROOM, '').trim().toUpperCase();
+        let buzzerCode = linkedRoom || safeLSGet(LS_BUZZER_ROOM, '').trim().toUpperCase();
         if (!buzzerCode) {
           buzzerCode = genShortCode();
           safeLSSet(LS_BUZZER_ROOM, buzzerCode);
         }
         state.buzzerCode = buzzerCode;
+        state.buzzerStatus = 'open';
+        state.buzzerWinnerId = null;
+        state.buzzerWinnerName = '';
+        state.buzzerCooldowns = {};
         state.buzzerQuestionSeq = Date.now();
         renderFull();
 
-        // IndexedDB 로딩을 기다리지 않고 부저방 문서와 방 호출 신호부터 즉시 Firestore에 송출!
-        attachHostBuzzerListener();
+        // 반드시 새 부저 상태를 Firestore에 먼저 기록한 뒤 리스너를 붙여 이전 게임의 잔여 상태 덮어쓰기를 차단!
         await syncBuzzerDocToFirestore({ type: 'init', at: Date.now() });
+        attachHostBuzzerListener();
         if (state.roomCode) {
           await broadcastRoomBuzzerSignal(true);
-        }
-
-        // 파티 방 전체 참가자 목록 로드 (동점자 지정이 없을 때만 대결 멤버로 자동 세팅)
-        if (qRoom) {
-          await fetchRoomPlayerNames(qRoom);
-          if (passedContestants.length < 2 && state.roomPlayers.length >= 2) {
-            initDefaultMatchContestants(state.roomPlayers.slice(0, 10));
-            await syncBuzzerDocToFirestore({ type: 'players_loaded', at: Date.now() });
-          }
+          subscribeRoomPlayersLive(state.roomCode, passedContestants.length < 2);
         }
 
         // 로컬 보관함(노래/애니) 로드
