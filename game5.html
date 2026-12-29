@@ -335,7 +335,7 @@
 
     const DEFAULT_TIEBREAK_GAMES = [
       '🎵 2010년대 노래 1~2초 듣고 맞히기',
-      '🌟 2000년대 아이돌 얼굴 보고 이름 맞히기',
+      '🌟 최근 10년(2016~2026) 아이돌 얼굴 맞히기',
       '📺 애니메이션 캐릭터 보고 제목 맞히기',
       '미니게임 4 (준비 중)',
       '미니게임 5 (준비 중)',
@@ -355,9 +355,9 @@
           if (Array.isArray(parsed) && parsed.length === 10) list = [...parsed];
         }
       } catch (_) {}
-      // 구버전 placeholder 문구 자동 업그레이드 (1번=노래, 2번=2000년대 아이돌, 3번=애니 고정)
+      // 구버전 placeholder 문구 자동 업그레이드 (1번=노래, 2번=최근 10년 아이돌, 3번=애니 고정)
       if (!list[0] || /^미니게임 1|^순위 결정전 게임 1/i.test(list[0])) list[0] = DEFAULT_TIEBREAK_GAMES[0];
-      if (!list[1] || /^미니게임 2|^순위 결정전 게임 2/i.test(list[1])) list[1] = DEFAULT_TIEBREAK_GAMES[1];
+      if (!list[1] || /^미니게임 2|^순위 결정전 게임 2|2000년대 아이돌/i.test(list[1])) list[1] = DEFAULT_TIEBREAK_GAMES[1];
       if (!list[2] || /^미니게임 3|^순위 결정전 게임 3/i.test(list[2])) list[2] = DEFAULT_TIEBREAK_GAMES[2];
       return list;
     }
@@ -3115,7 +3115,7 @@
                         ` : (isIdol ? `
                           <button type="button" onclick="window.__g5.launchCustomTiebreak('idol')"
                             class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideB via-cyan-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-b transition">
-                            🌟 2000년대 아이돌 맞히기 바로 시작! (폰 부저 자동 연결) ↗
+                            🌟 최근 10년 아이돌 맞히기 바로 시작! (폰 부저 자동 연결) ↗
                           </button>
                         ` : (isAnime ? `
                           <button type="button" onclick="window.__g5.launchCustomTiebreak('anime')"
