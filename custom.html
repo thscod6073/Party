@@ -541,6 +541,8 @@
       phoneMyName: '',
       phonePid: '',
       phoneAutoFromHub: false,
+      phoneReturnTarget: 'hub', // 'hub' | 'game5'
+      returnTarget: 'hub',      // 'hub' | 'game5'
       phoneContestants: [],
       phoneAllowedIds: [],
       phoneActiveGame: 'board',
@@ -1263,8 +1265,9 @@
               const rData = snap.data();
               if (rData?.customBuzzer && rData.customBuzzer.active === false) {
                 if (window.location.protocol !== 'blob:') {
+                  const targetPage = state.phoneReturnTarget === 'game5' ? 'game5.html' : 'index.html';
                   const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
-                  window.location.href = `index.html?room=${encodeURIComponent(safeCode)}${pidQs}`;
+                  window.location.href = `${targetPage}?room=${encodeURIComponent(safeCode)}${pidQs}`;
                 }
               }
             },
@@ -2019,7 +2022,7 @@
               ${state.view !== 'board' ? `<button onclick="window.__custom.goBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">📋 10개 게임판</button>` : ''}
               <button onclick="window.__custom.openBoardEditor()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/45 text-xs font-black text-sideB transition">✏️ 게임판 수정</button>
               <button onclick="window.__custom.toggleFullscreen()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
-              <button onclick="window.__custom.goHub()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🏠 허브 (폰 복귀)</button>
+              <button onclick="window.__custom.goHub()" class="px-3 py-1.5 rounded-xl ${state.returnTarget === 'game5' ? 'bg-gold/25 hover:bg-gold/35 border border-gold/50 text-gold font-black' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold'} text-xs transition">${state.returnTarget === 'game5' ? '🏆 5번 게임 복귀 (폰 복귀)' : '🏠 허브 (폰 복귀)'}</button>
             </div>
           </div>
         </header>
@@ -2811,14 +2814,28 @@
       goHub: async () => {
         if (state.mode === 'host') await broadcastRoomBuzzerSignal(false);
         if (window.location.protocol === 'blob:') {
-          showToast('프리뷰 환경에서는 허브 이동이 제한됩니다. 배포된 사이트에서 동작합니다!', 'info');
+          showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다. 배포된 사이트에서 동작합니다!', 'info');
           return;
         }
-        if (state.mode === 'host' && state.roomCode) {
-          window.location.href = `index.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+        if (state.mode === 'host') {
+          if (state.returnTarget === 'game5') {
+            window.close();
+            if (state.roomCode) {
+              setTimeout(() => {
+                window.location.href = `game5.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+              }, 220);
+            }
+            return;
+          }
+          if (state.roomCode) {
+            window.location.href = `index.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+          } else {
+            window.location.href = 'index.html';
+          }
         } else if (state.mode === 'buzzer' && state.buzzerCode) {
+          const targetPage = state.phoneReturnTarget === 'game5' ? 'game5.html' : 'index.html';
           const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
-          window.location.href = `index.html?room=${encodeURIComponent(state.buzzerCode)}${pidQs}`;
+          window.location.href = `${targetPage}?room=${encodeURIComponent(state.buzzerCode)}${pidQs}`;
         } else {
           window.location.href = 'index.html';
         }
@@ -3052,12 +3069,15 @@
         const qMode = (params.get('mode') || '').trim().toLowerCase();
         const qRoom = (params.get('room') || '').trim().toUpperCase();
         const qGame = (params.get('game') || '').trim().toLowerCase();
+        const qFrom = (params.get('from') || '').trim().toLowerCase();
+        const qContestants = (params.get('contestants') || '').trim();
 
         if (qMode === 'buzzer') {
           state.mode = 'buzzer';
           state.buzzerCode = qRoom || safeLSGet(LS_BUZZER_ROOM, '').trim().toUpperCase();
           state.phonePid = (params.get('pid') || '').trim();
-          state.phoneAutoFromHub = params.get('from') === 'hub';
+          state.phoneReturnTarget = qFrom === 'game5' ? 'game5' : 'hub';
+          state.phoneAutoFromHub = qFrom === 'hub' || qFrom === 'game5';
           const qName = (params.get('name') || '').trim();
           if (qName) {
             state.phoneMyName = qName;
@@ -3084,6 +3104,7 @@
         }
 
         // 호스트 모드: 네트워크 응답 전 기본 보드 즉시 렌더링
+        state.returnTarget = qFrom === 'game5' ? 'game5' : 'hub';
         buildBoardCards();
         initDefaultMatchContestants(state.cardNames.slice(0, 3));
 
@@ -3108,12 +3129,19 @@
           prefetchAnimeImagesInBackground();
         }
 
-        // 파티 방 연동 시 실제 입장 참가자를 기본 대결 멤버로 자동 세팅
+        // 파티 방 연동 시 실제 입장 참가자 로드
         if (qRoom) {
           await fetchRoomPlayerNames(qRoom);
-          if (state.roomPlayers.length >= 2) {
-            initDefaultMatchContestants(state.roomPlayers.slice(0, 10));
-          }
+        }
+
+        // 5번 게임 공동 순위자(contestants)가 전달되면 해당 동점자들만 대결 멤버로 자동 세팅!
+        const passedContestants = qContestants
+          ? qContestants.split(',').map((s) => s.trim()).filter(Boolean)
+          : [];
+        if (passedContestants.length >= 2) {
+          initDefaultMatchContestants(passedContestants);
+        } else if (state.roomPlayers.length >= 2) {
+          initDefaultMatchContestants(state.roomPlayers.slice(0, 10));
         }
 
         if (qGame === 'song') {
@@ -3129,6 +3157,13 @@
         await syncBuzzerDocToFirestore({ type: 'init', at: Date.now() });
         if (state.roomCode) {
           await broadcastRoomBuzzerSignal(true);
+        }
+
+        // 5번 게임에서 바로 노래/애니 게임을 연 경우, 보관함이 비어있으면 자동으로 30문제 불러오기!
+        if (qGame === 'song' && state.songs.length === 0) {
+          await load2010HitSongsPreset(false);
+        } else if (qGame === 'anime' && state.animeItems.length === 0) {
+          await loadCuratedAnimePreset(false);
         }
       } catch (err) {
         console.error('초기화 중 오류:', err);
