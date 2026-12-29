@@ -2633,31 +2633,34 @@
       const isDone = state.slotPhase === 'done';
       const isMaxed = n >= MAX_G5_PENALTIES;
 
-      // 가운데 슬롯머신을 상·우·하·좌 네모나게 빙 둘러 감싸도록 균등 분배 (10개 -> 상3 · 우2 · 하3 · 좌2)
-      const sideEach = n <= 5 ? 0 : (n <= 8 ? 1 : (n <= 12 ? 2 : (n <= 16 ? 3 : 4)));
-      const remTB = n - sideEach * 2;
-      const topCount = Math.ceil(remTB / 2);
-      const bottomCount = Math.floor(remTB / 2);
+      // 모든 벌칙 박스가 100% 동일한 크기(가로·세로 동일)가 되도록 균일 그리드 바깥 둘레 좌표 생성
+      let cols = 4, rows = 3;
+      if (n <= 10) { cols = 4; rows = 3; }      // 바깥 둘레 정확히 10칸 (가운데 2x1 슬롯)
+      else if (n <= 12) { cols = 4; rows = 4; } // 바깥 둘레 12칸 (가운데 2x2 슬롯)
+      else if (n <= 14) { cols = 5; rows = 4; } // 바깥 둘레 14칸 (가운데 3x2 슬롯)
+      else if (n <= 16) { cols = 6; rows = 4; } // 바깥 둘레 16칸 (가운데 4x2 슬롯)
+      else { cols = 7; rows = 5; }              // 바깥 둘레 20칸 (가운데 5x3 슬롯)
 
-      const topCards = list.slice(0, topCount).map((txt, i) => ({ txt, realIdx: i }));
-      const rightCards = list.slice(topCount, topCount + sideEach).map((txt, i) => ({ txt, realIdx: topCount + i }));
-      const bottomCards = list.slice(topCount + sideEach, topCount + sideEach + bottomCount).map((txt, i) => ({ txt, realIdx: topCount + sideEach + i }));
-      const leftCards = list.slice(topCount + sideEach + bottomCount).map((txt, i) => ({ txt, realIdx: topCount + sideEach + bottomCount + i }));
+      // 시계 방향 둘레 셀 좌표 생성 (1-based CSS Grid)
+      const perimeterCells = [];
+      for (let c = 1; c <= cols; c++) perimeterCells.push({ c, r: 1 });
+      for (let r = 2; r <= rows - 1; r++) perimeterCells.push({ c: cols, r });
+      for (let c = cols; c >= 1; c--) perimeterCells.push({ c, r: rows });
+      for (let r = rows - 1; r >= 2; r--) perimeterCells.push({ c: 1, r });
 
+      // 개수에 맞춰 시원하게 키운 폰트 크기
       const textSizeClass = n <= 10
-        ? 'text-sm sm:text-base lg:text-lg'
-        : (n <= 14 ? 'text-xs sm:text-sm lg:text-base' : 'text-xs sm:text-sm');
+        ? 'text-lg sm:text-xl lg:text-2xl xl:text-[26px]'
+        : (n <= 14
+            ? 'text-base sm:text-lg lg:text-xl'
+            : 'text-sm sm:text-base lg:text-lg');
 
-      const renderCard = (item, borderCol, delayIdx) => `
-        <div class="penalty-card-item ${state.slotPhase === 'idle' ? 'animate-float' : ''} relative rounded-2xl px-3.5 py-3 bg-slate-900/95 border-2 ${borderCol} shadow-xl flex items-center justify-center text-center h-full min-h-[64px] ${isDone ? 'opacity-25' : ''}"
-          style="animation-delay:${(delayIdx % 5) * 0.25}s;">
-          <span class="${textSizeClass} font-black text-white break-keep leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">${escapeHtml(item.txt)}</span>
-          ${state.slotPhase === 'idle' ? `
-            <button onclick="window.__g5.removeG5Penalty(${item.realIdx})" title="삭제"
-              class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slate-800 hover:bg-sideA border border-white/25 text-[10px] font-black text-slate-200 hover:text-white flex items-center justify-center shadow-md transition">✕</button>
-          ` : ''}
-        </div>
-      `;
+      const cardThemes = [
+        'from-cyan-500/20 via-slate-900/95 to-slate-950 border-sideB/75 hover:border-sideB',
+        'from-pink-500/20 via-slate-900/95 to-slate-950 border-sideA/75 hover:border-sideA',
+        'from-amber-400/20 via-slate-900/95 to-slate-950 border-gold/75 hover:border-gold',
+        'from-emerald-500/20 via-slate-900/95 to-slate-950 border-emerald/75 hover:border-emerald',
+      ];
 
       return `
         <div class="stage-enter flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
@@ -2704,24 +2707,32 @@
               class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold text-xs shrink-0 transition">🔄 기본 10개 복원</button>
           </div>
 
-          <!-- 메인 벌칙 판: 가운데 슬롯머신을 상·우·하·좌 네모 액자 모양으로 빙 둘러 떠 있게 배치 -->
-          <div id="slot-arena" class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-5 border-2 border-gold/40 flex flex-col justify-between gap-3 relative overflow-hidden">
-            <!-- 상단 벌칙 테두리 행 -->
-            <div class="shrink-0 grid gap-2.5 sm:gap-3" style="grid-template-columns: repeat(${Math.max(1, topCards.length)}, minmax(0, 1fr));">
-              ${topCards.map((item, idx) => renderCard(item, 'border-sideB/65 hover:border-sideB', idx)).join('')}
-            </div>
+          <!-- 메인 벌칙 판: 모든 벌칙 박스가 100% 동일한 크기로 가운데 슬롯머신을 둥글게 감싸는 균일 그리드 -->
+          <div id="slot-arena" class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-4 border-2 border-gold/40 relative overflow-hidden">
+            <div class="w-full h-full grid gap-2.5 sm:gap-3.5"
+              style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rows}, minmax(0, 1fr));">
 
-            <!-- 중앙 행: 좌측 벌칙 열 + 가운데 초대형 슬롯머신 + 우측 벌칙 열 -->
-            <div class="flex-1 min-h-0 flex items-stretch justify-between gap-3 sm:gap-4">
-              ${leftCards.length > 0 ? `
-                <div class="w-[23%] sm:w-[24%] flex flex-col justify-around gap-2.5 sm:gap-3">
-                  ${leftCards.map((item, idx) => renderCard(item, 'border-gold/65 hover:border-gold', idx + 1)).join('')}
-                </div>
-              ` : ''}
+              <!-- 바깥 둘레: 모든 벌칙 박스가 가로·세로 완전히 동일한 크기 + 둥근 버블 카드 형태 -->
+              ${list.map((txt, idx) => {
+                const pos = perimeterCells[idx];
+                if (!pos) return '';
+                const theme = cardThemes[idx % cardThemes.length];
+                return `
+                  <div class="penalty-card-item ${state.slotPhase === 'idle' ? 'animate-float' : ''} relative w-full h-full rounded-[28px] px-4 py-3 bg-gradient-to-br ${theme} border-2 shadow-xl flex items-center justify-center text-center overflow-hidden ${isDone ? 'opacity-25' : ''}"
+                    style="grid-column: ${pos.c}; grid-row: ${pos.r}; animation-delay:${(idx % 5) * 0.25}s;">
+                    <span class="${textSizeClass} font-black text-white break-keep leading-snug tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">${escapeHtml(txt)}</span>
+                    ${state.slotPhase === 'idle' ? `
+                      <button onclick="window.__g5.removeG5Penalty(${idx})" title="삭제"
+                        class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 hover:bg-sideA border border-white/25 text-[11px] font-black text-slate-200 hover:text-white flex items-center justify-center shadow-md transition">✕</button>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
 
               <!-- 정중앙 슬롯머신 상자 -->
-              <div class="flex-1 min-w-0 flex items-center justify-center py-1">
-                <div id="slot-machine-box" class="w-full max-w-xl rounded-3xl p-4 sm:p-6 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-4 ${isDone ? 'border-gold glow-gold' : (isBusy ? 'border-sideA glow-a' : 'border-gold/75')} shadow-2xl text-center space-y-3 relative">
+              <div class="flex items-center justify-center p-1"
+                style="grid-column: 2 / ${cols}; grid-row: 2 / ${rows};">
+                <div id="slot-machine-box" class="w-full h-full rounded-[32px] p-3.5 sm:p-5 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-4 ${isDone ? 'border-gold glow-gold' : (isBusy ? 'border-sideA glow-a' : 'border-gold/80')} shadow-2xl flex flex-col items-center justify-center gap-2.5 text-center relative">
                   <div class="flex items-center justify-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full ${isBusy ? 'bg-sideA animate-ping' : 'bg-gold'}"></span>
                     <span class="text-[11px] font-black tracking-widest text-gold uppercase">ULTIMATE PENALTY SLOT MACHINE</span>
@@ -2729,26 +2740,26 @@
                   </div>
 
                   <!-- 슬롯 릴 표시창 -->
-                  <div class="rounded-2xl bg-black/90 border-2 ${isDone ? 'border-gold' : 'border-white/25'} px-4 py-6 sm:py-8 min-h-[112px] flex items-center justify-center overflow-hidden shadow-inner">
-                    <div id="slot-display-text" class="${isDone ? 'text-xl sm:text-3xl text-gold animate-pop' : 'text-lg sm:text-2xl text-white'} font-black break-keep leading-snug">
+                  <div class="w-full flex-1 min-h-[76px] rounded-2xl bg-black/90 border-2 ${isDone ? 'border-gold' : 'border-white/25'} px-4 py-3 flex items-center justify-center overflow-hidden shadow-inner">
+                    <div id="slot-display-text" class="${isDone ? 'text-2xl sm:text-3xl lg:text-4xl text-gold animate-pop' : 'text-lg sm:text-2xl text-white'} font-black break-keep leading-snug">
                       ${isDone ? `🎉 ${escapeHtml(state.slotWinnerPenalty)}` : escapeHtml(state.slotCurrentText)}
                     </div>
                   </div>
 
                   ${isDone && loser ? `
-                    <div class="animate-pop bg-sideA/20 border border-sideA rounded-xl p-2 text-xs sm:text-sm font-black text-pink-100">
+                    <div class="animate-pop bg-sideA/25 border border-sideA rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black text-pink-100">
                       😭 ${escapeHtml(loser.name)}님의 최종 벌칙이 확정되었습니다!!
                     </div>
                   ` : ''}
 
-                  <div class="flex flex-wrap items-center justify-center gap-3">
+                  <div class="shrink-0 flex flex-wrap items-center justify-center gap-2">
                     ${isDone ? `
-                      <button onclick="window.__g5.resetSlotReady()" class="px-7 py-3 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
+                      <button onclick="window.__g5.resetSlotReady()" class="px-7 py-2.5 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
                         🔄 벌칙 상자 다시 꺼내기 (재추첨)
                       </button>
                     ` : `
                       <button id="slot-spin-btn" onclick="window.__g5.spinPenaltySlot()" ${isBusy ? 'disabled' : ''}
-                        class="px-8 sm:px-10 py-3.5 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
+                        class="px-7 sm:px-10 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
                         🎰 슬롯머신 작동!! (벌칙 추첨)
                       </button>
                     `}
@@ -2756,16 +2767,6 @@
                 </div>
               </div>
 
-              ${rightCards.length > 0 ? `
-                <div class="w-[23%] sm:w-[24%] flex flex-col justify-around gap-2.5 sm:gap-3">
-                  ${rightCards.map((item, idx) => renderCard(item, 'border-emerald/65 hover:border-emerald', idx + 2)).join('')}
-                </div>
-              ` : ''}
-            </div>
-
-            <!-- 하단 벌칙 테두리 행 -->
-            <div class="shrink-0 grid gap-2.5 sm:gap-3" style="grid-template-columns: repeat(${Math.max(1, bottomCards.length)}, minmax(0, 1fr));">
-              ${bottomCards.map((item, idx) => renderCard(item, 'border-sideA/65 hover:border-sideA', idx + 3)).join('')}
             </div>
           </div>
         </div>
@@ -3593,25 +3594,6 @@
         sfx.pop();
         renderFull();
         showToast('작성하신 기본 꼴찌 벌칙 10개로 복원되었습니다!', 'info');
-      },
-      removeG5Penalty: (idx) => {
-        if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
-        if (state.g5Penalties.length <= 2) {
-          showToast('최소 2개 이상의 벌칙이 필요합니다!', 'warn');
-          return;
-        }
-        state.g5Penalties.splice(idx, 1);
-        saveG5PenaltiesLocal(state.g5Penalties);
-        sfx.pop();
-        renderFull();
-      },
-      resetG5Penalties: () => {
-        if (state.slotPhase === 'sucking' || state.slotPhase === 'spinning') return;
-        state.g5Penalties = [...DEFAULT_G5_PENALTIES];
-        saveG5PenaltiesLocal(state.g5Penalties);
-        sfx.pop();
-        renderFull();
-        showToast('기본 꼴찌 벌칙 8개로 복원되었습니다!', 'info');
       },
       resetSlotReady: () => {
         state.slotPhase = 'idle';
