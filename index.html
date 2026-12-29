@@ -2311,6 +2311,16 @@
       const code = state.roomCode ? `?room=${encodeURIComponent(state.roomCode)}` : '';
       window.open(`luck.html${code}`, '_blank');
     }
+
+        // [미니게임판 연동] 현재 방 코드를 달고 custom.html 새 탭으로 열기
+    function openCustomBoard(gameParam = '') {
+      const qs = [];
+      if (state.roomCode) qs.push(`room=${encodeURIComponent(state.roomCode)}`);
+      if (gameParam) qs.push(`game=${encodeURIComponent(gameParam)}`);
+      const query = qs.length ? `?${qs.join('&')}` : '';
+      window.open(`custom.html${query}`, '_blank');
+    }
+    
     async function backToLobby() {
       if (state.settleAutoTimer) { clearInterval(state.settleAutoTimer); state.settleAutoTimer = null; }
       if (state.g2SettleAutoTimer) { clearInterval(state.g2SettleAutoTimer); state.g2SettleAutoTimer = null; }
@@ -4331,6 +4341,7 @@
               ${isG3Phase ? `<button onclick="window.__app.openG3KeyModal()" class="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-xs font-black text-purple-200 transition">🤖 AI 키 설정</button>` : ''}
               <button onclick="window.__app.openLeaderboard()" class="px-3.5 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-xs font-black text-gold transition">🏆 실시간 누적 순위</button>
                             <button onclick="window.__app.openLuckGames()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-xs font-black text-pink-200 transition">🎲 복불복</button>
+                             <button onclick="window.__app.openCustomBoard('song')" class="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/50 text-xs font-black text-amber-300 transition">🎵 노래게임</button>    
               <button onclick="window.__app.leaveHome()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">나가기</button>
             </div>
           </div>
@@ -4546,6 +4557,13 @@
                       <div class="text-[11px] text-pink-200">2단 얼굴 룰렛 · 폭탄 버튼 · 탈것 폭주 경마</div>
                     </div>
                     <span class="px-2.5 py-1 rounded-full bg-sideA text-white text-[10px] font-black shrink-0">열기 ↗</span>
+                  </button>
+                                    <button onclick="window.__app.openCustomBoard()" class="w-full text-left p-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-cyan-500/15 to-pink-500/20 hover:brightness-110 border-2 border-amber-400/60 flex items-center justify-between shadow-lg transition">
+                    <div>
+                      <div class="text-sm font-black text-white">⚔️ 순위 결정전 · 미니게임판</div>
+                      <div class="text-[11px] text-amber-200">1~10번 고정 카드판 · 2010~2019 노래 맞히기</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-400 text-bgDark text-[10px] font-black shrink-0">열기 ↗</span>
                   </button>
                 </div>
               </div>
@@ -7674,6 +7692,7 @@
       launchGame4,
       launchGame5,
       openLuckGames,
+      openCustomBoard,
       hostCreate: hostCreateRoom,
       hostReconnect: hostReconnectRoom,
       onJoinCode: (v) => { state.joinCodeInput = v.toUpperCase(); },
