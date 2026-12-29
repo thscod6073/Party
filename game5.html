@@ -947,7 +947,50 @@
           },
         }, { merge: true });
       } catch (err) {
-        console.warn('부저 종료 신호 실패:', err);
+        console.warn('부저 신호 해제 실패:', err);
+      }
+    }
+
+    // ⚔️ 5번 게임에서 순위 결정전 부저방 + 폰 자동 호출 신호 송출 (클릭 전 미리 송출해 새 탭 전환 지연 차단!)
+    async function pushTiebreakBuzzerSignal(gameParam = '') {
+      if (state.role !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
+      const grp = getNextTieGroup();
+      const members = (grp && grp.members.length >= 2) ? grp.members : getPlayersList().slice(0, 10);
+      const now = Date.now();
+      const activeGame = gameParam === 'anime' ? 'anime_quiz' : (gameParam === 'song' ? 'song_quiz' : 'board');
+      const contestantsPayload = members.map((m, idx) => ({
+        id: `c_${idx}`,
+        pid: m.id,
+        name: m.name,
+        score: 0,
+        color: BOT_COLORS[idx % BOT_COLORS.length],
+      }));
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.roomCode), {
+          buzzerCode: state.roomCode,
+          activeGame,
+          status: 'open',
+          winnerId: null,
+          winnerName: '',
+          winnerColor: '#ffd166',
+          questionSeq: now,
+          cooldowns: {},
+          contestants: contestantsPayload,
+          allowedIds: contestantsPayload.map((c) => c.id),
+          updatedAt: now,
+        }, { merge: true });
+
+        await setDoc(doc(db, 'rooms', state.roomCode), {
+          customBuzzer: {
+            active: true,
+            game: activeGame,
+            buzzerCode: state.roomCode,
+            from: 'game5',
+            at: now,
+          },
+        }, { merge: true });
+      } catch (err) {
+        console.warn('순위 결정전 폰 부저 호출 실패:', err);
       }
     }
 
@@ -972,46 +1015,8 @@
         window.open(url, '_blank');
       }
 
-      // 방장 탭 로딩을 기다리지 않고 5번 게임에서 즉시 Firestore 부저방 생성 + 참가자 폰 호출 신호 송출!
-      if (connectionMode === 'live' && db && state.roomCode) {
-        const now = Date.now();
-        const activeGame = gameParam === 'anime' ? 'anime_quiz' : (gameParam === 'song' ? 'song_quiz' : 'board');
-        const contestantsPayload = members.map((m, idx) => ({
-          id: `c_${idx}`,
-          pid: m.id,
-          name: m.name,
-          score: 0,
-          color: BOT_COLORS[idx % BOT_COLORS.length],
-        }));
-        try {
-          await setDoc(doc(db, 'custom_buzzers', state.roomCode), {
-            buzzerCode: state.roomCode,
-            activeGame,
-            status: 'open',
-            winnerId: null,
-            winnerName: '',
-            winnerColor: '#ffd166',
-            questionSeq: now,
-            cooldowns: {},
-            contestants: contestantsPayload,
-            allowedIds: contestantsPayload.map((c) => c.id),
-            updatedAt: now,
-          }, { merge: true });
-
-          await setDoc(doc(db, 'rooms', state.roomCode), {
-            customBuzzer: {
-              active: true,
-              game: activeGame,
-              buzzerCode: state.roomCode,
-              from: 'game5',
-              at: now,
-            },
-          }, { merge: true });
-        } catch (err) {
-          console.warn('순위 결정전 폰 부저 즉시 호출 실패:', err);
-        }
-      }
-
+      // 백그라운드에서도 즉시 최신 게임 종목으로 부저 신호 갱신
+      pushTiebreakBuzzerSignal(gameParam);
       sfx.go();
       showToast('⚔️ 미니게임판 열림 & 참가자 폰 부저 자동 연결 신호를 전송했습니다!', 'success');
     }
@@ -1026,7 +1031,9 @@
         state.settleStage = 'tiebreaker';
         sfx.pop();
         renderFull();
-        showToast(`⚔️ 공동 ${nextTie.startRank}위 (${nextTie.score}점) 순위 결정전을 시작합니다!`, 'warn');
+        // 순위 결정전 화면에 진입하는 즉시 폰을 부저 대기 화면으로 자동 전환!
+        pushTiebreakBuzzerSignal('');
+        showToast(`⚔️ 공동 ${nextTie.startRank}위 (${nextTie.score}점) 순위 결정전! 참가자 폰에 부저 대기 화면을 열었습니다.`, 'warn');
       } else {
         state.settleStage = 'podium';
         sfx.fanfare();
@@ -1040,6 +1047,11 @@
       if (!card || card.used) return;
       state.tiebreakSelectedCardIdx = idx;
       state.tiebreakRankDraft = [];
+      // 카드를 고르는 즉시 해당 게임(노래/애니)으로 폰 부저도 미리 준비!
+      const gameParam = isSongGameTitle(card.idx, card.gameTitle)
+        ? 'song'
+        : (isAnimeGameTitle(card.idx, card.gameTitle) ? 'anime' : '');
+      pushTiebreakBuzzerSignal(gameParam);
       sfx.go();
       renderFull();
     }
@@ -3023,6 +3035,7 @@
             </div>
 
             <div class="flex items-center gap-1.5 flex-wrap">
+              <button onclick="window.__g5.pingTiebreakPhones()" class="px-3 py-2 rounded-xl bg-sideA/25 hover:bg-sideA/40 border border-sideA/60 text-xs font-black text-pink-100 transition">📡 폰 부저 호출</button>
               <button onclick="window.__g5.launchCustomTiebreak('')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-gold text-bgDark text-xs font-black shadow-lg hover:brightness-110 transition">⚔️ 미니게임판 열기 ↗</button>
               <button onclick="window.__g5.openTiebreakEditor()" class="px-3 py-2 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">✎ 10개 게임 편집</button>
               <button onclick="window.__g5.goSettleStage('grand_race')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">← 레이스로</button>
@@ -4263,6 +4276,11 @@
       },
       enterTiebreakOrPodium,
       launchCustomTiebreak: launchCustomTiebreakGame,
+      pingTiebreakPhones: async () => {
+        await pushTiebreakBuzzerSignal('');
+        sfx.pop();
+        showToast('📡 참가자 스마트폰에 순위 결정전 부저 연결 신호를 다시 보냈습니다!', 'success');
+      },
       pickTiebreakCard,
       cancelTiebreakCard,
       pickTiebreakRank,
@@ -4445,12 +4463,18 @@
       renderFull();
     }
 
-    if (document.readyState === 'complete') {
+    let g5Initialized = false;
+    function safeInit() {
+      if (g5Initialized) return;
+      g5Initialized = true;
       init();
+    }
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      safeInit();
     } else {
-      window.addEventListener('load', () => {
-        init();
-      });
+      window.addEventListener('DOMContentLoaded', () => safeInit());
+      window.addEventListener('load', () => safeInit());
     }
   </script>
 </body>
