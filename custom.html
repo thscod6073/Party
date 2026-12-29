@@ -145,6 +145,24 @@
     </div>
   </div>
 
+  <!-- 👥 노래 맞히기 대결 참가자 & 규칙 설정 모달 -->
+  <div id="contestants-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-xl max-h-[88vh] flex flex-col border border-emerald/45 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-emerald">👥 대결 참가자(공동순위자) & 규칙 설정</h2>
+          <p class="text-xs text-slate-400 mt-0.5">공동 순위자 2명 이상을 선택하세요. 7점 선취 시 차등 순위 & 동점자 연장전이 자동 진행됩니다.</p>
+        </div>
+        <button id="close-contestants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="contestants-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+      <div class="px-5 py-3.5 border-t border-white/10 bg-slate-900/80 flex items-center justify-between gap-2">
+        <button onclick="window.__custom.closeContestantsModal()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">닫기</button>
+        <button onclick="window.__custom.applyContestantsAndReset()" class="px-6 py-2.5 rounded-xl bg-emerald hover:brightness-110 text-bgDark font-black text-sm shadow-lg glow-emerald transition">🚀 이 멤버로 새 대결 시작!</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 메인 앱 루트 (한 화면 꽉 차게) -->
   <div id="app" class="h-[100dvh] flex flex-col overflow-hidden"></div>
 
@@ -281,11 +299,24 @@
       isPlayingSnippet: false,
       isPlayingFull: false,
       songAnswerRevealed: false,
+      currentSongScored: false,
+      hostPeekAnswer: false, // 방장 전용 정답 몰래 보기 토글
       snippetProgress: 0,
       audioEl: null,
       snippetStopTimer: null,
       snippetRafId: null,
       snippetPlayStartedAt: 0,
+
+      // 🏆 노래 맞히기 승부 & 3인 이상 차등 순위 / 서든데스 연장전 상태
+      matchTargetScore: 7,
+      matchMaxQuestions: 30,
+      matchQuestionCount: 0,
+      matchPhase: 'main', // 'main' | 'sudden_death' | 'finished'
+      matchContestants: [], // [{ id, name, score, color }]
+      matchBuckets: [], // 순위 확정/동점 버킷 배열 (예: [['c1'], ['c2','c3'], ['c4']])
+      matchActiveBucketIdx: -1, // 연장전 진행 중인 동점 버킷 인덱스
+      matchHistory: [], // ↩️ 방장 오터치 취소용 스냅샷 스택
+      contestantModalSelection: [],
     };
 
     // =========================================================================
@@ -742,6 +773,179 @@
       });
     }
 
+    function initDefaultMatchContestants(namesList = null) {
+      const srcNames = Array.isArray(namesList) && namesList.length >= 2
+        ? namesList
+        : state.cardNames.slice(0, 3);
+      state.matchContestants = srcNames.map((name, i) => ({
+        id: `c_${i}_${Date.now().toString(36)}`,
+        name: String(name || `참가자 ${i + 1}`).trim(),
+        score: 0,
+        color: CARD_COLORS[i % CARD_COLORS.length],
+      }));
+      state.matchQuestionCount = 0;
+      state.matchPhase = 'main';
+      state.matchBuckets = [];
+      state.matchActiveBucketIdx = -1;
+      state.matchHistory = [];
+      state.currentSongScored = false;
+    }
+
+    function pushMatchHistorySnapshot() {
+      state.matchHistory.push({
+        contestants: state.matchContestants.map((c) => ({ ...c })),
+        matchQuestionCount: state.matchQuestionCount,
+        matchPhase: state.matchPhase,
+        matchBuckets: state.matchBuckets.map((b) => [...b]),
+        matchActiveBucketIdx: state.matchActiveBucketIdx,
+        currentSongId: state.currentSongId,
+        songAnswerRevealed: state.songAnswerRevealed,
+        currentSongScored: state.currentSongScored,
+      });
+      if (state.matchHistory.length > 30) state.matchHistory.shift();
+    }
+
+    function undoLastMatchPoint() {
+      if (state.matchHistory.length === 0) {
+        showToast('취소할 직전 점수 기록이 없습니다.', 'info');
+        return;
+      }
+      const snap = state.matchHistory.pop();
+      state.matchContestants = snap.contestants;
+      state.matchQuestionCount = snap.matchQuestionCount;
+      state.matchPhase = snap.matchPhase;
+      state.matchBuckets = snap.matchBuckets;
+      state.matchActiveBucketIdx = snap.matchActiveBucketIdx;
+      state.currentSongId = snap.currentSongId;
+      state.songAnswerRevealed = snap.songAnswerRevealed;
+      state.currentSongScored = snap.currentSongScored;
+      sfx.pop();
+      renderFull();
+      showToast('↩️ 방금 기록한 점수를 취소하고 이전 상태로 되돌렸습니다!', 'warn');
+    }
+
+    // 1등(7점 달성 또는 30문제 종료) 확정 후 점수별 버킷 생성 → 하위 동점자 연장전 자동 연결
+    function finalizeMainPhase() {
+      const sorted = [...state.matchContestants].sort((a, b) => b.score - a.score);
+      const buckets = [];
+      let i = 0;
+      while (i < sorted.length) {
+        let j = i + 1;
+        while (j < sorted.length && sorted[j].score === sorted[i].score) j++;
+        buckets.push(sorted.slice(i, j).map((c) => c.id));
+        i = j;
+      }
+      state.matchBuckets = buckets;
+      advanceTieResolution();
+    }
+
+    function advanceTieResolution() {
+      const tieIdx = state.matchBuckets.findIndex((b) => b.length >= 2);
+      if (tieIdx === -1) {
+        state.matchPhase = 'finished';
+        state.matchActiveBucketIdx = -1;
+        sfx.fanfare();
+        launchConfetti(200);
+        showToast('🏆 모든 참가자의 최종 순위가 확정되었습니다!!', 'success');
+      } else {
+        state.matchPhase = 'sudden_death';
+        state.matchActiveBucketIdx = tieIdx;
+        const startRank = state.matchBuckets.slice(0, tieIdx).reduce((acc, b) => acc + b.length, 0) + 1;
+        const tiedNames = state.matchBuckets[tieIdx]
+          .map((id) => state.matchContestants.find((c) => c.id === id)?.name || '')
+          .filter(Boolean)
+          .join(' vs ');
+        sfx.open();
+        showToast(`⚔️ 공동 ${startRank}위 연장전! [${tiedNames}] 먼저 맞히는 사람이 상위 순위!`, 'warn');
+      }
+    }
+
+    function awardPointToContestant(contestantId) {
+      if (state.matchPhase === 'finished') return;
+      const song = getCurrentSong();
+      if (!song) {
+        showToast('먼저 노래를 불러와 주세요!', 'warn');
+        return;
+      }
+      if (state.currentSongScored) {
+        showToast('이 문제는 이미 정답 처리되었습니다! [⏭️ 다음 랜덤 곡 출제]를 눌러주세요.', 'warn');
+        return;
+      }
+
+      const target = state.matchContestants.find((c) => c.id === contestantId);
+      if (!target) return;
+
+      // 연장전 중에는 현재 동점 버킷에 속한 참가자만 득점 가능
+      if (state.matchPhase === 'sudden_death') {
+        const activeBucket = state.matchBuckets[state.matchActiveBucketIdx] || [];
+        if (!activeBucket.includes(contestantId)) {
+          showToast('현재 연장전 대결 중인 동점 참가자만 선택할 수 있습니다!', 'warn');
+          return;
+        }
+      }
+
+      pushMatchHistorySnapshot();
+      stopAudioPlayback(false);
+
+      target.score += 1;
+      state.songAnswerRevealed = true;
+      state.currentSongScored = true;
+      if (!song.played) {
+        song.played = true;
+        idbSaveSong(song);
+      }
+
+      if (state.matchPhase === 'main') {
+        state.matchQuestionCount += 1;
+        sfx.fanfare();
+        launchConfetti(110);
+
+        if (target.score >= state.matchTargetScore) {
+          showToast(`🎉 ${target.name}님 ${state.matchTargetScore}점 선취!! 1위 확정!`, 'success');
+          finalizeMainPhase();
+        } else if (state.matchQuestionCount >= state.matchMaxQuestions) {
+          showToast(`🏁 총 ${state.matchMaxQuestions}문제 종료! 최종 점수로 순위를 정산합니다!`, 'info');
+          finalizeMainPhase();
+        } else {
+          showToast(`🎉 ${target.name}님 정답! (${target.score} / ${state.matchTargetScore}점)`, 'success');
+        }
+      } else if (state.matchPhase === 'sudden_death') {
+        const bIdx = state.matchActiveBucketIdx;
+        const activeBucket = state.matchBuckets[bIdx] || [];
+        const restIds = activeBucket.filter((id) => id !== contestantId);
+        // 먼저 맞힌 사람이 해당 공동 순위 그룹의 최상위로 즉시 승격!
+        state.matchBuckets.splice(bIdx, 1, [contestantId], restIds);
+        sfx.fanfare();
+        launchConfetti(130);
+        showToast(`⚔️ 연장전 승리! ${target.name}님 상위 순위 확정!!`, 'success');
+        advanceTieResolution();
+      }
+
+      renderFull();
+    }
+
+    function getContestantStatusBadge(contestantId) {
+      if (state.matchPhase === 'main') return null;
+      let rankCursor = 1;
+      for (let i = 0; i < state.matchBuckets.length; i++) {
+        const b = state.matchBuckets[i];
+        if (b.includes(contestantId)) {
+          if (b.length === 1) {
+            return { locked: true, rank: rankCursor, label: `${rankCursor === 1 ? '🥇 ' : (rankCursor === 2 ? '🥈 ' : (rankCursor === 3 ? '🥉 ' : ''))}${rankCursor}위 확정` };
+          }
+          const isActive = state.matchPhase === 'sudden_death' && i === state.matchActiveBucketIdx;
+          return {
+            locked: false,
+            activeTie: isActive,
+            rank: rankCursor,
+            label: isActive ? `⚔️ 공동 ${rankCursor}위 연장전!` : `⏳ 공동 ${rankCursor}위 대기`,
+          };
+        }
+        rankCursor += b.length;
+      }
+      return null;
+    }
+
     function saveCardAndGameNames() {
       try {
         localStorage.setItem(LS_CARD_NAMES, JSON.stringify(state.cardNames));
@@ -872,6 +1076,7 @@
       state.currentSongId = songId;
       state.lastStartSec = null;
       state.songAnswerRevealed = false;
+      state.currentSongScored = false;
       const picked = getCurrentSong();
       if (picked && !picked.url && picked.source === 'itunes') {
         resolveOnlineSongPreview(picked);
@@ -887,7 +1092,20 @@
       stopAudioPlayback(false);
 
       const cur = getCurrentSong();
-      if (cur && !cur.played) {
+      // 아무도 못 맞히고 패스해 넘어가는 경우도 본선 30문제 카운트에 반영
+      if (cur && !state.currentSongScored && state.lastStartSec !== null && state.matchPhase === 'main') {
+        state.matchQuestionCount += 1;
+        if (!cur.played) {
+          cur.played = true;
+          idbSaveSong(cur);
+        }
+        if (state.matchQuestionCount >= state.matchMaxQuestions) {
+          showToast(`🏁 총 ${state.matchMaxQuestions}문제 종료! 점수로 순위를 정산합니다!`, 'info');
+          finalizeMainPhase();
+          renderFull();
+          return;
+        }
+      } else if (cur && !cur.played) {
         cur.played = true;
         idbSaveSong(cur);
       }
@@ -902,6 +1120,7 @@
       state.currentSongId = next.id;
       state.lastStartSec = null;
       state.songAnswerRevealed = false;
+      state.currentSongScored = false;
       if (!next.url && next.source === 'itunes') {
         resolveOnlineSongPreview(next);
       }
@@ -1198,48 +1417,146 @@
         ? `${formatTimeMMSS(state.lastStartSec)} ~ ${formatTimeMMSS(state.lastStartSec + state.snippetSec)}`
         : '아직 재생 전';
 
+      const isSuddenDeath = state.matchPhase === 'sudden_death';
+      const isFinished = state.matchPhase === 'finished';
+      const activeTieIds = isSuddenDeath ? (state.matchBuckets[state.matchActiveBucketIdx] || []) : [];
+      const activeTieStartRank = isSuddenDeath
+        ? state.matchBuckets.slice(0, state.matchActiveBucketIdx).reduce((acc, b) => acc + b.length, 0) + 1
+        : 0;
+      const displayQuestionNum = Math.min(
+        state.matchMaxQuestions,
+        state.matchQuestionCount + (state.currentSongScored ? 0 : 1)
+      );
+
+      // 순위표용 정렬 목록
+      const finalRankedContestants = isFinished
+        ? state.matchBuckets.map((b) => state.matchContestants.find((c) => c.id === b[0])).filter(Boolean)
+        : [];
+
       return `
-        <div class="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col gap-3 overflow-hidden">
-          <!-- 상단 2010년 히트곡 불러오기 & MP3 업로드 바 -->
-          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-sideA/40 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <span class="px-3 py-1 rounded-full bg-sideA/20 border border-sideA text-pink-200 text-xs font-black">GAME #1</span>
-              <h1 class="text-lg sm:text-2xl font-black text-white">🎵 노래 <span class="text-gold">1~2초</span> 듣고 맞히기</h1>
-              <span class="px-2.5 py-1 rounded-xl bg-white/10 text-xs font-black text-sideB tabular-nums">
-                총 ${totalCount}곡 · 미출제 ${unplayedCount}곡
+        <div class="flex-1 min-h-0 w-full max-w-[1600px] mx-auto flex flex-col gap-2.5 overflow-hidden relative">
+          <!-- 상단 2010년 히트곡 불러오기 & 대결 컨트롤 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-sideA/40 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full bg-sideA/20 border border-sideA text-pink-200 text-[11px] font-black">GAME #1</span>
+              <h1 class="text-base sm:text-xl font-black text-white">🎵 노래 <span class="text-gold">1~2초</span> 맞히기</h1>
+              <span class="px-2.5 py-1 rounded-xl bg-gold/15 border border-gold/40 text-xs font-black text-gold tabular-nums">
+                ${isSuddenDeath ? `⚔️ 공동 ${activeTieStartRank}위 연장전` : `문제 ${displayQuestionNum} / ${state.matchMaxQuestions} · 목표 ${state.matchTargetScore}점`}
+              </span>
+              <span class="px-2.5 py-1 rounded-xl bg-white/10 text-[11px] font-black text-sideB tabular-nums">
+                보유 ${totalCount}곡 (미출제 ${unplayedCount})
               </span>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button onclick="window.__custom.load2010Hits()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-xs sm:text-sm shadow-lg glow-gold transition">
-                🔥 2010년 히트곡 30선 불러오기
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__custom.openContestantsModal()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-emerald font-black text-xs transition">
+                👥 대결 참가자 (${state.matchContestants.length}명)
               </button>
-              <label class="px-3.5 py-2 rounded-xl bg-sideA/25 hover:bg-sideA/35 border border-sideA/60 text-pink-100 font-black text-xs cursor-pointer transition">
-                📁 MP3 직접 업로드
+              <button onclick="window.__custom.load2010Hits()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-xs shadow-lg transition">
+                🔥 2010 히트곡 30선
+              </button>
+              <label class="px-3 py-1.5 rounded-xl bg-sideA/25 hover:bg-sideA/35 border border-sideA/60 text-pink-100 font-black text-xs cursor-pointer transition">
+                📁 MP3 업로드
                 <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple class="hidden" onchange="window.__custom.uploadMp3(this)" />
               </label>
-              <button onclick="window.__custom.openSongList()" class="px-3.5 py-2 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">
-                📜 곡 목록 · 검색 추가 (${totalCount})
+              <button onclick="window.__custom.openSongList()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">
+                📜 곡 목록 (${totalCount})
               </button>
             </div>
           </div>
 
+          <!-- 🏆 참가자(공동순위자) 실시간 점수판 & 방장 정답 인정 버튼 바 -->
+          <div class="shrink-0 neon-card rounded-2xl p-2.5 sm:p-3 border ${isSuddenDeath ? 'border-sideA glow-a' : 'border-gold/30'} space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div class="text-xs font-black ${isSuddenDeath ? 'text-pink-200 animate-pulse' : 'text-gold'}">
+                ${isSuddenDeath
+                  ? `⚔️ 공동 ${activeTieStartRank}위 서든데스 연장전!! 아래 대결자 중 먼저 맞힌 사람의 [정답!] 버튼을 누르세요!`
+                  : `👑 방장 컨트롤: 먼저 손들고 정답을 맞힌 참가자의 [🎉 정답! +1점] 버튼을 누르세요! (${state.matchTargetScore}점 선취 승리)`}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="window.__custom.toggleHostPeek()"
+                  class="px-3 py-1 rounded-lg font-black text-[11px] transition ${state.hostPeekAnswer ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-slate-200'}">
+                  ${state.hostPeekAnswer ? '🙈 방장 정답 숨기기' : '🔑 방장 정답 몰래 보기'}
+                </button>
+                ${state.matchHistory.length > 0 ? `
+                  <button onclick="window.__custom.undoMatchPoint()" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-black text-[11px] transition">
+                    ↩️ 직전 점수 취소
+                  </button>
+                ` : ''}
+                <button onclick="window.__custom.resetMatchScores()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 font-bold text-[11px] transition">
+                  🔄 점수 초기화
+                </button>
+              </div>
+            </div>
+
+            <!-- 방장 전용 정답 몰래 보기 바 (전체 공개 전 방장만 슬쩍 확인!) -->
+            ${(song && state.hostPeekAnswer && !state.songAnswerRevealed) ? `
+              <div class="px-3.5 py-1.5 rounded-xl bg-slate-950/95 border border-gold/50 flex items-center justify-between gap-2 text-xs">
+                <span class="font-black text-gold">🔑 [방장 전용 정답 확인] <span class="text-white text-sm ml-1.5">${escapeHtml(song.title)}</span></span>
+                <span class="text-[10px] text-slate-400">참가자가 정답을 말하면 아래 해당 참가자 버튼을 누르세요!</span>
+              </div>
+            ` : ''}
+
+            <!-- 참가자별 점수 카드 그리드 -->
+            <div class="grid gap-2" style="grid-template-columns: repeat(${Math.min(Math.max(2, state.matchContestants.length), 5)}, minmax(0, 1fr));">
+              ${state.matchContestants.map((c) => {
+                const status = getContestantStatusBadge(c.id);
+                const isLocked = !!status?.locked;
+                const isActiveTie = !!status?.activeTie;
+                const canScore = !!song && !state.currentSongScored && !isFinished && (state.matchPhase === 'main' || isActiveTie);
+                const pct = Math.min(100, Math.round((c.score / Math.max(1, state.matchTargetScore)) * 100));
+
+                return `
+                  <div class="rounded-2xl p-2.5 border-2 transition flex flex-col justify-between gap-1.5 ${isActiveTie ? 'bg-sideA/20 border-sideA glow-a' : (isLocked ? 'bg-slate-950/80 border-gold/60 opacity-85' : 'bg-slate-900/90 border-white/15')}">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.color}"></span>
+                        <span class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(c.name)}</span>
+                      </div>
+                      <span class="text-sm sm:text-lg font-black tabular-nums ${c.score >= state.matchTargetScore ? 'text-gold' : 'text-emerald'} shrink-0">
+                        ${c.score}<span class="text-[11px] text-slate-400 font-bold">/${state.matchTargetScore}</span>
+                      </span>
+                    </div>
+
+                    <!-- 7점 게이지 바 -->
+                    <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${c.color};"></div>
+                    </div>
+
+                    ${status ? `
+                      <div class="text-center text-[11px] font-black ${isLocked ? 'text-gold' : (isActiveTie ? 'text-pink-200' : 'text-slate-400')}">
+                        ${status.label}
+                      </div>
+                    ` : ''}
+
+                    ${!isLocked ? `
+                      <button type="button" onclick="window.__custom.awardContestant('${c.id}')" ${!canScore ? 'disabled' : ''}
+                        class="w-full py-1.5 rounded-xl font-black text-xs transition ${canScore ? (isActiveTie ? 'bg-gradient-to-r from-sideA to-gold text-bgDark hover:brightness-110 active:scale-95 shadow-lg' : 'bg-emerald hover:brightness-110 active:scale-95 text-bgDark shadow') : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
+                        ${isActiveTie ? '⚔️ 연장전 정답!!' : '🎉 정답! (+1)'}
+                      </button>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
           <!-- 중앙 메인 플레이어 영역 -->
-          <div class="flex-1 min-h-0 neon-card rounded-3xl p-4 sm:p-7 border-2 ${isPlaying ? 'border-sideB glow-b' : (state.songAnswerRevealed ? 'border-gold glow-gold' : 'border-white/15')} flex flex-col items-center justify-between gap-4 overflow-hidden">
+          <div class="flex-1 min-h-0 neon-card rounded-3xl p-4 sm:p-5 border-2 ${isPlaying ? 'border-sideB glow-b' : (state.songAnswerRevealed ? 'border-gold glow-gold' : 'border-white/15')} flex flex-col items-center justify-between gap-3 overflow-hidden">
 
             ${!song ? `
               <!-- 첫 진입 안내 화면 -->
-              <div class="my-auto text-center space-y-5 max-w-xl">
-                <div class="text-7xl">🎧</div>
-                <h2 class="text-2xl sm:text-4xl font-black text-white">노래를 불러오면 바로 시작됩니다!</h2>
-                <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+              <div class="my-auto text-center space-y-4 max-w-xl">
+                <div class="text-6xl">🎧</div>
+                <h2 class="text-2xl sm:text-3xl font-black text-white">노래를 불러오면 바로 대결이 시작됩니다!</h2>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
                   MP3 파일이 없어도 <b class="text-gold">2010년 대한민국 대표 히트곡 30선</b>의 실제 음원을<br/>
-                  바로 불러와 <b>랜덤 1초·2초 구간 듣기 게임</b>을 즐길 수 있습니다!
+                  바로 불러와 <b>7점 선취 노래 맞히기 승부</b>를 진행할 수 있습니다!
                 </p>
-                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button onclick="window.__custom.load2010Hits()" class="px-9 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-lg sm:text-xl shadow-2xl glow-gold transition">
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <button onclick="window.__custom.load2010Hits()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-2xl glow-gold transition">
                     🔥 2010년 히트곡 30선 바로 출제하기!
                   </button>
-                  <label class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border-2 border-sideB text-sideB font-black text-base cursor-pointer transition">
+                  <label class="px-5 py-3.5 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border-2 border-sideB text-sideB font-black text-sm cursor-pointer transition">
                     📁 내 MP3 파일 올리기
                     <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple class="hidden" onchange="window.__custom.uploadMp3(this)" />
                   </label>
@@ -1247,78 +1564,79 @@
               </div>
             ` : `
               <!-- 상단: 듣기 길이 선택 (1초 / 2초) & 다음 랜덤 곡 버튼 -->
-              <div class="w-full flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2 bg-slate-950/80 p-1.5 rounded-2xl border border-white/10">
+              <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 bg-slate-950/80 p-1 rounded-2xl border border-white/10">
                   <span class="text-xs font-black text-slate-400 px-2">듣기 길이:</span>
                   <button onclick="window.__custom.setSnippetSec(1)"
-                    class="px-5 py-2 rounded-xl font-black text-sm transition ${state.snippetSec === 1 ? 'bg-gold text-bgDark glow-gold' : 'text-slate-300 hover:bg-white/10'}">
+                    class="px-4 py-1.5 rounded-xl font-black text-xs sm:text-sm transition ${state.snippetSec === 1 ? 'bg-gold text-bgDark glow-gold' : 'text-slate-300 hover:bg-white/10'}">
                     ⚡ 1초 듣기
                   </button>
                   <button onclick="window.__custom.setSnippetSec(2)"
-                    class="px-5 py-2 rounded-xl font-black text-sm transition ${state.snippetSec === 2 ? 'bg-sideB text-bgDark glow-b' : 'text-slate-300 hover:bg-white/10'}">
+                    class="px-4 py-1.5 rounded-xl font-black text-xs sm:text-sm transition ${state.snippetSec === 2 ? 'bg-sideB text-bgDark glow-b' : 'text-slate-300 hover:bg-white/10'}">
                     🎵 2초 듣기
                   </button>
                 </div>
 
                 <div class="flex items-center gap-2">
                   <span class="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 text-xs font-black text-slate-300 tabular-nums">
-                    ${song.source === 'itunes' ? '🌐 2010 히트곡 음원' : '📁 업로드 MP3'} · 구간: <span class="text-sideB">${startLabel}</span>
+                    ${song.source === 'itunes' ? '🌐 2010 히트곡' : '📁 MP3'} · <span class="text-sideB">${startLabel}</span>
                   </span>
                   <button onclick="window.__custom.nextRandomSong()"
-                    class="px-5 py-2.5 rounded-xl bg-emerald hover:brightness-110 text-bgDark font-black text-xs sm:text-sm shadow-lg glow-emerald transition">
+                    class="px-5 py-2 rounded-xl ${state.currentSongScored ? 'bg-gold text-bgDark glow-gold animate-bounce' : 'bg-emerald text-bgDark glow-emerald'} hover:brightness-110 font-black text-xs sm:text-sm shadow-lg transition">
                     ⏭️ 다음 랜덤 곡 출제 →
                   </button>
                 </div>
               </div>
 
               <!-- 중앙: 네온 바이닐 레코드 & 이퀄라이저 + 정답 박스 -->
-              <div class="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-4">
+              <div class="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-3">
                 <div class="flex items-center justify-center gap-6 sm:gap-10">
-                  <div class="hidden sm:flex items-end gap-1.5 h-20">
+                  <div class="hidden sm:flex items-end gap-1.5 h-16">
                     ${[0.0, 0.14, 0.28, 0.08, 0.22].map((d, i) => `
-                      <div class="w-2.5 rounded-full bg-gradient-to-t from-sideA to-gold ${isPlaying ? 'eq-bar' : 'opacity-30'}"
+                      <div class="w-2 rounded-full bg-gradient-to-t from-sideA to-gold ${isPlaying ? 'eq-bar' : 'opacity-30'}"
                         style="height:${40 + (i % 3) * 20}%; animation-delay:${d}s;"></div>
                     `).join('')}
                   </div>
 
-                  <!-- 중앙 바이닐 LP 디스크 (정답 공개 시 앨범 재킷 표시!) -->
-                  <div class="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full bg-slate-950 border-4 ${isPlaying ? 'border-sideB glow-b vinyl-spinning' : 'border-gold/70'} flex items-center justify-center shadow-2xl overflow-hidden">
+                  <div class="relative w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-slate-950 border-4 ${isPlaying ? 'border-sideB glow-b vinyl-spinning' : 'border-gold/70'} flex items-center justify-center shadow-2xl overflow-hidden">
                     ${state.songAnswerRevealed && song.artwork ? `
                       <img src="${song.artwork}" class="w-full h-full object-cover" alt="album" />
                     ` : `
-                      <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/15 flex items-center justify-center">
-                        <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-sideA to-gold flex items-center justify-center text-2xl sm:text-3xl shadow-inner">
+                      <div class="w-16 h-16 sm:w-24 sm:h-24 rounded-full border border-white/15 flex items-center justify-center">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-sideA to-gold flex items-center justify-center text-xl sm:text-2xl shadow-inner">
                           ${state.isFetchingTrack ? '⏳' : (state.songAnswerRevealed ? '🎉' : (isPlaying ? '🎶' : '🎵'))}
                         </div>
                       </div>
                     `}
                   </div>
 
-                  <div class="hidden sm:flex items-end gap-1.5 h-20">
+                  <div class="hidden sm:flex items-end gap-1.5 h-16">
                     ${[0.22, 0.08, 0.28, 0.14, 0.0].map((d, i) => `
-                      <div class="w-2.5 rounded-full bg-gradient-to-t from-sideB to-emerald ${isPlaying ? 'eq-bar' : 'opacity-30'}"
+                      <div class="w-2 rounded-full bg-gradient-to-t from-sideB to-emerald ${isPlaying ? 'eq-bar' : 'opacity-30'}"
                         style="height:${40 + (i % 3) * 20}%; animation-delay:${d}s;"></div>
                     `).join('')}
                   </div>
                 </div>
 
                 <!-- 1초/2초 재생 진행 바 -->
-                <div class="w-full max-w-xl">
-                  <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-white/15">
+                <div class="w-full max-w-lg">
+                  <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-white/15">
                     <div id="snippet-progress-bar" class="h-full bg-gradient-to-r from-sideA via-gold to-sideB transition-all duration-75" style="width:${state.snippetProgress}%"></div>
                   </div>
                 </div>
 
                 <!-- 문제 / 정답 초대형 표시 박스 -->
-                <div class="w-full max-w-3xl rounded-3xl px-6 py-5 text-center border-2 ${state.songAnswerRevealed ? 'bg-gold/15 border-gold glow-gold animate-pop' : 'bg-slate-950/85 border-white/15'}">
+                <div class="w-full max-w-3xl rounded-3xl px-5 py-3.5 text-center border-2 ${state.songAnswerRevealed ? 'bg-gold/15 border-gold glow-gold animate-pop' : 'bg-slate-950/85 border-white/15'}">
                   ${state.songAnswerRevealed ? `
-                    <div class="text-xs font-black text-gold uppercase tracking-widest mb-1">🎉 ANSWER REVEALED</div>
-                    <div class="text-2xl sm:text-4xl lg:text-5xl font-black text-white break-keep leading-tight">
+                    <div class="text-[11px] font-black text-gold uppercase tracking-widest mb-0.5">🎉 ANSWER REVEALED</div>
+                    <div class="text-xl sm:text-3xl lg:text-4xl font-black text-white break-keep leading-tight">
                       ${escapeHtml(song.title)}
                     </div>
                   ` : `
-                    <div class="text-xs font-black text-sideB uppercase tracking-widest mb-1">❓ MYSTERY TRACK (${state.songs.findIndex((s) => s.id === song.id) + 1} / ${totalCount})</div>
-                    <div class="text-2xl sm:text-4xl font-black text-slate-200">
+                    <div class="text-[11px] font-black text-sideB uppercase tracking-widest mb-0.5">
+                      ${isSuddenDeath ? `⚔️ SUDDEN DEATH · 공동 ${activeTieStartRank}위 결정전` : `❓ QUESTION ${displayQuestionNum} / ${state.matchMaxQuestions}`}
+                    </div>
+                    <div class="text-xl sm:text-3xl font-black text-slate-200">
                       ${state.isFetchingTrack
                         ? '⏳ 음원을 불러오는 중입니다...'
                         : (isPlaying ? `🔊 집중해서 들으세요!! (${state.isPlayingFull ? '이어 듣기 중' : `${state.snippetSec}초 재생 중`})` : '버튼을 눌러 랜덤 구간을 들어보세요!')}
@@ -1327,45 +1645,128 @@
                 </div>
               </div>
 
-              <!-- 하단 핵심 조작 버튼 5종 -->
-              <div class="w-full flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-1">
+              <!-- 하단 핵심 조작 버튼 -->
+              <div class="w-full flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
                 ${state.lastStartSec === null ? `
                   <button onclick="window.__custom.playRandomSnippet()" ${state.isFetchingTrack ? 'disabled' : ''}
-                    class="px-9 sm:px-12 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-lg sm:text-2xl shadow-2xl glow-gold transition">
+                    class="px-8 sm:px-11 py-3.5 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
                     ${state.isFetchingTrack ? '⏳ 음원 불러오는 중...' : `▶️ 랜덤 ${state.snippetSec}초 듣기!`}
                   </button>
                 ` : `
                   <button onclick="window.__custom.replaySameSnippet()" ${state.isFetchingTrack ? 'disabled' : ''}
-                    class="px-7 py-4 rounded-2xl bg-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-xl glow-b transition">
+                    class="px-6 py-3.5 rounded-2xl bg-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-lg shadow-xl glow-b transition">
                     🔁 방금 구간 다시 듣기 (${state.snippetSec}초)
                   </button>
                   <button onclick="window.__custom.playOtherRandomSnippet()" ${state.isFetchingTrack ? 'disabled' : ''}
-                    class="px-7 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-xl glow-gold transition">
+                    class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-lg shadow-xl glow-gold transition">
                     🎲 다른 랜덤 구간 듣기 (${state.snippetSec}초)
                   </button>
                 `}
 
                 ${isPlaying ? `
                   <button onclick="window.__custom.stopAudio()"
-                    class="px-5 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-sm sm:text-base transition">
+                    class="px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-sm transition">
                     ⏹ 정지
                   </button>
                 ` : ''}
 
                 ${!state.songAnswerRevealed ? `
                   <button onclick="window.__custom.revealAnswer()"
-                    class="px-7 py-4 rounded-2xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-xl glow-emerald transition">
-                    👁️ 정답 공개!
+                    class="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-sm sm:text-base transition">
+                    👁️ 아무도 못 맞힘 (정답 공개)
                   </button>
                 ` : `
                   <button onclick="window.__custom.playFull()"
-                    class="px-6 py-4 rounded-2xl bg-gold/25 hover:bg-gold/35 border-2 border-gold text-gold font-black text-base sm:text-lg transition">
+                    class="px-6 py-3.5 rounded-2xl bg-gold/25 hover:bg-gold/35 border-2 border-gold text-gold font-black text-sm sm:text-base transition">
                     🎧 하이라이트 이어 듣기
                   </button>
                 `}
               </div>
             `}
           </div>
+
+          <!-- 🏆 최종 순위 확정 오버레이 팝업 -->
+          ${isFinished ? `
+            <div class="absolute inset-0 z-30 bg-bgDark/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+              <div class="animate-pop w-full max-w-2xl rounded-[34px] p-6 sm:p-8 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-4 border-gold glow-gold shadow-2xl text-center space-y-5">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold/20 border border-gold text-gold text-xs sm:text-sm font-black">
+                  🏆 SONG QUIZ FINAL RANKING · 최종 순위 확정!
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-black text-white">
+                  👑 <span class="text-gold">${escapeHtml(finalRankedContestants[0]?.name || '')}</span>님 최종 승리!!
+                </h2>
+
+                <div class="space-y-2 text-left max-h-[42vh] overflow-y-auto pr-1">
+                  ${finalRankedContestants.map((c, idx) => `
+                    <div class="flex items-center justify-between px-4 py-3 rounded-2xl border-2 ${idx === 0 ? 'bg-gold/20 border-gold' : 'bg-slate-900/90 border-white/15'}">
+                      <div class="flex items-center gap-3">
+                        <span class="w-9 text-center text-xl font-black ${idx === 0 ? 'text-gold' : 'text-slate-300'}">${idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}위`))}</span>
+                        <span class="text-lg sm:text-xl font-black text-white">${escapeHtml(c.name)}</span>
+                      </div>
+                      <span class="text-lg font-black tabular-nums ${idx === 0 ? 'text-gold' : 'text-emerald'}">${c.score}점</span>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <button onclick="window.__custom.resetMatchScores()" class="px-7 py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-emerald transition">
+                    🔄 같은 멤버로 다시 대결
+                  </button>
+                  <button onclick="window.__custom.openContestantsModal()" class="px-6 py-3.5 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">
+                    👥 새 멤버로 대결
+                  </button>
+                  <button onclick="window.__custom.goBoard()" class="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition">
+                    📋 10개 게임판으로
+                  </button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderContestantsModalBody() {
+      const body = document.getElementById('contestants-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="grid grid-cols-2 gap-3 bg-slate-900/80 p-3.5 rounded-2xl border border-white/10">
+          <div>
+            <label class="block text-[11px] font-black text-gold mb-1">🎯 승리 목표 점수 (기본 7점)</label>
+            <input id="cfg-target-score" type="number" min="1" max="30" value="${state.matchTargetScore}"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-black text-center text-sm focus:outline-none focus:border-gold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-black text-sideB mb-1">🎵 최대 문제 수 (기본 30문제)</label>
+            <input id="cfg-max-questions" type="number" min="5" max="100" value="${state.matchMaxQuestions}"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-black text-center text-sm focus:outline-none focus:border-sideB" />
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-300">대결에 참여할 공동 순위자를 선택하세요 (2명 이상)</span>
+            <span class="text-xs font-black text-emerald">선택됨: ${state.contestantModalSelection.length}명</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            ${state.cardNames.map((name) => {
+              const checked = state.contestantModalSelection.includes(name);
+              return `
+                <button type="button" onclick="window.__custom.toggleModalContestant('${escapeHtml(name)}')"
+                  class="px-3 py-2.5 rounded-xl border-2 font-black text-xs sm:text-sm text-left flex items-center justify-between transition ${checked ? 'bg-emerald/20 border-emerald text-white' : 'bg-slate-900/70 border-white/10 text-slate-400 hover:border-white/30'}">
+                  <span class="truncate">${escapeHtml(name)}</span>
+                  <span>${checked ? '✅' : '➕'}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="custom-contestant-name-input" maxlength="12" placeholder="목록에 없는 참가자 이름 직접 추가"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__custom.addCustomModalContestant(); }"
+            class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-gold" />
+          <button type="button" onclick="window.__custom.addCustomModalContestant()" class="px-4 py-2 rounded-xl bg-gold text-bgDark font-black text-xs shrink-0">➕ 추가</button>
         </div>
       `;
     }
@@ -1447,7 +1848,7 @@
       document.getElementById('close-board-editor-btn').onclick = () => closeModal('board-editor-modal');
       document.getElementById('board-editor-cancel-btn').onclick = () => closeModal('board-editor-modal');
       document.getElementById('close-song-list-btn').onclick = () => closeModal('song-list-modal');
-
+      document.getElementById('close-contestants-btn').onclick = () => closeModal('contestants-modal');
       document.getElementById('board-editor-reset-btn').onclick = () => {
         state.cardNames = [...DEFAULT_CARD_NAMES];
         state.gameTitles = DEFAULT_GAMES.map((g) => g.title);
@@ -1605,6 +2006,64 @@
       revealAnswer: revealCurrentSongAnswer,
       nextRandomSong: pickNextRandomSong,
 
+      // 🏆 7점 선취 / 3인 이상 차등 순위 / 서든데스 연장전 방장 컨트롤
+      awardContestant: awardPointToContestant,
+      undoMatchPoint: undoLastMatchPoint,
+      toggleHostPeek: () => {
+        state.hostPeekAnswer = !state.hostPeekAnswer;
+        sfx.pop();
+        renderFull();
+      },
+      resetMatchScores: () => {
+        const names = state.matchContestants.map((c) => c.name);
+        initDefaultMatchContestants(names.length >= 2 ? names : null);
+        state.songAnswerRevealed = false;
+        state.lastStartSec = null;
+        sfx.pop();
+        renderFull();
+        showToast(`🔄 점수가 초기화되었습니다! (${state.matchTargetScore}점 선취 대결 시작!)`, 'info');
+      },
+      openContestantsModal: () => {
+        state.contestantModalSelection = state.matchContestants.map((c) => c.name);
+        renderContestantsModalBody();
+        openModal('contestants-modal');
+      },
+      closeContestantsModal: () => closeModal('contestants-modal'),
+      toggleModalContestant: (name) => {
+        const idx = state.contestantModalSelection.indexOf(name);
+        if (idx === -1) state.contestantModalSelection.push(name);
+        else state.contestantModalSelection.splice(idx, 1);
+        sfx.pop();
+        renderContestantsModalBody();
+      },
+      addCustomModalContestant: () => {
+        const inp = document.getElementById('custom-contestant-name-input');
+        const val = (inp?.value || '').trim();
+        if (!val) return;
+        if (!state.contestantModalSelection.includes(val)) state.contestantModalSelection.push(val);
+        if (!state.cardNames.includes(val)) state.cardNames.push(val);
+        if (inp) inp.value = '';
+        sfx.pop();
+        renderContestantsModalBody();
+      },
+      applyContestantsAndReset: () => {
+        if (state.contestantModalSelection.length < 2) {
+          showToast('최소 2명 이상의 대결 참가자를 선택해 주세요!', 'warn');
+          return;
+        }
+        const tScore = Math.max(1, Math.min(30, Number(document.getElementById('cfg-target-score')?.value) || 7));
+        const mQuest = Math.max(5, Math.min(100, Number(document.getElementById('cfg-max-questions')?.value) || 30));
+        state.matchTargetScore = tScore;
+        state.matchMaxQuestions = mQuest;
+        initDefaultMatchContestants(state.contestantModalSelection);
+        state.songAnswerRevealed = false;
+        state.lastStartSec = null;
+        closeModal('contestants-modal');
+        sfx.open();
+        renderFull();
+        showToast(`🚀 ${state.matchContestants.length}명 대결 시작! (목표 ${tScore}점 · 최대 ${mQuest}문제)`, 'success');
+      },
+
       openSongList: () => {
         renderSongListModalBody();
         openModal('song-list-modal');
@@ -1679,6 +2138,7 @@
       if (qRoom) {
         await fetchRoomPlayerNames(qRoom, false);
       }
+      initDefaultMatchContestants(state.cardNames.slice(0, 3));
       if (qGame === 'song') {
         state.view = 'song_quiz';
       }
