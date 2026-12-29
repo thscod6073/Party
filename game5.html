@@ -2014,7 +2014,7 @@
     }
 
     // =========================================================================
-    // 10. Shared UI Renderers (Connection Badge, Rules, Cumulative Table, Editor)
+    // 10. Shared UI Renderers (Connection Badge, Rules, Cumulative Table)
     // =========================================================================
     function renderConnectionBadge() {
       return connectionMode === 'live'
@@ -2025,34 +2025,25 @@
     function renderRulesContentHtml() {
       return `
         <div class="space-y-4">
-          <div class="rounded-2xl p-5 bg-gradient-to-r from-emerald/15 via-slate-900 to-sideB/15 border border-emerald/35 text-center space-y-2">
-            <div class="text-3xl sm:text-4xl">🕺 ◀ 🪑 🪑 🪑 🪑 🪑 🪑 🪑 🪑 🪑</div>
-            <div class="text-sm sm:text-base font-black text-gold">대형 스크린을 등지고 9명이 앉고, 1명이 맨손으로 몸으로 설명하는 10분 무한 릴레이!</div>
-          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
             <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
-              <div class="text-xs font-black text-emerald mb-1">1단계 · 정답자 셀프 원터치 (설명자 맨손!)</div>
-              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">설명자는 폰 없이 대형 스크린의 제시어를 몸으로만 설명합니다! 앉아 있는 사람 중 정답을 맞힌 사람이 자기 폰의 <b>[🎉 내가 맞혔다!]</b> 버튼을 딱 1번 누릅니다.</p>
+              <div class="text-xs font-black text-emerald mb-1">1단계 · 10분 무한 릴레이 & 자리 순환</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">9명은 대형 스크린을 등지고 앉고, 1명(설명자)이 나와 몸으로 제시어를 설명합니다. 정답 또는 패스 시 <b>5초 카운트다운</b> 동안 자리를 한 칸씩 이동해 다음 사람이 설명합니다!</p>
             </div>
             <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
-              <div class="text-xs font-black text-gold mb-1">2단계 · 1분 턴 제한 & 패스 패널티 규칙 ⏱️</div>
+              <div class="text-xs font-black text-gold mb-1">2단계 · 정답자 셀프 원터치 (설명자 맨손!)</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">정답을 맞힌 사람이 자기 스마트폰의 <b>[🎉 내가 맞혔다!]</b> 버튼을 터치하면 <b>정답자 +2점 · 설명자 +1점</b>이 즉시 기록되고 자동으로 다음 사람에게 교대됩니다.</p>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
+              <div class="text-xs font-black text-sideA mb-1">3단계 · 1분(60초) 턴 제한 & 패스 규칙</div>
               <ul class="text-xs sm:text-sm text-slate-300 space-y-1">
-                <li>• 한 사람당 설명 제한 시간은 <b>딱 1분(60초)</b>입니다!</li>
-                <li>• <b>⏭️ 1분 내 수동 패스:</b> <span class="text-sideB font-black">패널티 없음 (0점)</span> · 다음 사람 교대</li>
-                <li>• <b>⏰ 1분 경과 자동 패스:</b> <span class="text-sideA font-black">설명자 -1점 패널티!</span> · 강제 교대</li>
+                <li>• <b>1분 이내 수동 패스:</b> 패널티 없음(0점) · 즉시 다음 사람 교대 & 새 제시어!</li>
+                <li>• <b>1분 시간 초과 자동 패스:</b> 설명자 <b class="text-sideA">-1점 패널티</b> & 즉시 교대!</li>
               </ul>
             </div>
             <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
-              <div class="text-xs font-black text-sideB mb-1">3단계 · 10분 릴레이 점수 & 5초 자리 교대</div>
-              <ul class="text-xs sm:text-sm text-slate-300 space-y-0.5">
-                <li>• <b>🎉 정답 맞힌 사람:</b> <span class="text-emerald font-black">+2점</span></li>
-                <li>• <b>🕺 몸으로 설명한 사람:</b> <span class="text-gold font-black">+1점</span></li>
-                <li>• 정답·패스 즉시 <b>5초 자리 교대 타임</b>으로 스포일러를 차단합니다!</li>
-              </ul>
-            </div>
-            <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10">
-              <div class="text-xs font-black text-sideA mb-1">4단계 · 특별 어워드 4종 (+3점) & 최종 우승 시상식</div>
-              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed"><b>🎭 천의 얼굴 · 👁️ 독심술사 · ⚡ 빛의 텔레파시 · 🙈 침묵의 연기자</b> 보너스(+3점) 합산 후 5개 게임 최종 우승자가 결정됩니다!</p>
+              <div class="text-xs font-black text-sideB mb-1">4단계 · 특별 어워드 4종 (+3점) & 꼴찌 벌칙</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed"><b>🎭 천의 얼굴 · 👁️ 독심술사 · ⚡ 빛의 텔레파시 · 🙈 침묵의 연기자</b> 시상 후 1~5번 최종 누적 순위 시상식과 <b>꼴찌 벌칙 슬롯머신</b>이 열립니다!</p>
             </div>
           </div>
         </div>
@@ -2767,119 +2758,119 @@
             <span class="px-3 py-1.5 rounded-xl ${isMaxed ? 'bg-sideA/25 border border-sideA text-pink-200' : 'bg-gold/15 border border-gold/40 text-gold'} text-xs font-black tabular-nums shrink-0">
               벌칙 ${n} / ${MAX_G5_PENALTIES}개
             </span>
-            <input id="g5-new-penalty-input" maxlength="40" placeholder="${isMaxed ? '최대 20개까지 모두 채워졌습니다!' : '벌칙 내용을 직접 입력 후 Enter (최대 20개까지 작성 가능)'}"
-              onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__g5.addG5Penalty(); }"
-              ${(isLockedEdit || isMaxed) ? 'disabled' : ''}
-              class="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideA disabled:opacity-50" />
-            <button onclick="window.__g5.addG5Penalty()" ${(isLockedEdit || isMaxed) ? 'disabled' : ''}
-              class="px-3.5 py-1.5 rounded-xl bg-sideA hover:brightness-110 disabled:opacity-40 text-white font-black text-xs shrink-0 transition">➕ 추가</button>
-            <button onclick="window.__g5.saveG5Penalties()" ${isLockedEdit ? 'disabled' : ''}
-              class="px-4 py-1.5 rounded-xl bg-emerald hover:brightness-110 disabled:opacity-40 text-bgDark font-black text-xs shrink-0 shadow-lg transition">💾 벌칙 저장</button>
-            <button onclick="window.__g5.resetG5Penalties()" ${isLockedEdit ? 'disabled' : ''}
-              class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold text-xs shrink-0 transition">🔄 기본 10개 복원</button>
-          </div>
-
-          <!-- 메인 벌칙 판: 모든 벌칙 박스가 100% 동일한 크기로 가운데 슬롯머신을 둥글게 감싸는 균일 그리드 -->
-          <div id="slot-arena" class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-4 border-2 border-gold/40 relative overflow-hidden">
-            <div class="w-full h-full grid gap-2.5 sm:gap-3.5"
-              style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rows}, minmax(0, 1fr));">
-
-              <!-- 바깥 둘레: 모든 벌칙 박스가 가로·세로 완전히 동일한 크기 + 둥근 버블 카드 형태 -->
-              ${list.map((txt, idx) => {
-                const pos = perimeterCells[idx];
-                if (!pos) return '';
-                const theme = cardThemes[idx % cardThemes.length];
-                const absorbedFade = !isIdle && state.slotPhase !== 'sucking' ? 'opacity-20 scale-95' : '';
-                return `
-                  <div class="penalty-card-item ${isIdle ? 'animate-float' : ''} relative w-full h-full rounded-[28px] px-4 py-3 bg-gradient-to-br ${theme} border-2 shadow-xl flex items-center justify-center text-center overflow-hidden transition-all ${absorbedFade}"
-                    style="grid-column: ${pos.c}; grid-row: ${pos.r}; animation-delay:${(idx % 5) * 0.25}s;">
-                    <span class="${textSizeClass} font-black text-white break-keep leading-snug tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">${escapeHtml(txt)}</span>
-                    ${isIdle ? `
-                      <button onclick="window.__g5.removeG5Penalty(${idx})" title="삭제"
-                        class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 hover:bg-sideA border border-white/25 text-[11px] font-black text-slate-200 hover:text-white flex items-center justify-center shadow-md transition">✕</button>
-                    ` : ''}
-                  </div>
-                `;
-              }).join('')}
-
-              <!-- 정중앙 슬롯머신 상자 -->
+              <!-- 정중앙 슬롯머신 상자 (평소 대기 · 흡수 · 회전 전용) -->
               <div class="flex items-center justify-center p-1"
                 style="grid-column: 2 / ${cols}; grid-row: 2 / ${rows};">
-                <div id="slot-machine-box" class="w-full h-full rounded-[32px] p-3.5 sm:p-5 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-4 ${isDone ? 'border-gold glow-gold' : (isDecide ? 'border-sideB glow-b' : (isBusy ? 'border-sideA glow-a' : 'border-gold/80'))} shadow-2xl flex flex-col items-center justify-center gap-2.5 text-center relative">
-                  <div class="flex items-center justify-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full ${isBusy || isDecide ? 'bg-sideA animate-ping' : 'bg-gold'}"></span>
+                <div id="slot-machine-box" class="w-full h-full rounded-[32px] p-3.5 sm:p-5 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-4 ${isBusy ? 'border-sideA glow-a' : 'border-gold/80'} shadow-2xl flex flex-col items-center justify-center gap-2.5 text-center relative">
+                  <div class="flex items-center justify-center gap-2 shrink-0">
+                    <span class="w-2.5 h-2.5 rounded-full ${isBusy ? 'bg-sideA animate-ping' : 'bg-gold'}"></span>
                     <span class="text-[11px] font-black tracking-widest text-gold uppercase">
                       ${state.slotAttempt === 2 ? 'FINAL REROLL · 2ND & LAST CHANCE' : 'ULTIMATE PENALTY SLOT MACHINE'}
                     </span>
-                    <span class="w-2.5 h-2.5 rounded-full ${isBusy || isDecide ? 'bg-sideB animate-ping' : 'bg-gold'}"></span>
+                    <span class="w-2.5 h-2.5 rounded-full ${isBusy ? 'bg-sideB animate-ping' : 'bg-gold'}"></span>
                   </div>
 
                   <!-- 슬롯 릴 표시창 -->
-                  <div class="w-full flex-1 min-h-[76px] rounded-2xl bg-black/90 border-2 ${isDone ? 'border-gold' : (isDecide ? 'border-sideB' : (isRevealSkipped ? 'border-sideA' : 'border-white/25'))} px-4 py-3 flex flex-col items-center justify-center gap-1.5 overflow-hidden shadow-inner">
-                    ${isDecide ? `
-                      <div class="animate-pop space-y-1.5">
-                        <div class="text-2xl sm:text-3xl font-black text-sideB">🔒 1차 벌칙이 정해졌습니다!</div>
-                        <div class="text-xs sm:text-base font-bold text-slate-200 break-keep">
-                          이 벌칙을 <b class="text-emerald">확정</b>하시겠습니까, 아니면 <b class="text-sideA">재추첨</b>하시겠습니까?<br/>
-                          <span class="text-gold text-xs sm:text-sm font-black">(⚠️ 재추첨은 단 한 번의 기회뿐이며, 2차 결과는 즉시 공개됩니다!)</span>
-                        </div>
-                      </div>
-                    ` : (isRevealSkipped ? `
-                      <div class="animate-pop space-y-1.5">
-                        <div class="text-xs sm:text-sm font-black text-pink-300">😱 방금 포기한 원래 1차 벌칙은...</div>
-                        <div class="text-xl sm:text-3xl font-black text-gold break-keep leading-snug">「 ${escapeHtml(state.slotSkippedPenalty)} 」</div>
-                        <div class="text-xs sm:text-sm font-black text-sideB animate-pulse pt-0.5">🔥 이 벌칙을 포기하고 마지막 2차 슬롯머신을 돌립니다!!</div>
-                      </div>
-                    ` : `
-                      <div id="slot-display-text" class="${isDone ? 'text-2xl sm:text-3xl lg:text-4xl text-gold animate-pop' : 'text-lg sm:text-2xl text-white'} font-black break-keep leading-snug">
-                        ${isDone ? `🎉 ${escapeHtml(state.slotWinnerPenalty)}` : escapeHtml(state.slotCurrentText)}
-                      </div>
-                    `)}
+                  <div class="w-full flex-1 min-h-[60px] rounded-2xl bg-black/90 border-2 ${isBusy ? 'border-sideA' : 'border-white/25'} px-4 py-2 flex items-center justify-center overflow-hidden shadow-inner">
+                    <div id="slot-display-text" class="text-lg sm:text-2xl lg:text-3xl text-white font-black break-keep leading-snug">
+                      ${escapeHtml(state.slotCurrentText)}
+                    </div>
                   </div>
 
-                  ${isDone && loser ? `
-                    <div class="animate-pop space-y-1">
-                      <div class="bg-sideA/25 border border-sideA rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-black text-pink-100">
-                        😭 ${escapeHtml(loser.name)}님의 최종 벌칙이 확정되었습니다!! ${state.slotAttempt === 2 ? '(2차 재추첨 최종 확정)' : '(1차 확정)'}
-                      </div>
-                      ${state.slotSkippedPenalty ? `
-                        <div class="text-[11px] sm:text-xs font-bold text-slate-400">
-                          (참고 · 아까 포기한 1차 벌칙: <span class="text-slate-200 line-through">${escapeHtml(state.slotSkippedPenalty)}</span>)
-                        </div>
-                      ` : ''}
-                    </div>
-                  ` : ''}
-
-                  <div class="shrink-0 flex flex-wrap items-center justify-center gap-2.5">
-                    ${isDecide ? `
-                      <button onclick="window.__g5.confirmFirstPenalty()"
-                        class="px-6 sm:px-8 py-3 rounded-2xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-lg shadow-xl glow-emerald transition">
-                        ✅ 이 벌칙 확정 & 공개!
-                      </button>
-                      <button onclick="window.__g5.rerollPenaltySlot()"
-                        class="px-6 sm:px-8 py-3 rounded-2xl bg-gradient-to-r from-sideA to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-lg shadow-xl glow-a transition">
-                        🎲 재추첨하기 (단 1번의 기회!)
-                      </button>
-                    ` : (isRevealSkipped ? `
-                      <button onclick="window.__g5.startSecondSlotNow()"
-                        class="px-7 py-2.5 rounded-2xl bg-sideA hover:brightness-110 text-white font-black text-sm sm:text-base shadow-xl glow-a transition">
-                        ⚡ 바로 2차 슬롯 돌리기!
-                      </button>
-                    ` : (isDone ? `
-                      <button onclick="window.__g5.resetSlotReady()" class="px-7 py-2.5 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
-                        🔄 처음부터 다시 뽑기
-                      </button>
-                    ` : `
-                      <button id="slot-spin-btn" onclick="window.__g5.spinPenaltySlot()" ${isBusy ? 'disabled' : ''}
-                        class="px-7 sm:px-10 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
-                        🎰 슬롯머신 작동!! (벌칙 추첨)
-                      </button>
-                    `))}
+                  <div class="shrink-0">
+                    <button id="slot-spin-btn" onclick="window.__g5.spinPenaltySlot()" ${isBusy ? 'disabled' : ''}
+                      class="px-7 sm:px-10 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
+                      🎰 슬롯머신 작동!! (벌칙 추첨)
+                    </button>
                   </div>
                 </div>
               </div>
 
             </div>
+
+            <!-- 1차 비공개 선택 / 포기한 벌칙 공개 / 최종 확정 전용 대형 팝업 박스 (글자 잘림 완전 차단!) -->
+            ${(isDecide || isRevealSkipped || isDone) ? `
+              <div class="absolute inset-0 z-30 bg-bgDark/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+                <div class="animate-pop w-full max-w-3xl rounded-[34px] p-6 sm:p-9 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-4 ${isDone ? 'border-gold glow-gold' : (isDecide ? 'border-sideB glow-b' : 'border-sideA glow-a')} shadow-2xl text-center space-y-5">
+
+                  ${isDecide ? `
+                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sideB/20 border border-sideB/60 text-sideB text-xs sm:text-sm font-black tracking-wider">
+                      🔒 SECRET PENALTY LOCKED · 1ST DRAW
+                    </div>
+                    <div class="text-3xl sm:text-5xl font-black text-white leading-tight">
+                      🔒 1차 벌칙이 정해졌습니다!
+                    </div>
+                    <p class="text-base sm:text-xl font-bold text-slate-200 leading-relaxed break-keep">
+                      이 벌칙을 <b class="text-emerald">확정</b>하시겠습니까, 아니면 <b class="text-sideA">재추첨</b>하시겠습니까?<br/>
+                      <span class="text-gold text-sm sm:text-lg font-black">⚠️ 재추첨은 단 한 번의 기회뿐이며, 2차 결과는 즉시 공개됩니다!</span>
+                    </p>
+                    <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-2">
+                      <button onclick="window.__g5.confirmFirstPenalty()"
+                        class="px-8 sm:px-10 py-4 rounded-2xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-lg sm:text-2xl shadow-xl glow-emerald transition">
+                        ✅ 이 벌칙 확정 & 공개!
+                      </button>
+                      <button onclick="window.__g5.rerollPenaltySlot()"
+                        class="px-8 sm:px-10 py-4 rounded-2xl bg-gradient-to-r from-sideA to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-lg sm:text-2xl shadow-xl glow-a transition">
+                        🎲 재추첨하기 (단 1번의 기회!)
+                      </button>
+                    </div>
+                  ` : (isRevealSkipped ? `
+                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sideA/25 border border-sideA text-pink-200 text-xs sm:text-sm font-black">
+                      😱 재추첨 선택! 포기한 1차 벌칙 공개
+                    </div>
+                    <div class="text-lg sm:text-2xl font-bold text-slate-300">원래 당첨되었던 1차 벌칙은 바로...</div>
+                    <div class="rounded-3xl bg-black/80 border-2 border-gold/70 px-6 py-6 sm:py-8">
+                      <div class="text-2xl sm:text-4xl lg:text-5xl font-black text-gold break-keep leading-snug">
+                        「 ${escapeHtml(state.slotSkippedPenalty)} 」
+                      </div>
+                    </div>
+                    <div class="text-base sm:text-xl font-black text-sideB animate-pulse">
+                      🔥 이 벌칙을 포기하고 마지막 2차 슬롯머신을 돌립니다!!
+                    </div>
+                    <div class="pt-1">
+                      <button onclick="window.__g5.startSecondSlotNow()"
+                        class="px-9 py-3.5 rounded-2xl bg-sideA hover:brightness-110 text-white font-black text-base sm:text-xl shadow-xl glow-a transition">
+                        ⚡ 바로 2차 슬롯 돌리기!
+                      </button>
+                    </div>
+                  ` : `
+                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold/20 border border-gold text-gold text-xs sm:text-sm font-black">
+                      🎉 FINAL PENALTY CONFIRMED · ${state.slotAttempt === 2 ? '2차 재추첨 최종 확정' : '1차 확정'}
+                    </div>
+                    ${loser ? `
+                      <div class="flex items-center justify-center gap-3">
+                        <img src="${loser.avatar}" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-sideA shadow-lg" />
+                        <div class="text-left">
+                          <div class="text-xs font-black text-pink-300">오늘의 꼴찌 최종 벌칙</div>
+                          <div class="text-xl sm:text-2xl font-black text-white">😭 ${escapeHtml(loser.name)}님 당첨!!</div>
+                        </div>
+                      </div>
+                    ` : ''}
+                    <div class="rounded-3xl bg-black/85 border-2 border-gold px-6 py-7 sm:py-9 shadow-inner">
+                      <div class="text-3xl sm:text-4xl lg:text-5xl font-black text-gold break-keep leading-snug">
+                        🎉 ${escapeHtml(state.slotWinnerPenalty)}
+                      </div>
+                    </div>
+                    ${state.slotSkippedPenalty ? `
+                      <div class="text-xs sm:text-sm font-bold text-slate-300">
+                        (참고 · 아까 포기한 1차 벌칙: <span class="text-slate-400 line-through">${escapeHtml(state.slotSkippedPenalty)}</span>)
+                      </div>
+                    ` : ''}
+                    <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                      <button onclick="window.__g5.resetSlotReady()"
+                        class="px-8 py-3.5 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-gold transition">
+                        🔄 처음부터 다시 뽑기
+                      </button>
+                      <button onclick="window.__g5.goHub()"
+                        class="px-7 py-3.5 rounded-2xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/60 text-emerald font-black text-base sm:text-lg transition">
+                        🏠 허브 대기실로
+                      </button>
+                    </div>
+                  `)}
+
+                </div>
+              </div>
+            ` : ''}
           </div>
         </div>
       `;
