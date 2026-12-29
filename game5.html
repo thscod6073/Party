@@ -327,85 +327,107 @@
     const LS_GEMINI_API_KEY = 'party2026_gemini_api_key'; // 3번 게임과 동일 키 공유
     const MAX_G5_PENALTIES = 20;
 
-    // 순위 결정전 10개 게임 (1번 = 노래 1~2초 듣고 맞히기 고정!)
-    const DEFAULT_TIEBREAK_GAMES = [
-      '🎵 노래 1~2초 듣고 맞히기',
-      '순위 결정전 게임 2',
-      '순위 결정전 게임 3',
-      '순위 결정전 게임 4',
-      '순위 결정전 게임 5',
-      '순위 결정전 게임 6',
-      '순위 결정전 게임 7',
-      '순위 결정전 게임 8',
-      '순위 결정전 게임 9',
-      '순위 결정전 게임 10',
+    // custom.html과 동일한 1~10번 고정 카드 이름 & 고정 미니게임 목록
+    const DEFAULT_CARD_NAMES = [
+      '지수', '채영', '정곤', '하림', '윤식',
+      '세리', '소례', '수빈', '유지', '민균'
     ];
 
-    const DEFAULT_G5_PENALTIES = [
-      '지금 바로 간식 쏘기',
-      '2027년 벙 한 번 열기',
-      '다음 연말 파티 때 사람들이 말하는 것으로 분장하기',
-      '여름 여행 진행하기',
-      '오늘 파티 뒷정리 하기',
-      '관악산 등산 후 인증샷 보내기',
-      '골든벙 열기 (골든벙 : 주최자가 다 쏘는 벙)',
-      '이 시간 이후로 오늘 파티에서 술 절대 마시지 않기',
-      '섹시 댄스 1분간 추기',
-      '2027년 연말 파티 준비 및 진행하기',
+    const DEFAULT_TIEBREAK_GAMES = [
+      '🎵 2010년대 노래 1~2초 듣고 맞히기',
+      '미니게임 2 (준비 중)',
+      '📺 애니메이션 캐릭터 보고 제목 맞히기',
+      '미니게임 4 (준비 중)',
+      '미니게임 5 (준비 중)',
+      '미니게임 6 (준비 중)',
+      '미니게임 7 (준비 중)',
+      '미니게임 8 (준비 중)',
+      '미니게임 9 (준비 중)',
+      '미니게임 10 (준비 중)',
     ];
+
+    function loadSavedTiebreakGames() {
+      let list = [...DEFAULT_TIEBREAK_GAMES];
+      try {
+        const raw = localStorage.getItem(LS_TIEBREAK_GAMES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length === 10) list = [...parsed];
+        }
+      } catch (_) {}
+      // 구버전 placeholder 문구 자동 업그레이드 (1번=노래, 3번=애니 고정)
+      if (!list[0] || /^미니게임 1|^순위 결정전 게임 1/i.test(list[0])) list[0] = DEFAULT_TIEBREAK_GAMES[0];
+      if (!list[2] || /^미니게임 3|^순위 결정전 게임 3/i.test(list[2])) list[2] = DEFAULT_TIEBREAK_GAMES[2];
+      return list;
+    }
+
+    function loadSavedCardNames() {
+      try {
+        const raw = localStorage.getItem(LS_CARD_NAMES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length === 10) return [...parsed];
+        }
+      } catch (_) {}
+      return [...DEFAULT_CARD_NAMES];
+    }
+
+    function isSongGameTitle(idx, title) {
+      return idx === 0 || /노래|음악|song/i.test(String(title || ''));
+    }
+
+    function isAnimeGameTitle(idx, title) {
+      return idx === 2 || /애니|캐릭터|anime/i.test(String(title || ''));
+    }
 
     const BOT_NAMES = ['민수', '지현', '태훈', '서연', '도윤', '하은', '준호', '유진', '승우', '채원'];
     const BOT_COLORS = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'];
 
-    // 5개 확정 카테고리 (사물 · 동물 · 직업 · 한국 속담 · 감정) 보통 난이도 100개 (AI 미사용 시 백업용)
+    // 기본 백업 제시어 100개 (5개 카테고리 × 20개 · 보통 난이도)
     const DEFAULT_G5_WORDS = [
-      // 📦 사물 (20개)
-      { cat: '📦 사물', word: '우산' }, { cat: '📦 사물', word: '선풍기' }, { cat: '📦 사물', word: '진공청소기' },
-      { cat: '📦 사물', word: '칫솔' }, { cat: '📦 사물', word: '가위' }, { cat: '📦 사물', word: '기타' },
-      { cat: '📦 사물', word: '카메라' }, { cat: '📦 사물', word: '헤어드라이어' }, { cat: '📦 사물', word: '엘리베이터' },
-      { cat: '📦 사물', word: '세탁기' }, { cat: '📦 사물', word: '자전거' }, { cat: '📦 사물', word: '망원경' },
-      { cat: '📦 사물', word: '손톱깎이' }, { cat: '📦 사물', word: '텀블러' }, { cat: '📦 사물', word: '프라이팬' },
-      { cat: '📦 사물', word: '체중계' }, { cat: '📦 사물', word: '알람시계' }, { cat: '📦 사물', word: '에스컬레이터' },
-      { cat: '📦 사물', word: '아령' }, { cat: '📦 사물', word: '돋보기' },
+      // 📦 사물 (20)
+      { cat: '📦 사물', word: '진공청소기' }, { cat: '📦 사물', word: '칫솔' }, { cat: '📦 사물', word: '우산' }, { cat: '📦 사물', word: '스마트폰' },
+      { cat: '📦 사물', word: '드라이기' }, { cat: '📦 사물', word: '선풍기' }, { cat: '📦 사물', word: '전자레인지' }, { cat: '📦 사물', word: '자전거' },
+      { cat: '📦 사물', word: '카메라' }, { cat: '📦 사물', word: '안경' }, { cat: '📦 사물', word: '가위' }, { cat: '📦 사물', word: '다리미' },
+      { cat: '📦 사물', word: '줄넘기' }, { cat: '📦 사물', word: '이어폰' }, { cat: '📦 사물', word: '손톱깎이' }, { cat: '📦 사물', word: '망원경' },
+      { cat: '📦 사물', word: '엘리베이터' }, { cat: '📦 사물', word: '체중계' }, { cat: '📦 사물', word: '커피머신' }, { cat: '📦 사물', word: '세탁기' },
+      // 🐾 동물 (20)
+      { cat: '🐾 동물', word: '캥거루' }, { cat: '🐾 동물', word: '펭귄' }, { cat: '🐾 동물', word: '기린' }, { cat: '🐾 동물', word: '원숭이' },
+      { cat: '🐾 동물', word: '코끼리' }, { cat: '🐾 동물', word: '나무늘보' }, { cat: '🐾 동물', word: '문어' }, { cat: '🐾 동물', word: '개구리' },
+      { cat: '🐾 동물', word: '독수리' }, { cat: '🐾 동물', word: '고릴라' }, { cat: '🐾 동물', word: '뱀' }, { cat: '🐾 동물', word: '카멜레온' },
+      { cat: '🐾 동물', word: '타조' }, { cat: '🐾 동물', word: '게 (꽃게)' }, { cat: '🐾 동물', word: '치타' }, { cat: '🐾 동물', word: '박쥐' },
+      { cat: '🐾 동물', word: '부엉이' }, { cat: '🐾 동물', word: '돌고래' }, { cat: '🐾 동물', word: '미어캣' }, { cat: '🐾 동물', word: '다람쥐' },
+      // 💼 직업 (20)
+      { cat: '💼 직업', word: '소방관' }, { cat: '💼 직업', word: '요리사' }, { cat: '💼 직업', word: '지휘자' }, { cat: '💼 직업', word: '미용사' },
+      { cat: '💼 직업', word: '마술사' }, { cat: '💼 직업', word: '사진작가' }, { cat: '💼 직업', word: '치과의사' }, { cat: '💼 직업', word: '교통경찰' },
+      { cat: '💼 직업', word: '바리스타' }, { cat: '💼 직업', word: '택배기사' }, { cat: '💼 직업', word: '권투선수' }, { cat: '💼 직업', word: '피겨스케이팅 선수' },
+      { cat: '💼 직업', word: '양궁선수' }, { cat: '💼 직업', word: '야구 투수' }, { cat: '💼 직업', word: '웨이터' }, { cat: '💼 직업', word: '스튜어디스' },
+      { cat: '💼 직업', word: '농부' }, { cat: '💼 직업', word: '낚시꾼' }, { cat: '💼 직업', word: '발레리나' }, { cat: '💼 직업', word: 'DJ (디제이)' },
+      // 📜 한국 속담 (20)
+      { cat: '📜 한국 속담', word: '소 잃고 외양간 고친다' }, { cat: '📜 한국 속담', word: '그림의 떡' }, { cat: '📜 한국 속담', word: '우물 안 개구리' }, { cat: '📜 한국 속담', word: '누워서 떡 먹기' },
+      { cat: '📜 한국 속담', word: '원숭이도 나무에서 떨어진다' }, { cat: '📜 한국 속담', word: '고래 싸움에 새우 등 터진다' }, { cat: '📜 한국 속담', word: '발 없는 말이 천 리 간다' }, { cat: '📜 한국 속담', word: '낮말은 새가 듣고 밤말은 쥐가 듣는다' },
+      { cat: '📜 한국 속담', word: '호랑이도 제 말 하면 온다' }, { cat: '📜 한국 속담', word: '꿩 대신 닭' }, { cat: '📜 한국 속담', word: '가는 날이 장날' }, { cat: '📜 한국 속담', word: '개구리 올챙이 적 생각 못한다' },
+      { cat: '📜 한국 속담', word: '닭 쫓던 개 지붕 쳐다본다' }, { cat: '📜 한국 속담', word: '도둑이 제 발 저린다' }, { cat: '📜 한국 속담', word: '뛰는 놈 위에 나는 놈 있다' }, { cat: '📜 한국 속담', word: '배보다 배꼽이 더 크다' },
+      { cat: '📜 한국 속담', word: '식은 죽 먹기' }, { cat: '📜 한국 속담', word: '콩 심은 데 콩 나고 팥 심은 데 팥 난다' }, { cat: '📜 한국 속담', word: '하늘의 별 따기' }, { cat: '📜 한국 속담', word: '윗물이 맑아야 아랫물이 맑다' },
+      // 😄 감정 (20)
+      { cat: '😄 감정', word: '억울함' }, { cat: '😄 감정', word: '부끄러움' }, { cat: '😄 감정', word: '놀람' }, { cat: '😄 감정', word: '짜증' },
+      { cat: '😄 감정', word: '질투' }, { cat: '😄 감정', word: '설렘' }, { cat: '😄 감정', word: '뿌듯함' }, { cat: '😄 감정', word: '어이없음' },
+      { cat: '😄 감정', word: '무서움' }, { cat: '😄 감정', word: '간절함' }, { cat: '😄 감정', word: '허무함' }, { cat: '😄 감정', word: '졸림' },
+      { cat: '😄 감정', word: '당황스러움' }, { cat: '😄 감정', word: '감동' }, { cat: '😄 감정', word: '의심' }, { cat: '😄 감정', word: '안도감' },
+      { cat: '😄 감정', word: '초조함' }, { cat: '😄 감정', word: '통쾌함' }, { cat: '😄 감정', word: '서운함' }, { cat: '😄 감정', word: '행복함' },
+    ];
 
-      // 🐾 동물 (20개)
-      { cat: '🐾 동물', word: '캥거루' }, { cat: '🐾 동물', word: '펭귄' }, { cat: '🐾 동물', word: '나무늘보' },
-      { cat: '🐾 동물', word: '기린' }, { cat: '🐾 동물', word: '문어' }, { cat: '🐾 동물', word: '카멜레온' },
-      { cat: '🐾 동물', word: '고릴라' }, { cat: '🐾 동물', word: '코끼리' }, { cat: '🐾 동물', word: '플라밍고' },
-      { cat: '🐾 동물', word: '미어캣' }, { cat: '🐾 동물', word: '타조' }, { cat: '🐾 동물', word: '개구리' },
-      { cat: '🐾 동물', word: '악어' }, { cat: '🐾 동물', word: '다람쥐' }, { cat: '🐾 동물', word: '공작새' },
-      { cat: '🐾 동물', word: '물개' }, { cat: '🐾 동물', word: '원숭이' }, { cat: '🐾 동물', word: '상어' },
-      { cat: '🐾 동물', word: '독수리' }, { cat: '🐾 동물', word: '거북이' },
-
-      // 💼 직업 (20개)
-      { cat: '💼 직업', word: '소방관' }, { cat: '💼 직업', word: '오케스트라 지휘자' }, { cat: '💼 직업', word: '마술사' },
-      { cat: '💼 직업', word: '치과의사' }, { cat: '💼 직업', word: '바리스타' }, { cat: '💼 직업', word: '미용사' },
-      { cat: '💼 직업', word: '클럽 DJ' }, { cat: '💼 직업', word: '교통경찰' }, { cat: '💼 직업', word: '우주비행사' },
-      { cat: '💼 직업', word: '요가 강사' }, { cat: '💼 직업', word: '요리사' }, { cat: '💼 직업', word: '사진작가' },
-      { cat: '💼 직업', word: '파일럿' }, { cat: '💼 직업', word: '경호원' }, { cat: '💼 직업', word: '화가' },
-      { cat: '💼 직업', word: '승무원' }, { cat: '💼 직업', word: '택배기사' }, { cat: '💼 직업', word: '피아니스트' },
-      { cat: '💼 직업', word: '잠수부' }, { cat: '💼 직업', word: '카레이서' },
-
-      // 📜 한국 속담 (20개)
-      { cat: '📜 한국 속담', word: '원숭이도 나무에서 떨어진다' }, { cat: '📜 한국 속담', word: '가는 말이 고와야 오는 말이 곱다' },
-      { cat: '📜 한국 속담', word: '소 잃고 외양간 고친다' }, { cat: '📜 한국 속담', word: '낮말은 새가 듣고 밤말은 쥐가 듣는다' },
-      { cat: '📜 한국 속담', word: '뛰는 놈 위에 나는 놈 있다' }, { cat: '📜 한국 속담', word: '우물 안 개구리' },
-      { cat: '📜 한국 속담', word: '개구리 올챙이 적 생각 못 한다' }, { cat: '📜 한국 속담', word: '그림의 떡' },
-      { cat: '📜 한국 속담', word: '바늘 도둑이 소 도둑 된다' }, { cat: '📜 한국 속담', word: '고래 싸움에 새우 등 터진다' },
-      { cat: '📜 한국 속담', word: '꿩 대신 닭' }, { cat: '📜 한국 속담', word: '돌다리도 두들겨 보고 건너라' },
-      { cat: '📜 한국 속담', word: '식은 죽 먹기' }, { cat: '📜 한국 속담', word: '벼는 익을수록 고개를 숙인다' },
-      { cat: '📜 한국 속담', word: '호랑이도 제 말 하면 온다' }, { cat: '📜 한국 속담', word: '누워서 떡 먹기' },
-      { cat: '📜 한국 속담', word: '하늘의 별 따기' }, { cat: '📜 한국 속담', word: '발 없는 말이 천 리 간다' },
-      { cat: '📜 한국 속담', word: '눈 가리고 아웅' }, { cat: '📜 한국 속담', word: '세 살 버릇 여든까지 간다' },
-
-      // 😄 감정 (20개)
-      { cat: '😄 감정', word: '억울함' }, { cat: '😄 감정', word: '질투' }, { cat: '😄 감정', word: '설렘' },
-      { cat: '😄 감정', word: '당황' }, { cat: '😄 감정', word: '뿌듯함' }, { cat: '😄 감정', word: '지루함' },
-      { cat: '😄 감정', word: '황당함' }, { cat: '😄 감정', word: '후회' }, { cat: '😄 감정', word: '안도감' },
-      { cat: '😄 감정', word: '긴장' }, { cat: '😄 감정', word: '감동' }, { cat: '😄 감정', word: '분노' },
-      { cat: '😄 감정', word: '부끄러움' }, { cat: '😄 감정', word: '서운함' }, { cat: '😄 감정', word: '짜증' },
-      { cat: '😄 감정', word: '외로움' }, { cat: '😄 감정', word: '기대감' }, { cat: '😄 감정', word: '공포' },
-      { cat: '😄 감정', word: '허탈함' }, { cat: '😄 감정', word: '민망함' },
+    const DEFAULT_G5_PENALTIES = [
+      '🍻 오늘 술자리 끝날 때까지 잔 채우기 담당',
+      '☕ 다음 모임 전원 커피 쏘기',
+      '🎤 즉석에서 트로트 1절 완창하기',
+      '📸 엽기 표정 셀카 찍어서 단톡방 프로필 24시간',
+      '💃 최신 아이돌 댄스 15초 막춤 추기',
+      '🙏 1등에게 90도 폴더 인사하며 칭찬 3가지 하기',
+      '🍋 레몬 원액(또는 가장 쓴 술) 한 잔 원샷',
+      '🧹 오늘 파티 뒷정리 총대 메기',
+      '💌 모두에게 새해 덕담 진심 버전 1분 연설',
+      '🎉 기적의 꼴찌 벌칙 면제권! (대신 전원에게 하트 발사)',
     ];
 
     // =========================================================================
@@ -421,35 +443,25 @@
       unsubRoom: null,
       unsubPlayers: null,
 
-      // 대기실 & AI 블라인드 출제 상태
+      customQueueOrder: [],
       hostJoinAvatarTemp: '',
       playerJoinAvatarTemp: '',
-      customQueueOrder: [], // 대기실에서 방장이 조정한 자리 순서
-      useAiBlindMode: true, // AI 실시간 블라인드 출제 (방장도 제시어 모름!)
-      aiGenerating: false,  // 게임 시작 시 실시간 생성 로딩 상태
-      botAutoSim: false,    // 봇 혼자 테스트 자동 시뮬레이션 토글
-
-      // UI & 정산 상태
+      useAiBlindMode: true,
+      aiGenerating: false,
       actionBusy: false,
+      botAutoSim: false,
+
       settleShowAwards: false,
       settleStage: 'g5_result', // 'g5_result' | 'grand_race' | 'tiebreaker' | 'podium' | 'penalty'
-      grandRaceStep: 0,         // 0:출발 | 1:G1 | 2:G2 | 3:G3 | 4:G4 | 5:G5 | 6:어워드·보너스(최종)
-      grandRaceAutoPlaying: false,
-      grandRaceTimer: null,
+      grandRaceStep: 0,
       grandRacePrevRanks: {},
       grandRacePrevScores: {},
+      grandRaceAutoPlaying: false,
+      grandRaceTimer: null,
+
       // ⚔️ 공동 순위 결정전 상태
-      tiebreakGames: (() => {
-        try {
-          const raw = localStorage.getItem(LS_TIEBREAK_GAMES);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length === 10) return parsed;
-          }
-        } catch (_) {}
-        return [...DEFAULT_TIEBREAK_GAMES];
-      })(),
-      tiebreakCards: [],          // [{ idx, name, avatar, gameTitle, used }]
+      tiebreakGames: loadSavedTiebreakGames(),
+      tiebreakCards: [],          // [{ idx, name, gameTitle, used }]
       tiebreakResolvedOrder: {},  // { [scoreKey]: [winnerId, ..., loserId] }
       tiebreakSelectedCardIdx: -1,
       tiebreakRankDraft: [],      // 3명 이상 동점일 때 1등부터 클릭한 순서
@@ -893,32 +905,53 @@
     }
 
     function initTiebreakBoard(forceReset = false) {
-      if (!forceReset && state.tiebreakCards.length === 10) return;
-      const players = getPlayersList();
-      let savedCardNames = [];
-      try {
-        const raw = localStorage.getItem(LS_CARD_NAMES);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length === 10) savedCardNames = parsed;
-        }
-      } catch (_) {}
+      const latestNames = loadSavedCardNames();
+      const latestGames = loadSavedTiebreakGames();
+      state.tiebreakGames = latestGames;
 
-      // 1번 카드 -> 1번 게임(노래 맞히기), 2번 카드 -> 2번 게임 ... 1:1 고정 매칭 (랜덤 섞기 제거)
+      if (!forceReset && state.tiebreakCards.length === 10) {
+        // custom.html에서 수정한 이름·게임이 있으면 사용 상태(used)는 유지하면서 최신값 동기화
+        state.tiebreakCards = state.tiebreakCards.map((c, idx) => ({
+          ...c,
+          name: latestNames[idx] || DEFAULT_CARD_NAMES[idx],
+          gameTitle: latestGames[idx] || DEFAULT_TIEBREAK_GAMES[idx],
+        }));
+        return;
+      }
+
+      // custom.html과 100% 동일한 1~10번 이름 카드 & 1:1 고정 미니게임 매칭!
       const cards = [];
       for (let idx = 0; idx < 10; idx++) {
-        const p = players[idx];
         cards.push({
           idx,
-          name: savedCardNames[idx] || (p ? p.name : `히든 카드 ${idx + 1}`),
-          avatar: p ? p.avatar : makeInitialAvatar(`#${idx + 1}`, BOT_COLORS[idx % BOT_COLORS.length]),
-          gameTitle: state.tiebreakGames[idx] || DEFAULT_TIEBREAK_GAMES[idx] || `순위 결정전 게임 ${idx + 1}`,
+          name: latestNames[idx] || DEFAULT_CARD_NAMES[idx],
+          gameTitle: latestGames[idx] || DEFAULT_TIEBREAK_GAMES[idx],
           used: false,
         });
       }
       state.tiebreakCards = cards;
       state.tiebreakSelectedCardIdx = -1;
       state.tiebreakRankDraft = [];
+    }
+
+    // ⚔️ 공동 순위 결정전 실제 게임(custom.html) 새 탭 실행 + 동점자 자동 세팅 & 폰 부저 자동 연결!
+    function launchCustomTiebreakGame(gameParam = '') {
+      const grp = getNextTieGroup();
+      const qs = [];
+      if (state.roomCode) qs.push(`room=${encodeURIComponent(state.roomCode)}`);
+      if (gameParam) qs.push(`game=${encodeURIComponent(gameParam)}`);
+      if (grp && grp.members.length >= 2) {
+        qs.push(`contestants=${encodeURIComponent(grp.members.map((m) => m.name).join(','))}`);
+      }
+      qs.push('from=game5');
+      const url = `custom.html?${qs.join('&')}`;
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 새 탭 열기가 제한됩니다. 배포된 GitHub/Vercel에서 custom.html이 자동 실행됩니다!', 'info');
+        return;
+      }
+      window.open(url, '_blank');
+      sfx.go();
+      showToast('⚔️ 미니게임판(custom.html)이 열렸습니다! 대결 후 이 화면에서 승자를 눌러 순위를 확정하세요.', 'success');
     }
 
     function enterTiebreakOrPodium() {
@@ -1226,6 +1259,30 @@
       const prevSub = state.room?.g5?.subPhase;
       const nextSub = newRoom?.g5?.subPhase;
       state.room = newRoom;
+
+      // [참가자 스마트폰 자동 연동] 방장이 순위결정전(custom.html)·복불복·허브 대기실로 이동하면 참가자 폰도 자동 이동!
+      if (state.role === 'player' && window.location.protocol !== 'blob:') {
+        const rc = encodeURIComponent(state.roomCode || '');
+        const pid = encodeURIComponent(state.playerId || '');
+        const myName = encodeURIComponent(state.players[state.playerId]?.name || '');
+        if (newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
+          window.location.href = `custom.html?mode=buzzer&from=game5&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${pid}&name=${myName}`;
+          return;
+        }
+        if (newRoom.luckSession?.active) {
+          window.location.href = `luck.html?mode=player&room=${rc}&pid=${pid}&name=${myName}`;
+          return;
+        }
+        const ph = String(newRoom.phase || '');
+        if (ph === 'lobby' || ph === 'intro' || ph === 'prompt' || ph === 'betting' || ph.startsWith('g2_') || ph.startsWith('g3_')) {
+          window.location.href = `index.html?room=${rc}&role=player&pid=${pid}`;
+          return;
+        }
+        if (ph.startsWith('g4_')) {
+          window.location.href = `game4.html?room=${rc}&role=player&pid=${pid}`;
+          return;
+        }
+      }
 
       // Firestore 방에 저장된 벌칙 목록이 있으면 자동 동기화
       if (Array.isArray(newRoom?.g5Penalties) && newRoom.g5Penalties.length >= 2) {
@@ -2068,12 +2125,23 @@
         showToast('프리뷰 환경에서는 허브 페이지 이동이 제한됩니다. GitHub/Vercel 배포 환경에서 자동 이동됩니다!', 'info');
         return;
       }
-      window.location.href = 'index.html';
+      const rc = encodeURIComponent(state.roomCode || '');
+      if (state.role === 'host' && rc) {
+        setTimeout(() => {
+          window.location.href = `index.html?room=${rc}&role=host`;
+        }, 320);
+      } else if (state.role === 'player' && rc && state.playerId) {
+        window.location.href = `index.html?room=${rc}&role=player&pid=${encodeURIComponent(state.playerId)}`;
+      } else {
+        window.location.href = 'index.html';
+      }
     }
 
     function leaveToLanding() {
       cleanupSubscriptions();
       state.botAutoSim = false;
+      stopGrandRaceAuto();
+      if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
       state.role = 'landing';
       state.roomCode = '';
       state.room = null;
@@ -2082,28 +2150,6 @@
       renderFull();
     }
 
-    // 봇 테스트용 원클릭 시뮬레이션
-    function simulateRandomBotCorrect() {
-      const g5 = state.room?.g5;
-      if (!g5 || g5.subPhase !== 'playing' || g5.isPaused) return;
-      const queue = g5.queue || [];
-      const actorId = queue[g5.actorIdx % queue.length];
-      const candidates = getPlayersList().filter((p) => p.id !== actorId);
-      if (!candidates.length) return;
-      const pick = candidates[Math.floor(Math.random() * candidates.length)];
-      triggerCorrectClaim(pick.id);
-    }
-
-    function toggleBotAutoSim() {
-      state.botAutoSim = !state.botAutoSim;
-      sfx.pop();
-      renderFull();
-      showToast(state.botAutoSim ? '🤖 봇 자동 릴레이 테스트 ON (3~6초마다 자동 정답/패스)' : '🤖 봇 자동 릴레이 테스트 OFF', 'info');
-    }
-
-    // =========================================================================
-    // 9. Player Join & Host-as-Player Profile
-    // =========================================================================
     async function playerJoinRoom() {
       const code = (document.getElementById('join-room-code')?.value || '').trim().toUpperCase();
       const name = (document.getElementById('join-player-name')?.value || '').trim();
@@ -2144,13 +2190,33 @@
         state.roomCode = code;
         state.playerId = pid;
         state.room = rData;
-        localStorage.setItem(LS_PLAYER_SESSION, JSON.stringify({ roomCode: code, playerId: pid }));
+        try { localStorage.setItem(LS_PLAYER_SESSION, JSON.stringify({ roomCode: code, playerId: pid })); } catch (_) {}
         attachRoomListeners(code);
         sfx.correct();
         showToast(`🕺 ${name}님, 방 [${code}] 입장 완료!`, 'success');
       } catch (err) {
         markLocalFallback(err);
       }
+    }
+
+    function simulateRandomBotCorrect() {
+      const g5 = state.room?.g5;
+      if (!g5 || g5.subPhase !== 'playing' || g5.isPaused) return;
+      const queue = g5.queue || [];
+      if (queue.length < 2) return;
+      const curActorId = queue[g5.actorIdx % queue.length];
+      const bots = getPlayersList().filter((p) => p.isBot && p.id !== curActorId);
+      const candidates = bots.length ? bots : getPlayersList().filter((p) => p.id !== curActorId);
+      if (!candidates.length) return;
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      triggerCorrectClaim(pick.id);
+    }
+
+    function toggleBotAutoSim() {
+      state.botAutoSim = !state.botAutoSim;
+      sfx.pop();
+      renderFull();
+      showToast(state.botAutoSim ? '🤖 봇 자동 정답 시뮬레이션 ON!' : '🤖 봇 자동 시뮬레이션 OFF', 'info');
     }
 
     function openHostJoinModal() {
@@ -2343,7 +2409,8 @@
     // =========================================================================
     function renderLanding() {
       const urlRoom = new URLSearchParams(window.location.search).get('room') || '';
-      const savedHostRoom = localStorage.getItem(LS_HOST_ROOM) || '';
+      let savedHostRoom = '';
+      try { savedHostRoom = localStorage.getItem(LS_HOST_ROOM) || ''; } catch (_) {}
       return `
         <div class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
           <div class="w-full max-w-4xl space-y-6">
@@ -2849,6 +2916,7 @@
         'from-emerald-500/20 via-slate-900/95 to-slate-950 border-emerald/70 hover:border-emerald',
         'from-purple-500/20 via-slate-900/95 to-slate-950 border-purple-400/70 hover:border-purple-400',
       ];
+      const badgeCols = ['bg-sideA text-white', 'bg-sideB text-bgDark', 'bg-gold text-bgDark', 'bg-emerald text-bgDark', 'bg-purple-400 text-bgDark'];
 
       return `
         <div class="stage-enter flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
@@ -2858,6 +2926,7 @@
               <div>
                 <div class="flex items-center gap-2">
                   <span class="px-2.5 py-0.5 rounded-full bg-sideA text-white text-[10px] font-black tracking-wider">TIE-BREAKER · 남은 동점 ${allUnresolved.length}곳</span>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald/20 border border-emerald/45 text-emerald text-[10px] font-black">📌 1:1 고정 매칭</span>
                   <span class="text-xs font-black text-gold">총점 ${grp.score}점 동률!</span>
                 </div>
                 <h1 class="text-lg sm:text-2xl font-black text-white mt-0.5">
@@ -2877,117 +2946,136 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button onclick="window.__g5.launchCustomTiebreak('')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-gold text-bgDark text-xs font-black shadow-lg hover:brightness-110 transition">⚔️ 미니게임판 열기 ↗</button>
               <button onclick="window.__g5.openTiebreakEditor()" class="px-3 py-2 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">✎ 10개 게임 편집</button>
-              <button onclick="window.__g5.reshuffleTiebreak()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">🔀 판 다시 섞기</button>
               <button onclick="window.__g5.goSettleStage('grand_race')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">← 레이스로</button>
             </div>
           </div>
 
           <!-- 안내 문구 한 줄 -->
           <div class="shrink-0 text-center text-xs sm:text-sm font-black text-gold">
-            👇 공동 순위자들이 합의하여 아래 <span class="text-sideB">10명의 이름 카드 중 1장</span>을 선택하세요! 이름 뒤에 숨겨진 순위 결정전 게임이 공개됩니다!
+            👇 공동 순위자들이 합의하여 설정해 둔 <span class="text-sideB">1~10번 이름 카드 중 1장</span>을 선택하세요! 바로 실제 미니게임(폰 부저 자동 연결)이 실행됩니다!
           </div>
 
-          <!-- 중앙 10명 이름 카드 판 (5×2 균일 그리드 + 선택 시 게임 공개 & 승패 입력 오버레이) -->
+          <!-- 중앙 1~10번 고정 이름 카드 판 (custom.html과 100% 동일 구성) -->
           <div class="flex-1 min-h-[360px] neon-card rounded-3xl p-3 sm:p-4 border border-white/15 relative overflow-hidden flex flex-col">
             <div class="flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-5 sm:grid-rows-2 gap-2.5 sm:gap-3.5">
               ${state.tiebreakCards.map((c, idx) => {
                 const theme = cardAccents[idx % cardAccents.length];
+                const bCol = badgeCols[idx % badgeCols.length];
                 if (c.used) {
                   return `
                     <div class="h-full rounded-[26px] p-3 bg-slate-950/75 border border-white/10 flex flex-col items-center justify-center text-center gap-1.5 opacity-45">
                       <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-black text-slate-400">✅ 사용 완료</span>
-                      <div class="text-base sm:text-lg font-black text-slate-400 line-through">${escapeHtml(c.name)}</div>
+                      <div class="text-lg sm:text-xl font-black text-slate-400 line-through">${escapeHtml(c.name)}</div>
                       <div class="text-xs font-bold text-slate-500 break-keep">${escapeHtml(c.gameTitle)}</div>
                     </div>
                   `;
                 }
                 return `
                   <button type="button" onclick="window.__g5.pickTiebreakCard(${idx})"
-                    class="group h-full rounded-[26px] p-3 sm:p-4 bg-gradient-to-br ${theme} border-2 shadow-xl hover:-translate-y-1 active:scale-95 transition flex flex-col items-center justify-center text-center gap-2.5">
-                    <div class="relative">
-                      <img src="${c.avatar}" class="w-14 h-14 sm:w-20 sm:h-20 rounded-full object-cover border-3 border-white/60 group-hover:border-gold shadow-xl transition" />
-                      <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-bgDark border border-gold text-gold text-[11px] font-black flex items-center justify-center">?</span>
-                    </div>
-                    <div class="text-lg sm:text-2xl font-black text-white group-hover:text-gold transition truncate w-full px-1">
+                    class="group relative h-full rounded-[26px] p-3 sm:p-4 bg-gradient-to-br ${theme} border-2 shadow-xl hover:-translate-y-1 active:scale-95 transition flex flex-col items-center justify-center text-center gap-2.5">
+                    <span class="absolute top-3 left-3 px-2 py-0.5 rounded-lg text-[10px] font-black ${bCol}">#${idx + 1}</span>
+                    <div class="text-2xl sm:text-3xl font-black text-white group-hover:text-gold transition truncate w-full px-1">
                       ${escapeHtml(c.name)}
                     </div>
-                    <span class="px-3 py-0.5 rounded-full bg-black/40 border border-white/15 text-[10px] sm:text-xs font-bold text-slate-300 group-hover:text-white">
-                      터치해서 게임 공개 🎴
+                    <span class="px-3 py-1 rounded-full bg-black/45 border border-white/15 text-[11px] font-bold text-slate-300 group-hover:text-white">
+                      🎴 터치해서 게임 공개
                     </span>
                   </button>
                 `;
               }).join('')}
             </div>
 
-            <!-- 카드 선택 시: 이름 뒤 게임 공개 & 승리자(순위) 확정 팝업 오버레이 -->
-            ${pickedCard ? `
-              <div class="absolute inset-0 z-30 bg-bgDark/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
-                <div class="animate-pop w-full max-w-3xl rounded-[34px] p-5 sm:p-8 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-4 border-gold glow-gold shadow-2xl text-center space-y-5">
-                  <div class="flex items-center justify-center gap-2.5">
-                    <img src="${pickedCard.avatar}" class="w-10 h-10 rounded-full object-cover border-2 border-sideB" />
-                    <span class="px-4 py-1 rounded-full bg-sideB/20 border border-sideB/60 text-sideB text-xs sm:text-sm font-black">
-                      🎴 [${escapeHtml(pickedCard.name)}] 카드 뒤에 숨겨진 게임!!
-                    </span>
-                  </div>
-
-                  <!-- 공개된 게임 이름 -->
-                  <div class="rounded-3xl bg-black/85 border-2 border-gold/80 px-6 py-5 sm:py-7 shadow-inner">
-                    <div class="text-xs font-black text-slate-400 mb-1">⚔️ 공동 ${grp.startRank}위 순위 결정전 종목</div>
-                    <div class="text-3xl sm:text-5xl font-black text-gold break-keep leading-tight">
-                      🎮 ${escapeHtml(pickedCard.gameTitle)}
-                    </div>
-                  </div>
-
-                  <!-- 승패 / 순위 입력 영역 -->
-                  <div class="space-y-3">
-                    <div class="text-sm sm:text-lg font-black text-white">
-                      ${isTwoWay
-                        ? `🏆 게임을 진행한 뒤 <span class="text-emerald">승리자 (${grp.startRank}위)</span>를 눌러주세요!`
-                        : (isDraftReady
-                            ? `✅ 순위 배정 완료! 아래 [순위 확정] 버튼을 눌러주세요!`
-                            : `🏆 게임 결과대로 <span class="text-gold">${grp.startRank + state.tiebreakRankDraft.length}위</span> 참가자를 순서대로 눌러주세요!`)}
+            <!-- 카드 선택 시: 이름 뒤 게임 공개 + 실제 미니게임(custom.html) 실행 + 승리자 확정 오버레이 -->
+            ${pickedCard ? (() => {
+              const isSong = isSongGameTitle(pickedCard.idx, pickedCard.gameTitle);
+              const isAnime = isAnimeGameTitle(pickedCard.idx, pickedCard.gameTitle);
+              return `
+                <div class="absolute inset-0 z-30 bg-bgDark/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+                  <div class="animate-pop w-full max-w-3xl rounded-[34px] p-5 sm:p-7 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-4 border-gold glow-gold shadow-2xl text-center space-y-4">
+                    <div class="flex items-center justify-center gap-2">
+                      <span class="px-4 py-1 rounded-full bg-sideB/20 border border-sideB/60 text-sideB text-xs sm:text-sm font-black">
+                        🎴 #${pickedCard.idx + 1} [${escapeHtml(pickedCard.name)}] 카드 뒤에 숨겨진 게임!!
+                      </span>
                     </div>
 
-                    <div class="grid ${isTwoWay ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} gap-3">
-                      ${grp.members.map((m) => {
-                        const draftIdx = state.tiebreakRankDraft.indexOf(m.id);
-                        const isPicked = draftIdx !== -1;
-                        return `
-                          <button type="button" onclick="window.__g5.pickTiebreakRank('${m.id}')" ${isPicked ? 'disabled' : ''}
-                            class="p-4 rounded-2xl border-2 transition flex flex-col items-center gap-2 ${isPicked ? 'bg-emerald/20 border-emerald glow-emerald' : 'bg-slate-900 hover:bg-slate-800 border-white/20 hover:border-gold active:scale-95'}">
-                            <img src="${m.avatar}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 ${isPicked ? 'border-emerald' : 'border-gold'}" />
-                            <div class="text-lg sm:text-xl font-black text-white">${escapeHtml(m.name)}</div>
-                            <span class="px-3 py-1 rounded-full text-xs font-black ${isPicked ? 'bg-emerald text-bgDark' : 'bg-gold/20 text-gold'}">
-                              ${isPicked
-                                ? `✅ ${grp.startRank + draftIdx}위 지정됨`
-                                : (isTwoWay ? `🏆 ${grp.startRank}위 승리 선택!` : `터치 (${grp.startRank + state.tiebreakRankDraft.length}위)`)}
-                            </span>
+                    <!-- 공개된 게임 이름 + 실제 게임 실행 버튼 -->
+                    <div class="rounded-3xl bg-black/85 border-2 border-gold/80 px-5 py-4 sm:py-5 shadow-inner space-y-3">
+                      <div class="text-xs font-black text-slate-400">⚔️ 공동 ${grp.startRank}위 순위 결정전 종목</div>
+                      <div class="text-2xl sm:text-4xl font-black text-gold break-keep leading-tight">
+                        ${escapeHtml(pickedCard.gameTitle)}
+                      </div>
+                      <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
+                        ${isSong ? `
+                          <button type="button" onclick="window.__g5.launchCustomTiebreak('song')"
+                            class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
+                            🎵 노래 1~2초 맞히기 바로 시작! (폰 부저 자동 연결) ↗
                           </button>
-                        `;
-                      }).join('')}
+                        ` : (isAnime ? `
+                          <button type="button" onclick="window.__g5.launchCustomTiebreak('anime')"
+                            class="px-7 py-3 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
+                            📺 애니메이션 맞히기 바로 시작! (폰 부저 자동 연결) ↗
+                          </button>
+                        ` : `
+                          <button type="button" onclick="window.__g5.launchCustomTiebreak('')"
+                            class="px-6 py-2.5 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs sm:text-sm transition">
+                            ⚔️ 미니게임판(custom.html) 열기 ↗
+                          </button>
+                        `)}
+                      </div>
                     </div>
-                  </div>
 
-                  <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                    ${(!isTwoWay && state.tiebreakRankDraft.length > 0) ? `
-                      <button onclick="window.__g5.resetTiebreakDraft()" class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold text-slate-200 transition">
-                        ↩️ 순위 다시 선택
+                    <!-- 승패 / 순위 입력 영역 -->
+                    <div class="space-y-2.5">
+                      <div class="text-sm sm:text-base font-black text-white">
+                        ${isTwoWay
+                          ? `🏆 게임을 마친 뒤 <span class="text-emerald">승리자 (${grp.startRank}위)</span>를 눌러 순위를 확정하세요!`
+                          : (isDraftReady
+                              ? `✅ 순위 배정 완료! 아래 [순위 확정] 버튼을 눌러주세요!`
+                              : `🏆 게임 결과대로 <span class="text-gold">${grp.startRank + state.tiebreakRankDraft.length}위</span> 참가자를 순서대로 눌러주세요!`)}
+                      </div>
+
+                      <div class="grid ${isTwoWay ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} gap-3">
+                        ${grp.members.map((m) => {
+                          const draftIdx = state.tiebreakRankDraft.indexOf(m.id);
+                          const isPicked = draftIdx !== -1;
+                          return `
+                            <button type="button" onclick="window.__g5.pickTiebreakRank('${m.id}')" ${isPicked ? 'disabled' : ''}
+                              class="p-3.5 rounded-2xl border-2 transition flex flex-col items-center gap-1.5 ${isPicked ? 'bg-emerald/20 border-emerald glow-emerald' : 'bg-slate-900 hover:bg-slate-800 border-white/20 hover:border-gold active:scale-95'}">
+                              <img src="${m.avatar}" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover border-2 ${isPicked ? 'border-emerald' : 'border-gold'}" />
+                              <div class="text-base sm:text-lg font-black text-white">${escapeHtml(m.name)}</div>
+                              <span class="px-3 py-1 rounded-full text-xs font-black ${isPicked ? 'bg-emerald text-bgDark' : 'bg-gold/20 text-gold'}">
+                                ${isPicked
+                                  ? `✅ ${grp.startRank + draftIdx}위 지정됨`
+                                  : (isTwoWay ? `🏆 ${grp.startRank}위 승리 선택!` : `터치 (${grp.startRank + state.tiebreakRankDraft.length}위)`)}
+                              </span>
+                            </button>
+                          `;
+                        }).join('')}
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                      ${(!isTwoWay && state.tiebreakRankDraft.length > 0) ? `
+                        <button onclick="window.__g5.resetTiebreakDraft()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold text-slate-200 transition">
+                          ↩️ 순위 다시 선택
+                        </button>
+                      ` : ''}
+                      ${(!isTwoWay && isDraftReady) ? `
+                        <button onclick="window.__g5.confirmTiebreakDraft()" class="px-8 py-2.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-emerald transition">
+                          ✅ 이 순서대로 순위 확정하기 →
+                        </button>
+                      ` : ''}
+                      <button onclick="window.__g5.cancelTiebreakCard()" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold text-slate-300 transition">
+                        ← 다른 이름 카드 고르기
                       </button>
-                    ` : ''}
-                    ${(!isTwoWay && isDraftReady) ? `
-                      <button onclick="window.__g5.confirmTiebreakDraft()" class="px-8 py-3 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-emerald transition">
-                        ✅ 이 순서대로 순위 확정하기 →
-                      </button>
-                    ` : ''}
-                    <button onclick="window.__g5.cancelTiebreakCard()" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold text-slate-300 transition">
-                      ← 다른 이름 카드 고르기
-                    </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ` : ''}
+              `;
+            })() : ''}
           </div>
         </div>
       `;
@@ -3948,7 +4036,17 @@
         initTiebreakBoard(true);
         closeModal('tiebreak-editor-modal');
         renderFull();
-        showToast('⚔️ 순위 결정전 게임 10개가 저장되고 카드 판이 새로 섞였습니다!', 'success');
+        showToast('⚔️ 순위 결정전 게임 10개가 저장되고 1:1 고정 매칭이 반영되었습니다!', 'success');
+      };
+
+      // AI 실시간 블라인드 출제 키 모달 이벤트
+      document.getElementById('close-g5-ai-key-btn').onclick = () => closeModal('g5-ai-key-modal');
+      document.getElementById('g5-ai-key-clear-btn').onclick = () => {
+        try { localStorage.removeItem(LS_GEMINI_API_KEY); } catch (_) {}
+        const inp = document.getElementById('g5-ai-key-input');
+        if (inp) inp.value = '';
+        showToast('저장된 Gemini API 키를 삭제했습니다.', 'info');
+        renderFull();
       };
       document.getElementById('g5-ai-key-save-btn').onclick = () => {
         const val = (document.getElementById('g5-ai-key-input')?.value || '').trim();
@@ -4079,6 +4177,7 @@
         renderFull();
       },
       enterTiebreakOrPodium,
+      launchCustomTiebreak: launchCustomTiebreakGame,
       pickTiebreakCard,
       cancelTiebreakCard,
       pickTiebreakRank,
@@ -4096,7 +4195,7 @@
         initTiebreakBoard(true);
         sfx.pop();
         renderFull();
-        showToast('🔀 10명 이름 카드 뒤의 게임을 새로 섞었습니다!', 'info');
+        showToast('🔄 custom.html의 1~10번 고정 게임판으로 새로고침했습니다!', 'info');
       },
       openTiebreakEditor: () => {
         const ta = document.getElementById('tiebreak-editor-textarea');
@@ -4249,9 +4348,13 @@
       renderFull();
     }
 
-    window.addEventListener('load', () => {
+    if (document.readyState === 'complete') {
       init();
-    });
+    } else {
+      window.addEventListener('load', () => {
+        init();
+      });
+    }
   </script>
 </body>
 </html>
