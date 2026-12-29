@@ -542,6 +542,8 @@
       phonePid: '',
       phoneAutoFromHub: false,
       phoneReturnTarget: 'hub', // 'hub' | 'game5'
+      phoneJoinedAt: 0,
+      phoneSawBuzzerActive: false,
       returnTarget: 'hub',      // 'hub' | 'game5'
       phoneContestants: [],
       phoneAllowedIds: [],
@@ -851,10 +853,11 @@
     // =========================================================================
     // 5. Match Engine (Target Score, Differential Ranking & Sudden Death)
     // =========================================================================
-    function initDefaultMatchContestants(names) {
+    function initDefaultMatchContestants(names, pids = []) {
       const clean = (names && names.length >= 2 ? names : state.cardNames.slice(0, 3)).slice(0, 10);
       state.matchContestants = clean.map((name, i) => ({
         id: `c_${i}`,
+        pid: pids[i] || '',
         name,
         score: 0,
         color: CONTESTANT_COLORS[i % CONTESTANT_COLORS.length],
@@ -1101,7 +1104,7 @@
         winnerColor: state.buzzerWinnerColor || '#ffd166',
         questionSeq: state.buzzerQuestionSeq,
         cooldowns: state.buzzerCooldowns || {},
-        contestants: state.matchContestants.map((c) => ({ id: c.id, name: c.name, score: c.score, color: c.color })),
+        contestants: state.matchContestants.map((c) => ({ id: c.id, pid: c.pid || '', name: c.name, score: c.score, color: c.color })),
         allowedIds: getHostAllowedContestantIds(),
         updatedAt: Date.now(),
       };
@@ -1236,9 +1239,14 @@
             state.buzzerQuestionSeq = Number(data.questionSeq || 1);
             state.buzzerCooldowns = data.cooldowns || {};
 
-            if (state.phoneMyName) {
-              const matched = state.phoneContestants.find((c) => c.name === state.phoneMyName);
+            if (state.phonePid || state.phoneMyName) {
+              const targetName = String(state.phoneMyName || '').trim();
+              const matched = state.phoneContestants.find((c) =>
+                (state.phonePid && c.pid && c.pid === state.phonePid) ||
+                (targetName && String(c.name || '').trim() === targetName)
+              );
               state.phoneMyId = matched ? matched.id : '';
+              if (matched && !state.phoneMyName) state.phoneMyName = matched.name;
             }
 
             if (state.buzzerQuestionSeq !== prevSeq) {
@@ -1263,7 +1271,12 @@
             (snap) => {
               if (!snap.exists()) return;
               const rData = snap.data();
-              if (rData?.customBuzzer && rData.customBuzzer.active === false) {
+              if (rData?.customBuzzer?.active === true) {
+                state.phoneSawBuzzerActive = true;
+                return;
+              }
+              const sigAt = Number(rData?.customBuzzer?.at || 0);
+              if (rData?.customBuzzer && rData.customBuzzer.active === false && (state.phoneSawBuzzerActive || sigAt >= state.phoneJoinedAt)) {
                 if (window.location.protocol !== 'blob:') {
                   const targetPage = state.phoneReturnTarget === 'game5' ? 'game5.html' : 'index.html';
                   const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
@@ -3071,6 +3084,7 @@
         const qGame = (params.get('game') || '').trim().toLowerCase();
         const qFrom = (params.get('from') || '').trim().toLowerCase();
         const qContestants = (params.get('contestants') || '').trim();
+        const qPids = (params.get('pids') || '').trim();
 
         if (qMode === 'buzzer') {
           state.mode = 'buzzer';
@@ -3078,6 +3092,8 @@
           state.phonePid = (params.get('pid') || '').trim();
           state.phoneReturnTarget = qFrom === 'game5' ? 'game5' : 'hub';
           state.phoneAutoFromHub = qFrom === 'hub' || qFrom === 'game5';
+          state.phoneJoinedAt = Date.now();
+          state.phoneSawBuzzerActive = false;
           const qName = (params.get('name') || '').trim();
           if (qName) {
             state.phoneMyName = qName;
@@ -3103,10 +3119,34 @@
           return;
         }
 
-        // 호스트 모드: 네트워크 응답 전 기본 보드 즉시 렌더링
+        // 호스트 모드: 방 코드 · 동점자 · 게임 뷰를 최우선으로 세팅해 폰 부저 즉시 동기화!
         state.returnTarget = qFrom === 'game5' ? 'game5' : 'hub';
         buildBoardCards();
-        initDefaultMatchContestants(state.cardNames.slice(0, 3));
+
+        const passedContestants = qContestants
+          ? qContestants.split(',').map((s) => s.trim()).filter(Boolean)
+          : [];
+        const passedPids = qPids
+          ? qPids.split(',').map((s) => s.trim())
+          : [];
+        if (passedContestants.length >= 2) {
+          initDefaultMatchContestants(passedContestants, passedPids);
+        } else {
+          initDefaultMatchContestants(state.cardNames.slice(0, 3));
+        }
+
+        if (qGame === 'song') {
+          switchMatchContextForGame('song_quiz');
+          state.view = 'song_quiz';
+        } else if (qGame === 'anime') {
+          switchMatchContextForGame('anime_quiz');
+          state.view = 'anime_quiz';
+        }
+
+        if (qRoom) {
+          state.roomCode = qRoom;
+          state.isRoomLinked = true;
+        }
 
         let buzzerCode = qRoom || safeLSGet(LS_BUZZER_ROOM, '').trim().toUpperCase();
         if (!buzzerCode) {
@@ -3114,7 +3154,24 @@
           safeLSSet(LS_BUZZER_ROOM, buzzerCode);
         }
         state.buzzerCode = buzzerCode;
+        state.buzzerQuestionSeq = Date.now();
         renderFull();
+
+        // IndexedDB 로딩을 기다리지 않고 부저방 문서와 방 호출 신호부터 즉시 Firestore에 송출!
+        attachHostBuzzerListener();
+        await syncBuzzerDocToFirestore({ type: 'init', at: Date.now() });
+        if (state.roomCode) {
+          await broadcastRoomBuzzerSignal(true);
+        }
+
+        // 파티 방 전체 참가자 목록 로드 (동점자 지정이 없을 때만 대결 멤버로 자동 세팅)
+        if (qRoom) {
+          await fetchRoomPlayerNames(qRoom);
+          if (passedContestants.length < 2 && state.roomPlayers.length >= 2) {
+            initDefaultMatchContestants(state.roomPlayers.slice(0, 10));
+            await syncBuzzerDocToFirestore({ type: 'players_loaded', at: Date.now() });
+          }
+        }
 
         // 로컬 보관함(노래/애니) 로드
         state.songs = await idbGetAll(IDB_SONG_STORE);
@@ -3129,35 +3186,7 @@
           prefetchAnimeImagesInBackground();
         }
 
-        // 파티 방 연동 시 실제 입장 참가자 로드
-        if (qRoom) {
-          await fetchRoomPlayerNames(qRoom);
-        }
-
-        // 5번 게임 공동 순위자(contestants)가 전달되면 해당 동점자들만 대결 멤버로 자동 세팅!
-        const passedContestants = qContestants
-          ? qContestants.split(',').map((s) => s.trim()).filter(Boolean)
-          : [];
-        if (passedContestants.length >= 2) {
-          initDefaultMatchContestants(passedContestants);
-        } else if (state.roomPlayers.length >= 2) {
-          initDefaultMatchContestants(state.roomPlayers.slice(0, 10));
-        }
-
-        if (qGame === 'song') {
-          switchMatchContextForGame('song_quiz');
-          state.view = 'song_quiz';
-        } else if (qGame === 'anime') {
-          switchMatchContextForGame('anime_quiz');
-          state.view = 'anime_quiz';
-        }
-
         renderFull();
-        attachHostBuzzerListener();
-        await syncBuzzerDocToFirestore({ type: 'init', at: Date.now() });
-        if (state.roomCode) {
-          await broadcastRoomBuzzerSignal(true);
-        }
 
         // 5번 게임에서 바로 노래/애니 게임을 연 경우, 보관함이 비어있으면 자동으로 30문제 불러오기!
         if (qGame === 'song' && state.songs.length === 0) {
