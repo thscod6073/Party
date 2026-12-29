@@ -2758,6 +2758,49 @@
             <span class="px-3 py-1.5 rounded-xl ${isMaxed ? 'bg-sideA/25 border border-sideA text-pink-200' : 'bg-gold/15 border border-gold/40 text-gold'} text-xs font-black tabular-nums shrink-0">
               벌칙 ${n} / ${MAX_G5_PENALTIES}개
             </span>
+            <input id="g5-new-penalty-input" maxlength="48" ${isLockedEdit || isMaxed ? 'disabled' : ''}
+              placeholder="${isMaxed ? '최대 20개까지 모두 등록되었습니다!' : '새 벌칙 입력 후 Enter (최대 20개)'}"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__g5.addG5Penalty(); }"
+              class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-gold disabled:opacity-45" />
+            <button onclick="window.__g5.addG5Penalty()" ${isLockedEdit || isMaxed ? 'disabled' : ''}
+              class="px-4 py-2 rounded-xl bg-sideA hover:brightness-110 disabled:opacity-40 text-white font-black text-xs shrink-0 transition">
+              ➕ 추가
+            </button>
+            <button onclick="window.__g5.saveG5Penalties()" ${isLockedEdit ? 'disabled' : ''}
+              class="px-4 py-2 rounded-xl bg-emerald hover:brightness-110 disabled:opacity-40 text-bgDark font-black text-xs shrink-0 shadow-lg transition">
+              💾 벌칙 저장
+            </button>
+            <button onclick="window.__g5.resetG5Penalties()" ${isLockedEdit ? 'disabled' : ''}
+              class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold text-xs shrink-0 transition">
+              🔄 기본 10개
+            </button>
+          </div>
+
+          <!-- 메인 스테이지: 균일 그리드 둘레 벌칙 버블 카드 + 정중앙 슬롯머신 + 대형 팝업 오버레이 -->
+          <div class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-4 border border-white/10 relative overflow-hidden flex flex-col">
+            <div class="flex-1 min-h-0 grid gap-2.5 sm:gap-3.5"
+              style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rows}, minmax(0, 1fr));">
+
+              <!-- 바깥 둘레에 100% 동일한 크기로 배치되는 벌칙 버블 카드들 -->
+              ${list.map((txt, idx) => {
+                const pos = perimeterCells[idx];
+                if (!pos) return '';
+                const theme = cardThemes[idx % cardThemes.length];
+                const hiddenAfterSuck = !isIdle && state.slotPhase !== 'sucking';
+                return `
+                  <div style="grid-column: ${pos.c}; grid-row: ${pos.r}; animation-delay: ${(idx % 5) * 0.25}s;"
+                    class="penalty-card-item relative h-full w-full rounded-[28px] p-3 sm:p-4 bg-gradient-to-br ${theme} border-2 shadow-xl flex items-center justify-center text-center transition ${isIdle ? 'animate-float' : ''} ${hiddenAfterSuck ? 'opacity-0 scale-50 pointer-events-none' : ''}">
+                    ${isIdle ? `
+                      <button onclick="window.__g5.removeG5Penalty(${idx})" title="삭제"
+                        class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/55 hover:bg-sideA text-slate-300 hover:text-white text-xs font-black flex items-center justify-center transition">✕</button>
+                    ` : ''}
+                    <div class="${textSizeClass} font-black text-white break-keep leading-snug drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] px-1">
+                      ${escapeHtml(txt)}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+
               <!-- 정중앙 슬롯머신 상자 (평소 대기 · 흡수 · 회전 전용) -->
               <div class="flex items-center justify-center p-1"
                 style="grid-column: 2 / ${cols}; grid-row: 2 / ${rows};">
