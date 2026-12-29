@@ -87,7 +87,7 @@
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
 
-  <!-- 커스텀 확인 모달 -->
+  <!-- 커스텀 확인 모달 (alert/confirm 대체) -->
   <div id="confirm-modal" class="hidden fixed inset-0 z-[85] bg-black/75 backdrop-blur-sm items-center justify-center p-4">
     <div class="neon-card rounded-3xl p-6 w-full max-w-sm text-center border border-white/15">
       <h3 id="confirm-title" class="text-xl font-black text-white mb-2">확인</h3>
@@ -786,8 +786,11 @@
     function showConfirm(title, message) {
       return new Promise((resolve) => {
         const modal = document.getElementById('confirm-modal');
-        document.getElementById('confirm-title').textContent = title;
-        document.getElementById('confirm-message').textContent = message;
+        if (!modal) { resolve(false); return; }
+        const tEl = document.getElementById('confirm-title');
+        const mEl = document.getElementById('confirm-message');
+        if (tEl) tEl.textContent = title;
+        if (mEl) mEl.textContent = message;
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         const cleanup = (res) => {
@@ -795,8 +798,10 @@
           modal.classList.remove('flex');
           resolve(res);
         };
-        document.getElementById('confirm-cancel').onclick = () => cleanup(false);
-        document.getElementById('confirm-ok').onclick = () => cleanup(true);
+        const cBtn = document.getElementById('confirm-cancel');
+        const oBtn = document.getElementById('confirm-ok');
+        if (cBtn) cBtn.onclick = () => cleanup(false);
+        if (oBtn) oBtn.onclick = () => cleanup(true);
       });
     }
 
@@ -1158,31 +1163,36 @@
     }
 
     function attachHostBuzzerListener() {
-      if (!db || !state.buzzerCode) return;
+      const safeCode = String(state.buzzerCode || '').trim();
+      if (!db || !safeCode) return;
       if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
-      state.buzzerUnsub = onSnapshot(
-        doc(db, 'custom_buzzers', state.buzzerCode),
-        (snap) => {
-          if (!snap.exists()) return;
-          const data = snap.data();
-          const prevStatus = state.buzzerStatus;
-          const prevWinner = state.buzzerWinnerId;
+      try {
+        state.buzzerUnsub = onSnapshot(
+          doc(db, 'custom_buzzers', safeCode),
+          (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            const prevStatus = state.buzzerStatus;
+            const prevWinner = state.buzzerWinnerId;
 
-          state.buzzerStatus = data.status || 'open';
-          state.buzzerWinnerId = data.winnerId || null;
-          state.buzzerWinnerName = data.winnerName || '';
-          state.buzzerWinnerColor = data.winnerColor || '#ffd166';
-          state.buzzerCooldowns = data.cooldowns || {};
+            state.buzzerStatus = data.status || 'open';
+            state.buzzerWinnerId = data.winnerId || null;
+            state.buzzerWinnerName = data.winnerName || '';
+            state.buzzerWinnerColor = data.winnerColor || '#ffd166';
+            state.buzzerCooldowns = data.cooldowns || {};
 
-          if (state.buzzerStatus === 'locked' && (prevStatus !== 'locked' || prevWinner !== state.buzzerWinnerId)) {
-            stopAudioPlayback(false);
-            sfx.buzz();
-            showToast(`🔔 ${state.buzzerWinnerName}님이 부저를 눌렀습니다!`, 'success');
-            renderFull();
-          }
-        },
-        (err) => console.warn('방장 부저 리스너 오류:', err)
-      );
+            if (state.buzzerStatus === 'locked' && (prevStatus !== 'locked' || prevWinner !== state.buzzerWinnerId)) {
+              stopAudioPlayback(false);
+              sfx.buzz();
+              showToast(`🔔 ${state.buzzerWinnerName}님이 부저를 눌렀습니다!`, 'success');
+              renderFull();
+            }
+          },
+          (err) => console.warn('방장 부저 리스너 오류:', err)
+        );
+      } catch (err) {
+        console.warn('방장 부저 리스너 연결 실패:', err);
+      }
 
       if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
       state.buzzerTickInterval = setInterval(() => {
@@ -1203,57 +1213,66 @@
     }
 
     function attachPhoneBuzzerListener() {
-      if (!db || !state.buzzerCode) return;
+      const safeCode = String(state.buzzerCode || '').trim();
+      if (!db || !safeCode) return;
       if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
-      state.buzzerUnsub = onSnapshot(
-        doc(db, 'custom_buzzers', state.buzzerCode),
-        (snap) => {
-          if (!snap.exists()) { renderFull(); return; }
-          const data = snap.data();
-          const prevSeq = state.buzzerQuestionSeq;
-
-          state.phoneActiveGame = data.activeGame || 'board';
-          state.phoneContestants = Array.isArray(data.contestants) ? data.contestants : [];
-          state.phoneAllowedIds = Array.isArray(data.allowedIds) ? data.allowedIds : [];
-          state.buzzerStatus = data.status || 'open';
-          state.buzzerWinnerId = data.winnerId || null;
-          state.buzzerWinnerName = data.winnerName || '';
-          state.buzzerWinnerColor = data.winnerColor || '#ffd166';
-          state.buzzerQuestionSeq = Number(data.questionSeq || 1);
-          state.buzzerCooldowns = data.cooldowns || {};
-
-          if (state.phoneMyName) {
-            const matched = state.phoneContestants.find((c) => c.name === state.phoneMyName);
-            state.phoneMyId = matched ? matched.id : '';
-          }
-
-          if (state.buzzerQuestionSeq !== prevSeq) {
-            state.phoneCooldownUntil = 0;
-          }
-          if (state.phoneMyId && data.cooldowns && data.cooldowns[state.phoneMyId]) {
-            state.phoneCooldownUntil = Math.max(state.phoneCooldownUntil, Number(data.cooldowns[state.phoneMyId]));
-          }
-          renderFull();
-        },
-        (err) => console.warn('참가자 부저 리스너 오류:', err)
-      );
-
-      if (state.phoneAutoFromHub && state.buzzerCode) {
-        if (state.phoneRoomUnsub) { state.phoneRoomUnsub(); state.phoneRoomUnsub = null; }
-        state.phoneRoomUnsub = onSnapshot(
-          doc(db, 'rooms', state.buzzerCode),
+      try {
+        state.buzzerUnsub = onSnapshot(
+          doc(db, 'custom_buzzers', safeCode),
           (snap) => {
-            if (!snap.exists()) return;
-            const rData = snap.data();
-            if (rData?.customBuzzer && rData.customBuzzer.active === false) {
-              if (window.location.protocol !== 'blob:') {
-                const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
-                window.location.href = `index.html?room=${encodeURIComponent(state.buzzerCode)}${pidQs}`;
-              }
+            if (!snap.exists()) { renderFull(); return; }
+            const data = snap.data();
+            const prevSeq = state.buzzerQuestionSeq;
+
+            state.phoneActiveGame = data.activeGame || 'board';
+            state.phoneContestants = Array.isArray(data.contestants) ? data.contestants : [];
+            state.phoneAllowedIds = Array.isArray(data.allowedIds) ? data.allowedIds : [];
+            state.buzzerStatus = data.status || 'open';
+            state.buzzerWinnerId = data.winnerId || null;
+            state.buzzerWinnerName = data.winnerName || '';
+            state.buzzerWinnerColor = data.winnerColor || '#ffd166';
+            state.buzzerQuestionSeq = Number(data.questionSeq || 1);
+            state.buzzerCooldowns = data.cooldowns || {};
+
+            if (state.phoneMyName) {
+              const matched = state.phoneContestants.find((c) => c.name === state.phoneMyName);
+              state.phoneMyId = matched ? matched.id : '';
             }
+
+            if (state.buzzerQuestionSeq !== prevSeq) {
+              state.phoneCooldownUntil = 0;
+            }
+            if (state.phoneMyId && data.cooldowns && data.cooldowns[state.phoneMyId]) {
+              state.phoneCooldownUntil = Math.max(state.phoneCooldownUntil, Number(data.cooldowns[state.phoneMyId]));
+            }
+            renderFull();
           },
-          (err) => console.warn('방 복귀 리스너 오류:', err)
+          (err) => console.warn('참가자 부저 리스너 오류:', err)
         );
+      } catch (err) {
+        console.warn('참가자 부저 리스너 연결 실패:', err);
+      }
+
+      if (state.phoneAutoFromHub && safeCode) {
+        if (state.phoneRoomUnsub) { state.phoneRoomUnsub(); state.phoneRoomUnsub = null; }
+        try {
+          state.phoneRoomUnsub = onSnapshot(
+            doc(db, 'rooms', safeCode),
+            (snap) => {
+              if (!snap.exists()) return;
+              const rData = snap.data();
+              if (rData?.customBuzzer && rData.customBuzzer.active === false) {
+                if (window.location.protocol !== 'blob:') {
+                  const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
+                  window.location.href = `index.html?room=${encodeURIComponent(safeCode)}${pidQs}`;
+                }
+              }
+            },
+            (err) => console.warn('방 복귀 리스너 오류:', err)
+          );
+        } catch (err) {
+          console.warn('방 복귀 리스너 연결 실패:', err);
+        }
       }
 
       if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
@@ -1484,6 +1503,9 @@
         }
         prefetchOnlineSongsInBackground();
         showToast(`🔥 2010~2019년 새 히트곡 30선을 불러왔습니다! (남은 풀 ${getRemainingSongPoolCount()}곡)`, 'success');
+      } catch (err) {
+        console.warn('히트곡 30선 로드 오류:', err);
+        showToast('곡을 불러오는 중 오류가 발생했습니다. 다시 시도해 주세요.', 'error');
       } finally {
         state.isLoadingPreset = false;
         renderFull();
@@ -1885,6 +1907,9 @@
         }
         prefetchAnimeImagesInBackground();
         showToast(`📺 대중 애니메이션 30문제를 불러왔습니다! (남은 풀 ${getRemainingAnimePoolCount()}개)`, 'success');
+      } catch (err) {
+        console.warn('애니메이션 30문제 로드 오류:', err);
+        showToast('문제를 불러오는 중 오류가 발생했습니다. 다시 시도해 주세요.', 'error');
       } finally {
         state.isLoadingAnimePreset = false;
         renderFull();
@@ -2661,7 +2686,9 @@
     function openBuzzerQrModal() {
       const body = document.getElementById('buzzer-qr-body');
       if (!body) return;
-      const buzzerUrl = `${window.location.origin}${window.location.pathname}?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`;
+      const baseOrigin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
+      const basePath = window.location.pathname || 'custom.html';
+      const buzzerUrl = `${baseOrigin}${basePath}?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`;
       state.lastBuzzerUrl = buzzerUrl;
       body.innerHTML = `
         <div class="text-xs text-slate-300 leading-relaxed">
@@ -2683,7 +2710,9 @@
         const box = document.getElementById('buzzer-qr-canvas');
         if (box && typeof QRCode !== 'undefined') {
           box.innerHTML = '';
-          new QRCode(box, { text: buzzerUrl, width: 176, height: 176, colorDark: '#0b0e1d', colorLight: '#ffffff' });
+          try {
+            new QRCode(box, { text: buzzerUrl || `ROOM:${state.buzzerCode}`, width: 176, height: 176, colorDark: '#0b0e1d', colorLight: '#ffffff' });
+          } catch (_) {}
         }
       }, 30);
     }
@@ -2714,16 +2743,18 @@
     // 14. Static Modal Event Bindings & Global API
     // =========================================================================
     function bindStaticEvents() {
-      document.getElementById('close-board-editor-btn').onclick = () => closeModal('board-editor-modal');
-      document.getElementById('board-editor-cancel-btn').onclick = () => closeModal('board-editor-modal');
-      document.getElementById('board-editor-reset-btn').onclick = async () => {
+      const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+
+      on('close-board-editor-btn', () => closeModal('board-editor-modal'));
+      on('board-editor-cancel-btn', () => closeModal('board-editor-modal'));
+      on('board-editor-reset-btn', async () => {
         const ok = await showConfirm('기본값 초기화', '1~10번 카드 이름과 고정 게임을 기본값으로 되돌릴까요?');
         if (!ok) return;
         state.cardNames = [...DEFAULT_CARD_NAMES];
         state.games = [...DEFAULT_GAMES];
         renderBoardEditorModal();
-      };
-      document.getElementById('board-editor-save-btn').onclick = () => {
+      });
+      on('board-editor-save-btn', () => {
         const nextNames = [];
         const nextGames = [];
         for (let i = 0; i < 10; i++) {
@@ -2739,11 +2770,11 @@
         sfx.open();
         renderFull();
         showToast('💾 1~10번 게임판 이름과 고정 게임이 저장되었습니다!', 'success');
-      };
+      });
 
-      document.getElementById('close-match-setup-btn').onclick = () => closeModal('match-setup-modal');
-      document.getElementById('match-setup-cancel-btn').onclick = () => closeModal('match-setup-modal');
-      document.getElementById('match-setup-apply-btn').onclick = async () => {
+      on('close-match-setup-btn', () => closeModal('match-setup-modal'));
+      on('match-setup-cancel-btn', () => closeModal('match-setup-modal'));
+      on('match-setup-apply-btn', async () => {
         if (state.matchSetupDraftNames.length < 2) {
           showToast('대결 참가자는 최소 2명 이상 선택해 주세요!', 'warn');
           return;
@@ -2755,11 +2786,11 @@
         sfx.open();
         renderFull();
         showToast(`⚔️ ${state.matchContestants.length}명 대결 (${state.matchTargetScore}점 선취)이 적용되었습니다!`, 'success');
-      };
+      });
 
-      document.getElementById('close-song-list-btn').onclick = () => closeModal('song-list-modal');
-      document.getElementById('close-anime-list-btn').onclick = () => closeModal('anime-list-modal');
-      document.getElementById('close-buzzer-qr-btn').onclick = () => closeModal('buzzer-qr-modal');
+      on('close-song-list-btn', () => closeModal('song-list-modal'));
+      on('close-anime-list-btn', () => closeModal('anime-list-modal'));
+      on('close-buzzer-qr-btn', () => closeModal('buzzer-qr-modal'));
 
       document.addEventListener('fullscreenchange', () => {
         state.isFullscreen = !!document.fullscreenElement;
