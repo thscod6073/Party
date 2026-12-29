@@ -111,6 +111,16 @@
       will-change: transform, opacity;
     }
 
+    .race-bar-smooth {
+      transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes stageFadeSlide {
+      0% { opacity: 0; transform: translateY(14px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .stage-enter { animation: stageFadeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
     #qr-container img, #qr-container canvas {
       margin: 0 auto;
       border-radius: 10px;
@@ -385,9 +395,13 @@
       // UI & 정산 상태
       actionBusy: false,
       settleShowAwards: false,
-      grandCountupRunning: false,
-      grandCountupDone: false,
-      penaltyViewOpen: false,
+      settleStage: 'g5_result', // 'g5_result' | 'grand_race' | 'podium' | 'penalty'
+      grandRaceStep: 0,         // 0:출발 | 1:G1 | 2:G2 | 3:G3 | 4:G4 | 5:G5 | 6:어워드·보너스(최종)
+      grandRaceAutoPlaying: false,
+      grandRaceTimer: null,
+      grandRacePrevRanks: {},
+      grandRacePrevScores: {},
+      isFullscreen: false,
       g5Penalties: (() => {
         try {
           const raw = localStorage.getItem(LS_G5_PENALTIES);
@@ -1228,9 +1242,9 @@
       const durSec = isPractice ? G5_PRACTICE_DURATION_SEC : G5_MAIN_DURATION_SEC;
       const now = Date.now();
       state.settleShowAwards = false;
-      state.grandCountupRunning = false;
-      state.grandCountupDone = false;
-      state.penaltyViewOpen = false;
+      state.settleStage = 'g5_result';
+      state.grandRaceStep = 0;
+      stopGrandRaceAuto();
       state.slotPhase = 'idle';
       state.slotWinnerPenalty = '';
 
@@ -1455,14 +1469,59 @@
       }
       state.botAutoSim = false;
       state.settleShowAwards = false;
-      state.grandCountupRunning = false;
-      state.grandCountupDone = false;
-      state.penaltyViewOpen = false;
+      state.settleStage = 'g5_result';
+      state.grandRaceStep = 0;
+      state.grandRacePrevRanks = {};
+      state.grandRacePrevScores = {};
+      stopGrandRaceAuto();
       state.slotPhase = 'idle';
       state.slotWinnerPenalty = '';
       await writeRoomMeta({ phase: 'g5_settlement' });
       sfx.fanfare();
       launchConfetti(140);
+    }
+
+    // 1~5번 게임별 단계 누적 점수 계산 헬퍼
+    const GRAND_RACE_STEPS = [
+      { step: 0, short: '출발', title: '🚦 5개 게임 최종 누적 점수 합산 대기', badge: 'READY', color: 'text-slate-300' },
+      { step: 1, short: 'G1', title: '⚖️ 1번 게임 · 밸런스 배팅 점수 공개!', badge: 'GAME 1', color: 'text-sideA' },
+      { step: 2, short: 'G2', title: '🏷️ + 2번 게임 · 물건 가격 맞히기 합산!', badge: 'GAME 1~2', color: 'text-sideB' },
+      { step: 3, short: 'G3', title: '🎨 + 3번 게임 · AI 화백 대결 합산!', badge: 'GAME 1~3', color: 'text-purple-300' },
+      { step: 4, short: 'G4', title: '🦊 + 4번 게임 · 소수게임 합산!', badge: 'GAME 1~4', color: 'text-amber-300' },
+      { step: 5, short: 'G5', title: '🕺 + 5번 게임 · 몸으로 말해요 합산!', badge: 'GAME 1~5', color: 'text-emerald' },
+      { step: 6, short: '최종', title: '🏆 + 특별 어워드 & 보너스 합산 (최종 확정!!)', badge: 'FINAL SCORE', color: 'text-gold' },
+    ];
+
+    function getCumulativeScoreAtStep(p, step) {
+      const gs = p.gameScores || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 };
+      let sum = 0;
+      if (step >= 1) sum += Number(gs.g1 || 0);
+      if (step >= 2) sum += Number(gs.g2 || 0);
+      if (step >= 3) sum += Number(gs.g3 || 0);
+      if (step >= 4) sum += Number(gs.g4 || 0);
+      if (step >= 5) sum += Number(gs.g5 || 0);
+      if (step >= 6) sum += Number(p.totalBonus || 0);
+      return sum;
+    }
+
+    function getStepDelta(p, step) {
+      if (step <= 0) return 0;
+      const gs = p.gameScores || { g1: 0, g2: 0, g3: 0, g4: 0, g5: 0 };
+      if (step === 1) return Number(gs.g1 || 0);
+      if (step === 2) return Number(gs.g2 || 0);
+      if (step === 3) return Number(gs.g3 || 0);
+      if (step === 4) return Number(gs.g4 || 0);
+      if (step === 5) return Number(gs.g5 || 0);
+      if (step === 6) return Number(p.totalBonus || 0);
+      return 0;
+    }
+
+    function stopGrandRaceAuto() {
+      if (state.grandRaceTimer) {
+        clearTimeout(state.grandRaceTimer);
+        state.grandRaceTimer = null;
+      }
+      state.grandRaceAutoPlaying = false;
     }
 
     async function syncGame5ScoresToCumulative() {
@@ -1479,60 +1538,116 @@
         await writePlayerDoc(p.id, { gameScores: nextGameScores, gameBonuses: nextGameBonuses }, true);
       }
       state.settleShowAwards = true;
-      state.grandCountupRunning = true;
-      state.grandCountupDone = false;
-      state.penaltyViewOpen = false;
+      state.settleStage = 'grand_race';
+      state.grandRaceStep = 0;
+      state.grandRacePrevRanks = {};
+      state.grandRacePrevScores = {};
+      stopGrandRaceAuto();
+      sfx.pop();
       renderFull();
-      showToast('🏆 모든 참가자의 5개 게임 종합 점수를 집계합니다!!', 'success');
-      runGrandScoreCountup();
+      showToast('📈 1번 게임부터 5번 게임까지 누적 점수 추격 레이스를 시작합니다!', 'success');
+      // 0.6초 후 자동으로 1번 게임부터 자동 긴장감 재생 출발!
+      setTimeout(() => {
+        if (state.settleStage === 'grand_race' && state.grandRaceStep === 0) {
+          startGrandRaceAuto();
+        }
+      }, 650);
     }
 
-    // 모든 유저의 종합 점수가 0점에서 최종 점수까지 점점 올라가는 카운트업 → 시상식 오픈!
-    function runGrandScoreCountup() {
-      const sorted = getSortedLeaderboard();
-      if (!sorted.length) {
-        state.grandCountupRunning = false;
-        state.grandCountupDone = true;
-        renderFull();
-        return;
+    function setGrandRaceStep(nextStep) {
+      const clamped = Math.max(0, Math.min(6, nextStep));
+      const curList = getPlayersList();
+
+      // 이전 단계의 순위와 점수를 스냅샷 저장 (역전 배지 & 카운트업용)
+      const prevStep = state.grandRaceStep;
+      const prevSorted = [...curList].sort((a, b) =>
+        getCumulativeScoreAtStep(b, prevStep) - getCumulativeScoreAtStep(a, prevStep) ||
+        (a.joinedAt || 0) - (b.joinedAt || 0)
+      );
+      const prevRanks = {};
+      const prevScores = {};
+      prevSorted.forEach((p, idx) => {
+        prevRanks[p.id] = idx + 1;
+        prevScores[p.id] = getCumulativeScoreAtStep(p, prevStep);
+      });
+      state.grandRacePrevRanks = prevRanks;
+      state.grandRacePrevScores = prevScores;
+      state.grandRaceStep = clamped;
+
+      if (clamped === 6) {
+        sfx.fanfare();
+        launchConfetti(160);
+      } else if (clamped >= 1) {
+        playTone(340 + clamped * 65, 0.14, 'triangle', 0.13, 0);
+        playTone(460 + clamped * 75, 0.18, 'triangle', 0.12, 0.09);
       }
-      const maxTotal = Math.max(10, ...sorted.map((p) => Math.max(0, p.totalScore)));
-      const durationMs = 2400;
+
+      renderFull();
+      animateGrandRaceNumbers(prevScores, clamped);
+    }
+
+    function animateGrandRaceNumbers(prevScores, targetStep) {
+      const list = getPlayersList();
+      if (!list.length) return;
+      const durationMs = 750;
       const startAt = performance.now();
-      let lastTickStep = -1;
 
       function frame(now) {
+        if (state.settleStage !== 'grand_race' || state.grandRaceStep !== targetStep) return;
         const t = Math.min(1, (now - startAt) / durationMs);
-        const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic
+        const ease = 1 - Math.pow(1 - t, 3);
 
-        const tickStep = Math.floor(t * 16);
-        if (tickStep !== lastTickStep && t < 0.96) {
-          lastTickStep = tickStep;
-          playTone(320 + tickStep * 28, 0.05, 'triangle', 0.07);
-        }
-
-        for (const p of sorted) {
-          const curVal = Math.round(p.totalScore * ease);
-          const pct = Math.max(4, Math.round((Math.max(0, curVal) / maxTotal) * 100));
-          const numEl = document.getElementById(`grand-score-num-${p.id}`);
-          const barEl = document.getElementById(`grand-score-bar-${p.id}`);
+        for (const p of list) {
+          const fromVal = Number(prevScores[p.id] ?? 0);
+          const toVal = getCumulativeScoreAtStep(p, targetStep);
+          const curVal = Math.round(fromVal + (toVal - fromVal) * ease);
+          const numEl = document.getElementById(`grand-race-num-${p.id}`);
           if (numEl) numEl.textContent = `${curVal}점`;
-          if (barEl) barEl.style.width = `${pct}%`;
         }
 
-        if (t < 1) {
-          requestAnimationFrame(frame);
-        } else {
-          state.grandCountupRunning = false;
-          state.grandCountupDone = true;
-          sfx.fanfare();
-          launchConfetti(200);
-          renderFull();
-          const podiumEl = document.getElementById('grand-podium-section');
-          if (podiumEl) podiumEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
+        if (t < 1) requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
+    }
+
+    function startGrandRaceAuto() {
+      stopGrandRaceAuto();
+      if (state.grandRaceStep >= 6) {
+        state.grandRaceStep = 0;
+        renderFull();
+      }
+      state.grandRaceAutoPlaying = true;
+      renderFull();
+
+      function scheduleNext() {
+        if (!state.grandRaceAutoPlaying || state.settleStage !== 'grand_race') return;
+        if (state.grandRaceStep >= 6) {
+          stopGrandRaceAuto();
+          renderFull();
+          return;
+        }
+        const next = state.grandRaceStep + 1;
+        setGrandRaceStep(next);
+        if (next >= 6) {
+          stopGrandRaceAuto();
+          renderFull();
+          return;
+        }
+        // G5/최종 직전에는 살짝 더 쫄깃한 딜레이!
+        const delayMs = next >= 4 ? 2600 : 2100;
+        state.grandRaceTimer = setTimeout(scheduleNext, delayMs);
+      }
+
+      state.grandRaceTimer = setTimeout(scheduleNext, 450);
+    }
+
+    function toggleGrandRaceAuto() {
+      if (state.grandRaceAutoPlaying) {
+        stopGrandRaceAuto();
+        renderFull();
+      } else {
+        startGrandRaceAuto();
+      }
     }
 
     function saveG5PenaltiesLocal(list) {
@@ -1587,7 +1702,7 @@
 
       // 2단계: 슬롯머신 고속 회전 → 점진적 감속 → 최종 벌칙 당첨!
       setTimeout(() => {
-        if (!state.penaltyViewOpen) return;
+        if (state.settleStage !== 'penalty') return;
         state.slotPhase = 'spinning';
         if (spinBtn) spinBtn.textContent = '🎰 슬롯 돌아가는 중!!';
         if (statusEl) statusEl.classList.add('slot-spinning-text');
@@ -1597,7 +1712,7 @@
         let curStep = 0;
 
         function spinTick() {
-          if (!state.penaltyViewOpen) return;
+          if (state.settleStage !== 'penalty') return;
           curStep++;
           const showIdx = curStep >= totalSteps
             ? winIdx
@@ -1628,6 +1743,7 @@
 
     async function backToG5Lobby() {
       state.botAutoSim = false;
+      stopGrandRaceAuto();
       await writeRoomMeta({ isPractice: false, phase: 'g5_lobby' });
       sfx.pop();
     }
@@ -2011,6 +2127,7 @@
     function renderHostShell() {
       const r = state.room;
       if (!r) return `<div class="p-10 text-center text-slate-300">방 정보를 불러오는 중...</div>`;
+      const isOneScreenSettle = r.phase === 'g5_settlement' && !r.isPractice;
       let content = '';
       if (r.phase === 'g5_intro') content = renderHostIntro();
       else if (r.phase === 'g5_play') content = renderHostPlay(r);
@@ -2018,40 +2135,45 @@
       else content = renderHostLobby(r);
 
       return `
-        <header class="sticky top-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-3">
-          <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <button onclick="window.__g5.backToLobby()" class="text-base sm:text-lg font-black text-white hover:text-emerald transition">🕺 5번 게임 · 몸으로 말해요</button>
-              <span class="px-2.5 py-1 rounded-lg bg-emerald/20 border border-emerald/40 text-emerald font-black text-xs tracking-widest">ROOM ${escapeHtml(state.roomCode)}</span>
-              ${renderConnectionBadge()}
+        <div class="${isOneScreenSettle ? 'h-[100dvh] flex flex-col overflow-hidden' : 'min-h-screen flex flex-col'}">
+          <header class="shrink-0 sticky top-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-2.5">
+            <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <button onclick="window.__g5.backToLobby()" class="text-base sm:text-lg font-black text-white hover:text-emerald transition">🕺 5번 게임 · 몸으로 말해요</button>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald/20 border border-emerald/40 text-emerald font-black text-xs tracking-widest">ROOM ${escapeHtml(state.roomCode)}</span>
+                ${renderConnectionBadge()}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <button onclick="window.__g5.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
+                <button onclick="window.__g5.openRules()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition">📖 규칙</button>
+                <button onclick="window.__g5.openAiKey()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">🤖 AI 출제 ${getGeminiApiKey() ? 'ON' : '설정'}</button>
+                <button onclick="window.__g5.openEditor()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-xs font-black text-emerald transition">✎ 백업 제시어</button>
+                <button onclick="window.__g5.openLeaderboard()" class="px-3.5 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-xs font-black text-gold transition">🏆 실시간 누적 순위</button>
+                <button onclick="window.__g5.goHub()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">🏠 허브로</button>
+                <button onclick="window.__g5.leaveHome()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">나가기</button>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button onclick="window.__g5.openRules()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition">📖 규칙</button>
-              <button onclick="window.__g5.openAiKey()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">🤖 AI 출제 ${getGeminiApiKey() ? 'ON' : '설정'}</button>
-              <button onclick="window.__g5.openEditor()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-xs font-black text-emerald transition">✎ 백업 제시어</button>
-              <button onclick="window.__g5.openLeaderboard()" class="px-3.5 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-xs font-black text-gold transition">🏆 실시간 누적 순위</button>
-              <button onclick="window.__g5.goHub()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">🏠 허브로</button>
-              <button onclick="window.__g5.leaveHome()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">나가기</button>
-            </div>
-          </div>
-        </header>
-        <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          ${content}
-        </main>
+          </header>
+          <main class="${isOneScreenSettle ? 'flex-1 min-h-0 p-3 sm:p-4 max-w-[1680px] w-full mx-auto flex flex-col overflow-hidden' : 'flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto'}">
+            ${content}
+          </main>
+        </div>
       `;
     }
 
     function renderHostLobby(r) {
-      const queueIds = getOrderedQueue();
+      const list = getPlayersList();
+      const orderedIds = getOrderedQueue();
       const sorted = getSortedLeaderboard();
       const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
       const isHostPlaying = !!(state.hostPlayerId && state.players[state.hostPlayerId]);
+      const hasAiKey = !!getGeminiApiKey();
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <!-- 좌측: 방 제어 & QR -->
           <div class="lg:col-span-4 space-y-4">
-            <div class="neon-card rounded-3xl p-5 border border-emerald/30 space-y-4">
+            <div class="neon-card rounded-3xl p-5 border border-emerald/35 space-y-4">
               <div class="flex items-center justify-between">
                 <div>
                   <div class="text-xs text-slate-400 font-bold">입장 방 코드</div>
@@ -2086,87 +2208,74 @@
             </div>
           </div>
 
-          <!-- 중앙: 자리 순환 순서 세팅 & 시작 버튼 -->
+          <!-- 중앙: 자리 로테이션 순서 & 시작 버튼 -->
           <div class="lg:col-span-5">
-            <div class="neon-card rounded-3xl p-5 min-h-[520px] flex flex-col justify-between border border-emerald/25">
-              <div>
-                <div class="flex items-center justify-between mb-3">
+            <div class="neon-card rounded-3xl p-5 min-h-[520px] flex flex-col justify-between border border-emerald/30">
+              <div class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 class="text-xl font-black text-white">🕺 설명 로테이션 순서</h2>
-                    <p class="text-[11px] text-slate-400">1인당 1분 제한! 1번부터 차례대로 나와 설명하고 끝자리로 순환합니다.</p>
+                    <h2 class="text-xl font-black text-white">🕺 설명 로테이션 자리 순서</h2>
+                    <p class="text-[11px] text-slate-400">1번부터 순서대로 설명자로 나옵니다. (▲/▼로 실제 자리 조정 가능)</p>
                   </div>
                   <div class="flex items-center gap-1.5">
-                    <button onclick="window.__g5.shuffleQueue()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-black text-gold transition">🔀 순서 섞기</button>
-                    <span class="px-3 py-1 rounded-full bg-white/10 font-black text-xs text-emerald tabular-nums">${queueIds.length} / ${r.maxPlayers || 10}</span>
+                    <span class="px-3 py-1 rounded-full bg-white/10 font-black text-xs text-gold tabular-nums">${list.length} / ${r.maxPlayers || 10}명</span>
+                    <button onclick="window.__g5.shuffleQueue()" class="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-sideB transition">🔀 섞기</button>
                   </div>
                 </div>
 
-                ${queueIds.length === 0 ? `
-                  <div class="py-20 text-center space-y-2 text-slate-400">
+                ${orderedIds.length === 0 ? `
+                  <div class="py-16 text-center space-y-2 text-slate-400">
                     <div class="text-4xl">📱</div>
                     <div class="font-bold">QR 코드를 스캔해 입장하거나 [🤖 봇 채우기]로 바로 테스트해 보세요!</div>
                   </div>
                 ` : `
-                  <div class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
-                    ${queueIds.map((pid, idx) => {
+                  <div class="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                    ${orderedIds.map((pid, idx) => {
                       const p = normalizePlayer(state.players[pid]);
                       if (!p) return '';
                       return `
-                        <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-2xl border ${idx === 0 ? 'border-emerald glow-emerald' : 'border-white/10'}">
+                        <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-2xl border ${idx === 0 ? 'border-emerald/60' : 'border-white/10'}">
                           <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs ${idx === 0 ? 'bg-emerald text-bgDark' : 'bg-white/10 text-slate-300'}">${idx + 1}</span>
-                            <img src="${p.avatar}" class="w-9 h-9 rounded-xl object-cover border ${p.isHostPlayer ? 'border-gold' : 'border-white/20'}" />
+                            <span class="w-7 text-center font-black text-xs ${idx === 0 ? 'text-emerald' : 'text-slate-400'}">${idx === 0 ? '1번🕺' : `${idx + 1}번`}</span>
+                            <img src="${p.avatar}" class="w-9 h-9 rounded-xl object-cover border ${p.isHostPlayer ? 'border-gold' : 'border-white/20'} shrink-0" />
                             <div class="min-w-0">
-                              <div class="text-xs sm:text-sm font-black text-white truncate">
-                                ${escapeHtml(p.name)}
-                                ${p.isHostPlayer ? '<span class="text-gold text-[10px] ml-1">👑방장</span>' : ''}
-                                ${idx === 0 ? '<span class="px-1.5 py-0.5 ml-1 rounded bg-emerald/25 text-emerald text-[10px]">첫 설명자</span>' : ''}
-                              </div>
+                              <div class="text-xs sm:text-sm font-black text-white truncate">${p.isHostPlayer ? '👑 ' : ''}${escapeHtml(p.name)}</div>
+                              <div class="text-[10px] text-slate-400">${idx === 0 ? '첫 번째 설명자' : (p.isBot ? '🤖 테스트 봇' : '대기 좌석')}</div>
                             </div>
                           </div>
                           <div class="flex items-center gap-1 shrink-0">
-                            <button onclick="window.__g5.moveQueue('${pid}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black text-white">▲</button>
-                            <button onclick="window.__g5.moveQueue('${pid}', 1)" ${idx === queueIds.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-black text-white">▼</button>
-                            <button onclick="window.__g5.kick('${pid}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs font-black text-slate-400 hover:text-white ml-1">✕</button>
+                            <button onclick="window.__g5.moveQueue('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200">▲</button>
+                            <button onclick="window.__g5.moveQueue('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200">▼</button>
+                            <button onclick="window.__g5.kick('${p.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs font-black text-slate-400 hover:text-white">✕</button>
                           </div>
                         </div>
                       `;
                     }).join('')}
                   </div>
                 `}
+
+                <!-- AI 실시간 블라인드 출제 옵션 -->
+                <div class="bg-slate-900/80 rounded-2xl p-3 border border-sideB/30 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs font-black text-sideB">🛡️ AI 실시간 블라인드 출제 (방장도 제시어 모름!)</div>
+                    <div class="text-[10px] text-slate-400 truncate">${hasAiKey ? 'Gemini 키 연동됨 · 시작 시 보통 난이도 5개 카테고리 즉석 출제' : 'API 키 미등록 시 내장 백업 제시어 100개로 자동 진행'}</div>
+                  </div>
+                  <button onclick="window.__g5.toggleAiBlind()" class="px-3 py-1.5 rounded-xl font-black text-xs shrink-0 transition ${state.useAiBlindMode && hasAiKey ? 'bg-sideB text-bgDark' : 'bg-slate-800 text-slate-300 border border-white/15'}">
+                    ${state.useAiBlindMode ? (hasAiKey ? 'ON' : '키 필요') : 'OFF'}
+                  </button>
+                </div>
               </div>
 
-              <div class="pt-5 mt-5 border-t border-white/10 space-y-2.5">
-                <!-- 🛡️ 공정성 보장: AI 실시간 블라인드 출제 토글 -->
-                <div class="flex items-center justify-between gap-2 bg-slate-900/85 px-3.5 py-2.5 rounded-2xl border ${state.useAiBlindMode && getGeminiApiKey() ? 'border-sideB/60' : 'border-white/10'}">
-                  <div class="min-w-0">
-                    <div class="text-xs font-black ${state.useAiBlindMode && getGeminiApiKey() ? 'text-sideB' : 'text-slate-300'}">
-                      🛡️ AI 실시간 블라인드 출제 (방장도 모름!)
-                    </div>
-                    <div class="text-[10px] text-slate-400 truncate">
-                      ${getGeminiApiKey()
-                        ? '시작 즉시 사물·동물·직업·한국 속담·감정(보통 난이도) 65개 AI 생성'
-                        : '3번 게임과 동일한 Gemini API 키를 넣으면 AI 즉석 출제 활성화'}
-                    </div>
-                  </div>
-                  ${getGeminiApiKey() ? `
-                    <button onclick="window.__g5.toggleAiBlind()" class="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 transition ${state.useAiBlindMode ? 'bg-sideB text-bgDark' : 'bg-slate-700 text-slate-300'}">
-                      ${state.useAiBlindMode ? 'ON' : 'OFF'}
-                    </button>
-                  ` : `
-                    <button onclick="window.__g5.openAiKey()" class="px-3 py-1.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB text-[11px] font-black shrink-0">키 등록</button>
-                  `}
-                </div>
-
-                <button onclick="window.__g5.startIntro()" ${state.aiGenerating ? 'disabled' : ''} class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB text-bgDark font-black text-lg shadow-2xl hover:brightness-110 disabled:opacity-50 transition">
+              <div class="pt-4 mt-4 border-t border-white/10 space-y-2.5">
+                <button onclick="window.__g5.startIntro()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB text-bgDark font-black text-lg shadow-2xl hover:brightness-110 transition">
                   🕺 5번 게임 규칙 브리핑 & 시작하기 →
                 </button>
                 <div class="grid grid-cols-2 gap-2">
                   <button onclick="window.__g5.startPractice()" ${state.aiGenerating ? 'disabled' : ''} class="py-3 rounded-2xl bg-sideB/15 hover:bg-sideB/25 border border-sideB/50 text-sideB font-black text-xs sm:text-sm disabled:opacity-50 transition">
-                    ${state.aiGenerating ? '🤖 AI 생성 중...' : '🎯 연습게임 (2분 릴레이)'}
+                    ${state.aiGenerating ? '🤖 생성 중...' : '🎯 연습게임 (2분)'}
                   </button>
-                  <button onclick="window.__g5.startMain()" ${state.aiGenerating ? 'disabled' : ''} class="py-3 rounded-2xl bg-gold/20 hover:bg-gold/30 border border-gold/50 text-gold font-black text-xs sm:text-sm disabled:opacity-50 transition">
-                    ${state.aiGenerating ? '🤖 AI 제시어 출제 중...' : '🚀 본 게임 바로 시작 (10분)'}
+                  <button onclick="window.__g5.startMain()" ${state.aiGenerating ? 'disabled' : ''} class="py-3 rounded-2xl bg-gold/20 hover:bg-gold/30 border border-gold/60 text-gold font-black text-xs sm:text-sm disabled:opacity-50 transition">
+                    ${state.aiGenerating ? '🤖 AI 출제 중...' : '🚀 본 게임 바로 시작 (10분)'}
                   </button>
                 </div>
               </div>
@@ -2175,9 +2284,9 @@
 
           <!-- 우측: 실시간 누적 순위 사이드바 -->
           <div class="lg:col-span-3">
-            <div class="neon-card rounded-3xl p-4 space-y-3 border border-gold/20">
+            <div class="neon-card rounded-3xl p-4 space-y-3 border border-gold/25">
               <div class="flex items-center justify-between">
-                <h3 class="text-sm font-black text-gold">🏆 실시간 누적 순위</h3>
+                <h3 class="text-sm font-black text-gold">🏆 5개 게임 누적 순위</h3>
                 <button onclick="window.__g5.openLeaderboard()" class="text-[11px] font-bold text-sideB hover:underline">전체 보기</button>
               </div>
               <div class="space-y-2 max-h-[520px] overflow-y-auto pr-1">
@@ -2495,95 +2604,100 @@
       const isBusy = state.slotPhase === 'sucking' || state.slotPhase === 'spinning';
       const isDone = state.slotPhase === 'done';
       const isMaxed = list.length >= MAX_G5_PENALTIES;
-      // 주변에 네모 상자를 예쁘게 배치 (위/아래로 자동 분할 · 최대 20개 지원)
       const half = Math.ceil(list.length / 2);
       const topCards = list.slice(0, half);
       const bottomCards = list.slice(half);
       const gridColsClass = list.length > 12 ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4';
-      const cardPadClass = list.length > 12 ? 'p-2.5 min-h-[58px]' : 'p-3.5 min-h-[74px]';
+      const cardPadClass = list.length > 12 ? 'px-2.5 py-2 min-h-[46px]' : 'px-3 py-2.5 min-h-[58px]';
 
       return `
-        <div class="max-w-6xl mx-auto space-y-5 animate-pop">
-          <!-- 상단 꼴찌 안내 & 돌아가기 -->
-          <div class="neon-card rounded-3xl p-4 sm:p-5 border-2 border-sideA/50 flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3.5">
+        <div class="stage-enter flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+          <!-- 상단 꼴찌 안내 + 벌칙 추가 통합 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border-2 border-sideA/50 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-3">
               ${loser ? `
                 <div class="relative shrink-0">
-                  <img src="${loser.avatar}" class="w-14 h-14 rounded-2xl object-cover border-2 border-sideA shadow-lg" />
-                  <span class="absolute -bottom-1 -right-1 text-lg">😭</span>
+                  <img src="${loser.avatar}" class="w-11 h-11 rounded-xl object-cover border-2 border-sideA shadow-lg" />
+                  <span class="absolute -bottom-1 -right-1 text-sm">😭</span>
                 </div>
                 <div>
-                  <span class="px-2.5 py-0.5 rounded-full bg-sideA text-white text-[10px] font-black">LAST PLACE PENALTY SLOT</span>
-                  <h1 class="text-xl sm:text-3xl font-black text-white mt-0.5">💀 꼴찌 <span class="text-gold">${escapeHtml(loser.name)}</span>님 벌칙 슬롯머신!</h1>
+                  <div class="text-[10px] font-black text-pink-300 uppercase">STAGE 4 / 4 · LAST PLACE PENALTY SLOT</div>
+                  <h1 class="text-lg sm:text-2xl font-black text-white">💀 꼴찌 <span class="text-gold">${escapeHtml(loser.name)}</span>님 벌칙 슬롯머신!</h1>
                 </div>
-              ` : `<h1 class="text-2xl font-black text-white">💀 꼴찌 벌칙 슬롯머신!</h1>`}
+              ` : `<h1 class="text-xl font-black text-white">💀 꼴찌 벌칙 슬롯머신!</h1>`}
             </div>
-            <button onclick="window.__g5.closePenaltySlot()" ${isBusy ? 'disabled' : ''}
-              class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-black text-slate-200 transition">
-              ← 시상식으로 돌아가기
-            </button>
+            <div class="flex items-center gap-2">
+              <button onclick="window.__g5.goSettleStage('podium')" ${isBusy ? 'disabled' : ''}
+                class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-black text-slate-200 transition">
+                ← 시상식으로
+              </button>
+              <button onclick="window.__g5.goHub()" ${isBusy ? 'disabled' : ''}
+                class="px-3.5 py-2 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 disabled:opacity-40 text-xs font-black text-emerald transition">
+                🏠 허브 대기실
+              </button>
+            </div>
           </div>
 
-          <!-- 벌칙 직접 추가 / 개수 표시(최대 20개) / 초기화 바 -->
-          <div class="neon-card rounded-2xl p-3.5 border border-white/10 flex flex-wrap items-center gap-2">
-            <span class="px-3 py-2 rounded-xl ${isMaxed ? 'bg-sideA/25 border border-sideA text-pink-200' : 'bg-gold/15 border border-gold/40 text-gold'} text-xs font-black tabular-nums shrink-0">
+          <!-- 벌칙 직접 추가 / 개수 표시(최대 20개) 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-3.5 py-2 border border-white/10 flex flex-wrap items-center gap-2">
+            <span class="px-3 py-1.5 rounded-xl ${isMaxed ? 'bg-sideA/25 border border-sideA text-pink-200' : 'bg-gold/15 border border-gold/40 text-gold'} text-xs font-black tabular-nums shrink-0">
               벌칙 ${list.length} / ${MAX_G5_PENALTIES}개
             </span>
             <input id="g5-new-penalty-input" maxlength="36" placeholder="${isMaxed ? '최대 20개까지 모두 채워졌습니다!' : '벌칙 내용을 직접 입력 후 Enter (최대 20개까지 작성 가능)'}"
               onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__g5.addG5Penalty(); }"
               ${(isBusy || isMaxed) ? 'disabled' : ''}
-              class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideA disabled:opacity-50" />
+              class="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideA disabled:opacity-50" />
             <button onclick="window.__g5.addG5Penalty()" ${(isBusy || isMaxed) ? 'disabled' : ''}
-              class="px-4 py-2.5 rounded-xl bg-sideA hover:brightness-110 disabled:opacity-40 text-white font-black text-xs shrink-0 transition">➕ 벌칙 추가</button>
+              class="px-3.5 py-1.5 rounded-xl bg-sideA hover:brightness-110 disabled:opacity-40 text-white font-black text-xs shrink-0 transition">➕ 추가</button>
             <button onclick="window.__g5.resetG5Penalties()" ${isBusy ? 'disabled' : ''}
-              class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold text-xs shrink-0 transition">🔄 기본 벌칙 복원</button>
+              class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold text-xs shrink-0 transition">🔄 기본 복원</button>
           </div>
 
-          <!-- 메인 벌칙 판: 주변 벌칙 네모 상자들 + 가운데 슬롯머신 상자 -->
-          <div id="slot-arena" class="neon-card rounded-3xl p-5 sm:p-7 border-2 border-gold/40 space-y-5 relative overflow-hidden">
+          <!-- 메인 벌칙 판 (남은 화면 높이 100% 채움!) -->
+          <div id="slot-arena" class="flex-1 min-h-0 neon-card rounded-3xl p-4 sm:p-5 border-2 border-gold/40 flex flex-col justify-between gap-3 relative overflow-hidden">
             <!-- 상단 벌칙 네모 상자들 -->
-            <div class="grid ${gridColsClass} gap-2.5 sm:gap-3">
+            <div class="grid ${gridColsClass} gap-2">
               ${topCards.map((txt, idx) => `
-                <div class="penalty-card-item relative rounded-2xl ${cardPadClass} bg-slate-900/95 border-2 border-sideB/45 shadow-lg flex items-center justify-center text-center ${isDone ? 'opacity-30' : ''}">
-                  <span class="text-xs sm:text-sm font-black text-white break-keep leading-snug">${escapeHtml(txt)}</span>
+                <div class="penalty-card-item relative rounded-xl ${cardPadClass} bg-slate-900/95 border-2 border-sideB/45 shadow-lg flex items-center justify-center text-center ${isDone ? 'opacity-30' : ''}">
+                  <span class="text-[11px] sm:text-xs font-black text-white break-keep leading-snug">${escapeHtml(txt)}</span>
                   ${state.slotPhase === 'idle' ? `
                     <button onclick="window.__g5.removeG5Penalty(${idx})" title="삭제"
-                      class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slate-800 hover:bg-sideA border border-white/20 text-[10px] font-black text-slate-300 hover:text-white flex items-center justify-center transition">✕</button>
+                      class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-800 hover:bg-sideA border border-white/20 text-[9px] font-black text-slate-300 hover:text-white flex items-center justify-center transition">✕</button>
                   ` : ''}
                 </div>
               `).join('')}
             </div>
 
             <!-- 가운데 초대형 슬롯머신 상자 -->
-            <div class="flex flex-col items-center justify-center py-2">
-              <div id="slot-machine-box" class="w-full max-w-xl rounded-3xl p-5 sm:p-7 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-4 ${isDone ? 'border-gold glow-gold' : (isBusy ? 'border-sideA glow-a' : 'border-gold/70')} shadow-2xl text-center space-y-4 relative">
+            <div class="flex-1 min-h-0 flex items-center justify-center py-1">
+              <div id="slot-machine-box" class="w-full max-w-xl rounded-3xl p-4 sm:p-6 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-4 ${isDone ? 'border-gold glow-gold' : (isBusy ? 'border-sideA glow-a' : 'border-gold/70')} shadow-2xl text-center space-y-3 relative">
                 <div class="flex items-center justify-center gap-2">
-                  <span class="w-3 h-3 rounded-full ${isBusy ? 'bg-sideA animate-ping' : 'bg-gold'}"></span>
-                  <span class="text-xs font-black tracking-widest text-gold uppercase">ULTIMATE PENALTY SLOT MACHINE</span>
-                  <span class="w-3 h-3 rounded-full ${isBusy ? 'bg-sideB animate-ping' : 'bg-gold'}"></span>
+                  <span class="w-2.5 h-2.5 rounded-full ${isBusy ? 'bg-sideA animate-ping' : 'bg-gold'}"></span>
+                  <span class="text-[11px] font-black tracking-widest text-gold uppercase">ULTIMATE PENALTY SLOT MACHINE</span>
+                  <span class="w-2.5 h-2.5 rounded-full ${isBusy ? 'bg-sideB animate-ping' : 'bg-gold'}"></span>
                 </div>
 
                 <!-- 슬롯 릴 표시창 -->
-                <div class="rounded-2xl bg-black/85 border-2 ${isDone ? 'border-gold' : 'border-white/20'} px-4 py-7 sm:py-9 min-h-[118px] flex items-center justify-center overflow-hidden shadow-inner">
-                  <div id="slot-display-text" class="${isDone ? 'text-2xl sm:text-3xl text-gold animate-pop' : 'text-lg sm:text-2xl text-white'} font-black break-keep leading-snug">
+                <div class="rounded-2xl bg-black/85 border-2 ${isDone ? 'border-gold' : 'border-white/20'} px-4 py-5 sm:py-7 min-h-[96px] flex items-center justify-center overflow-hidden shadow-inner">
+                  <div id="slot-display-text" class="${isDone ? 'text-xl sm:text-3xl text-gold animate-pop' : 'text-base sm:text-2xl text-white'} font-black break-keep leading-snug">
                     ${isDone ? `🎉 ${escapeHtml(state.slotWinnerPenalty)}` : escapeHtml(state.slotCurrentText)}
                   </div>
                 </div>
 
                 ${isDone && loser ? `
-                  <div class="animate-pop bg-sideA/20 border border-sideA rounded-2xl p-3 text-sm sm:text-base font-black text-pink-100">
+                  <div class="animate-pop bg-sideA/20 border border-sideA rounded-xl p-2 text-xs sm:text-sm font-black text-pink-100">
                     😭 ${escapeHtml(loser.name)}님의 최종 벌칙이 확정되었습니다!!
                   </div>
                 ` : ''}
 
-                <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <div class="flex flex-wrap items-center justify-center gap-3">
                   ${isDone ? `
-                    <button onclick="window.__g5.resetSlotReady()" class="px-8 py-3.5 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-base shadow-xl glow-gold transition">
+                    <button onclick="window.__g5.resetSlotReady()" class="px-7 py-3 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
                       🔄 벌칙 상자 다시 꺼내기 (재추첨)
                     </button>
                   ` : `
                     <button id="slot-spin-btn" onclick="window.__g5.spinPenaltySlot()" ${isBusy ? 'disabled' : ''}
-                      class="px-10 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-lg sm:text-xl shadow-2xl glow-gold transition">
+                      class="px-9 py-3.5 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
                       🎰 슬롯머신 작동!! (벌칙 추첨)
                     </button>
                   `}
@@ -2592,15 +2706,15 @@
             </div>
 
             <!-- 하단 벌칙 네모 상자들 -->
-            <div class="grid ${gridColsClass} gap-2.5 sm:gap-3">
+            <div class="grid ${gridColsClass} gap-2">
               ${bottomCards.map((txt, bIdx) => {
                 const realIdx = half + bIdx;
                 return `
-                  <div class="penalty-card-item relative rounded-2xl ${cardPadClass} bg-slate-900/95 border-2 border-sideA/45 shadow-lg flex items-center justify-center text-center ${isDone ? 'opacity-30' : ''}">
-                    <span class="text-xs sm:text-sm font-black text-white break-keep leading-snug">${escapeHtml(txt)}</span>
+                  <div class="penalty-card-item relative rounded-xl ${cardPadClass} bg-slate-900/95 border-2 border-sideA/45 shadow-lg flex items-center justify-center text-center ${isDone ? 'opacity-30' : ''}">
+                    <span class="text-[11px] sm:text-xs font-black text-white break-keep leading-snug">${escapeHtml(txt)}</span>
                     ${state.slotPhase === 'idle' ? `
                       <button onclick="window.__g5.removeG5Penalty(${realIdx})" title="삭제"
-                        class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slate-800 hover:bg-sideA border border-white/20 text-[10px] font-black text-slate-300 hover:text-white flex items-center justify-center transition">✕</button>
+                        class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-800 hover:bg-sideA border border-white/20 text-[9px] font-black text-slate-300 hover:text-white flex items-center justify-center transition">✕</button>
                     ` : ''}
                   </div>
                 `;
@@ -2611,185 +2725,296 @@
       `;
     }
 
+    // 한 화면 4단계 정산 슬라이드:
+    // Stage 1: 5번 게임 성적표 & 어워드 -> Stage 2: 1~5번 게임별 누적 추격 레이스 -> Stage 3: 시상식 & 꼴찌 -> Stage 4: 꼴찌 벌칙 슬롯
     function renderHostSettlement(r) {
       const isPractice = !!r.isPractice;
       const summary = computeG5Summary(r.g5);
 
       const g5Ranked = getPlayersList().map((p) => {
         const st = summary.stats[p.id] || { purePoints: 0, awardBonus: 0, guessCount: 0, actSuccessCount: 0, passCount: 0, timeoutCount: 0 };
-        const bonus = (!isPractice && state.settleShowAwards) ? st.awardBonus : 0;
-        return { ...p, st, displayScore: st.purePoints + bonus };
+        return { ...p, st, displayScore: st.purePoints + (isPractice ? 0 : st.awardBonus) };
       }).sort((a, b) => b.displayScore - a.displayScore || b.st.guessCount - a.st.guessCount);
 
       const maxG5 = Math.max(8, ...g5Ranked.map((p) => Math.max(0, p.displayScore)));
+
+      // 연습 게임 종료 화면 (간단 요약)
+      if (isPractice) {
+        return `
+          <div class="space-y-5 max-w-4xl mx-auto py-2">
+            <div class="text-center space-y-1.5">
+              <span class="px-4 py-1 rounded-full bg-sideB/20 text-sideB border border-sideB/50 text-xs font-black">🎯 PRACTICE SUMMARY · 점수 미반영</span>
+              <h1 class="text-3xl sm:text-4xl font-black text-white">🎯 몸으로 말해요 연습 완료!</h1>
+              <p class="text-sm text-slate-300">총 <b class="text-emerald">${summary.totalCorrect}문제 정답</b> · <b class="text-sideB">${summary.totalPass}회 수동패스</b> · <b class="text-sideA">${summary.totalTimeout}회 시간초과</b></p>
+            </div>
+            <div class="neon-card rounded-3xl p-4 sm:p-5 border border-white/10 space-y-2">
+              ${g5Ranked.map((p, idx) => `
+                <div class="flex items-center justify-between bg-slate-900/75 px-3.5 py-2.5 rounded-2xl border border-white/5">
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-6 text-center font-black text-gold">${idx + 1}</span>
+                    <img src="${p.avatar}" class="w-9 h-9 rounded-full object-cover" />
+                    <span class="font-black text-sm text-white">${escapeHtml(p.name)}</span>
+                  </div>
+                  <div class="flex items-center gap-2 text-xs font-black">
+                    <span class="text-emerald">정답 ${p.st.guessCount}</span>
+                    <span class="text-sideB">설명 ${p.st.actSuccessCount}</span>
+                    <span class="text-gold text-base ml-2 tabular-nums">${p.st.purePoints}점</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="flex flex-wrap justify-center gap-3">
+              <button onclick="window.__g5.startMain()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">🚀 본 게임 10분 릴레이 시작하기!</button>
+              <button onclick="window.__g5.startPractice()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">🔄 연습게임 다시 하기</button>
+              <button onclick="window.__g5.backToLobby()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-base transition">대기실로</button>
+            </div>
+          </div>
+        `;
+      }
+
       const grandSorted = getSortedLeaderboard();
       const loser = grandSorted.length >= 2 ? grandSorted[grandSorted.length - 1] : null;
-      const maxGrand = Math.max(10, ...grandSorted.map((p) => Math.max(0, p.totalScore)));
+      const stage = state.settleStage || 'g5_result';
 
-      // 꼴찌 벌칙 슬롯머신 화면이 열려 있으면 전용 뷰 표시
-      if (!isPractice && state.penaltyViewOpen) {
+      // ---------------- STAGE 4: 꼴찌 벌칙 슬롯머신 (한 화면) ----------------
+      if (stage === 'penalty') {
         return renderLastPenaltySlotView(loser);
       }
 
-      return `
-        <div class="space-y-6">
-          <div class="text-center space-y-2">
-            <span class="px-4 py-1.5 rounded-full ${isPractice ? 'bg-sideB/20 text-sideB border border-sideB/50' : 'bg-gold/20 text-gold border border-gold/50'} text-xs font-black">
-              ${isPractice ? '🎯 PRACTICE SUMMARY · 점수 미반영' : '🏁 GAME 5 FINAL SETTLEMENT'}
-            </span>
-            <h1 class="text-3xl sm:text-5xl font-black text-white">
-              ${isPractice ? '🎯 몸으로 말해요 연습 완료!' : '🕺 5번 게임(몸으로 말해요) 최종 결과'}
-            </h1>
-            <p class="text-sm text-slate-300">
-              총 <b class="text-emerald">${summary.totalCorrect}문제 정답</b> · <b class="text-sideB">${summary.totalPass}회 수동패스</b> · <b class="text-sideA">${summary.totalTimeout}회 시간초과(-1점)</b>
-            </p>
-          </div>
-
-          <!-- 5번 게임 개인별 성적표 -->
-          <div class="neon-card rounded-3xl p-4 sm:p-6 border border-white/10 space-y-3">
-            ${g5Ranked.map((p, idx) => {
-              const pct = Math.max(6, Math.round((Math.max(0, p.displayScore) / maxG5) * 100));
-              return `
-                <div class="grid grid-cols-1 lg:grid-cols-12 items-center gap-2.5 bg-slate-900/75 p-3 rounded-2xl border ${idx === 0 ? 'border-gold/60' : 'border-white/5'}">
-                  <div class="lg:col-span-3 flex items-center gap-2.5 min-w-0">
-                    <span class="w-7 text-center font-black ${idx === 0 ? 'text-gold text-lg' : 'text-slate-400 text-sm'}">${idx + 1}</span>
-                    <img src="${p.avatar}" class="w-10 h-10 rounded-full object-cover border-2 ${idx === 0 ? 'border-gold' : 'border-white/15'} shrink-0" />
-                    <div class="font-black text-sm text-white truncate">${p.isHostPlayer ? '<span class="text-gold">👑 </span>' : ''}${escapeHtml(p.name)}</div>
-                  </div>
-                  <div class="lg:col-span-4 flex items-center gap-2.5">
-                    <div class="flex-1 h-5 bg-slate-950 rounded-full overflow-hidden border border-white/10">
-                      <div class="h-full rounded-full ${idx === 0 ? 'bg-gradient-to-r from-gold to-amber-400' : 'bg-gradient-to-r from-emerald to-sideB'}" style="width:${pct}%"></div>
-                    </div>
-                    <div class="font-black text-base ${p.displayScore < 0 ? 'text-sideA' : 'text-gold'} tabular-nums min-w-[54px] text-right">${p.displayScore}점</div>
-                  </div>
-                  <div class="lg:col-span-5 flex flex-wrap items-center lg:justify-end gap-1.5 text-[11px] font-black">
-                    <span class="px-2.5 py-1 rounded-lg bg-emerald/20 text-emerald">🎉 정답 ${p.st.guessCount} (+${p.st.guessCount * 2})</span>
-                    <span class="px-2.5 py-1 rounded-lg bg-sideB/20 text-sideB">🕺 설명 ${p.st.actSuccessCount} (+${p.st.actSuccessCount})</span>
-                    <span class="px-2 py-1 rounded-lg bg-slate-800 text-slate-400">⏭️ 패스 ${p.st.passCount}</span>
-                    ${p.st.timeoutCount > 0 ? `<span class="px-2 py-1 rounded-lg bg-sideA/25 text-pink-200">⏰ 초과 ${p.st.timeoutCount} (-${p.st.timeoutCount})</span>` : ''}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-
-          ${(!isPractice && state.settleShowAwards) ? `
-            <!-- 5번 게임 특별 어워드 4종 -->
-            <div class="neon-card rounded-3xl p-5 sm:p-6 border-2 border-emerald/50 space-y-4">
-              <div class="text-center">
-                <h2 class="text-2xl font-black text-emerald">🏆 5번 게임 특별 어워드 (+3점 보너스 합산 완료!)</h2>
-                <p class="text-xs text-slate-300 mt-1">공동 수상자 전원에게 +3점이 최종 순위표에 반영되었습니다.</p>
+      // ---------------- STAGE 3: 최종 시상식 & 우는 꼴찌 (한 화면) ----------------
+      if (stage === 'podium') {
+        return `
+          <div class="stage-enter flex-1 min-h-0 flex flex-col justify-between gap-3 overflow-hidden">
+            <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 neon-card rounded-2xl px-5 py-3 border border-gold/40">
+              <div>
+                <span class="text-[10px] font-black tracking-widest text-gold uppercase">STAGE 3 / 4 · 2026 YEAR-END PARTY GRAND CEREMONY</span>
+                <h1 class="text-xl sm:text-3xl font-black text-white">👑 5개 게임 최종 시상식 & 오늘의 꼴찌 👑</h1>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                ${summary.awardsList.map((aw) => `
-                  <div class="bg-slate-900/90 rounded-2xl p-4 border border-emerald/30 text-center space-y-2">
-                    <div class="text-3xl">${aw.icon}</div>
-                    <div class="font-black text-base text-gold">${aw.title}</div>
-                    <div class="text-[11px] text-slate-400 break-keep">${escapeHtml(aw.desc)}</div>
-                    <div class="pt-2 border-t border-white/10 space-y-1">
-                      ${aw.winners.length ? aw.winners.map((w) => `
-                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gold/15 border border-gold/40 text-xs font-black text-white m-0.5">
-                          <img src="${w.avatar}" class="w-5 h-5 rounded-full object-cover" />
-                          <span>${escapeHtml(w.name)}</span>
-                          <span class="text-emerald">+3</span>
-                        </div>
-                      `).join('') : `<div class="text-xs text-slate-500">해당자 없음</div>`}
-                    </div>
-                  </div>
+              <div class="flex items-center gap-2">
+                <button onclick="window.__g5.goSettleStage('grand_race')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200 transition">← 누적 레이스 다시 보기</button>
+                <button onclick="window.__g5.openLeaderboard()" class="px-3.5 py-2 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">📊 상세 순위표</button>
+              </div>
+            </div>
+
+            <!-- 중앙 1·2·3등 기뻐하는 캐릭터 시상대 + 우측 우는 꼴찌 캐릭터 (화면 정중앙 꽉 차게) -->
+            <div class="flex-1 min-h-0 neon-card rounded-3xl p-4 sm:p-7 border-2 border-gold glow-gold flex flex-col justify-center overflow-hidden">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end w-full max-w-6xl mx-auto">
+                <div class="lg:col-span-9 grid grid-cols-3 gap-3 sm:gap-6 items-end">
+                  <div>${grandSorted[1] ? renderJoyCharacterHtml(grandSorted[1], 1) : ''}</div>
+                  <div>${grandSorted[0] ? renderJoyCharacterHtml(grandSorted[0], 0) : ''}</div>
+                  <div>${grandSorted[2] ? renderJoyCharacterHtml(grandSorted[2], 2) : ''}</div>
+                </div>
+                <div class="lg:col-span-3 flex flex-col items-center justify-end lg:border-l border-white/10 lg:pl-5">
+                  ${loser ? renderCryCharacterHtml(loser) : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- 하단 꼴찌 벌칙 슬롯머신 이동 버튼 -->
+            <div class="shrink-0 flex flex-wrap items-center justify-center gap-3 pb-1">
+              ${loser ? `
+                <button onclick="window.__g5.openPenaltySlot()"
+                  class="px-10 sm:px-14 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-lg sm:text-2xl shadow-2xl glow-a animate-bounce transition">
+                  💀 꼴찌(${escapeHtml(loser.name)})는 벌칙을 정하러 가볼까요? →
+                </button>
+              ` : `
+                <button onclick="window.__g5.goHub()" class="px-8 py-4 rounded-2xl bg-emerald text-bgDark font-black text-lg">🏠 허브 대기실로 돌아가기</button>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      // ---------------- STAGE 2: 1번~5번 게임별 누적 점수 긴장감 추격 레이스 (한 화면) ----------------
+      if (stage === 'grand_race') {
+        const curStep = state.grandRaceStep;
+        const stepInfo = GRAND_RACE_STEPS[curStep] || GRAND_RACE_STEPS[0];
+        const raceList = getPlayersList().map((p) => ({
+          ...p,
+          stepScore: getCumulativeScoreAtStep(p, curStep),
+          stepDelta: getStepDelta(p, curStep),
+        })).sort((a, b) => b.stepScore - a.stepScore || (a.joinedAt || 0) - (b.joinedAt || 0));
+
+        const maxStepScore = Math.max(10, ...raceList.map((p) => Math.max(0, p.stepScore)));
+        const isFinalStep = curStep >= 6;
+
+        return `
+          <div class="stage-enter flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+            <!-- 상단 타이틀 + 게임별 단계 탭 (G1 -> G2 -> G3 -> G4 -> G5 -> 최종) -->
+            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border-2 ${isFinalStep ? 'border-gold glow-gold' : 'border-sideB/40'} flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-white/10 ${stepInfo.color} text-[10px] font-black tracking-widest">STAGE 2 / 4 · ${stepInfo.badge}</span>
+                  ${state.grandRaceAutoPlaying ? `<span class="text-[11px] font-black text-sideA animate-pulse">🔥 자동 긴장감 재생 중...</span>` : ''}
+                </div>
+                <h1 class="text-lg sm:text-2xl font-black text-white truncate mt-0.5">${stepInfo.title}</h1>
+              </div>
+
+              <!-- G1 ~ 최종 단계 칩 -->
+              <div class="flex items-center gap-1 flex-wrap">
+                ${GRAND_RACE_STEPS.slice(1).map((s) => `
+                  <button onclick="window.__g5.grandRaceJump(${s.step})"
+                    class="px-2.5 py-1.5 rounded-xl font-black text-xs transition ${curStep === s.step ? 'bg-gold text-bgDark glow-gold scale-105' : (curStep > s.step ? 'bg-emerald/25 border border-emerald/50 text-emerald' : 'bg-slate-900 border border-white/10 text-slate-400 hover:border-white/30')}">
+                    ${s.short}
+                  </button>
                 `).join('')}
               </div>
             </div>
 
-            <!-- 🔥 모든 유저 5개 게임 최종 종합 점수 카운트업 게이지 -->
-            <div class="neon-card rounded-3xl p-5 sm:p-6 border-2 border-gold/50 space-y-3">
-              <div class="flex items-center justify-between flex-wrap gap-2">
-                <h2 class="text-xl sm:text-2xl font-black text-gold">📈 5개 게임 최종 종합 점수 합산 레이스!</h2>
-                <span class="text-xs font-black ${state.grandCountupRunning ? 'text-sideA animate-pulse' : 'text-emerald'}">
-                  ${state.grandCountupRunning ? '🔥 점수 집계 올라가는 중...' : '✅ 최종 집계 완료!'}
-                </span>
-              </div>
-              <div class="space-y-2">
-                ${grandSorted.map((p, idx) => {
-                  const isLast = loser && p.id === loser.id;
-                  const finalPct = Math.max(6, Math.round((Math.max(0, p.totalScore) / maxGrand) * 100));
-                  return `
-                    <div class="flex items-center gap-3 bg-slate-900/80 px-3 py-2 rounded-2xl border ${idx === 0 ? 'border-gold/60' : (isLast ? 'border-sideA/60' : 'border-white/5')}">
-                      <span class="w-6 text-center font-black text-sm ${idx === 0 ? 'text-gold' : (isLast ? 'text-sideA' : 'text-slate-400')}">${idx + 1}</span>
-                      <img src="${p.avatar}" class="w-9 h-9 rounded-full object-cover shrink-0 border ${idx === 0 ? 'border-gold' : (isLast ? 'border-sideA' : 'border-white/20')}" />
-                      <span class="w-20 sm:w-28 text-xs sm:text-sm font-black text-white truncate">${escapeHtml(p.name)}</span>
-                      <div class="flex-1 h-4 bg-slate-950 rounded-full overflow-hidden border border-white/10">
-                        <div id="grand-score-bar-${p.id}" class="h-full rounded-full transition-all duration-100 ${idx === 0 ? 'bg-gradient-to-r from-gold to-amber-400' : (isLast ? 'bg-sideA' : 'bg-gradient-to-r from-sideB to-emerald')}"
-                          style="width:${state.grandCountupDone ? finalPct : 4}%"></div>
-                      </div>
-                      <span id="grand-score-num-${p.id}" class="w-16 text-right font-black text-base tabular-nums ${idx === 0 ? 'text-gold' : (isLast ? 'text-sideA' : 'text-white')}">
-                        ${state.grandCountupDone ? `${p.totalScore}점` : '0점'}
+            <!-- 중앙 10명 실시간 추격 레이스 보드 (남은 세로 높이 100% 꽉 채움!) -->
+            <div class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-4 border border-white/15 flex flex-col gap-1.5 overflow-hidden">
+              ${raceList.map((p, idx) => {
+                const rank = idx + 1;
+                const prevRank = state.grandRacePrevRanks[p.id];
+                const rankDiff = (curStep >= 2 && prevRank) ? (prevRank - rank) : 0;
+                const pct = curStep === 0 ? 3 : Math.max(5, Math.round((Math.max(0, p.stepScore) / maxStepScore) * 100));
+                const isLast = isFinalStep && rank === raceList.length && raceList.length >= 2;
+                const barGrad = rank === 1
+                  ? 'from-gold via-amber-400 to-yellow-300'
+                  : (isLast
+                      ? 'from-sideA to-rose-500'
+                      : (rank <= 3 ? 'from-emerald to-sideB' : 'from-indigo-500 to-sideB'));
+
+                return `
+                  <div class="flex-1 min-h-[38px] flex items-center gap-2.5 sm:gap-3 bg-slate-900/80 px-3 rounded-2xl border ${rank === 1 && curStep > 0 ? 'border-gold/70 bg-gold/10' : (isLast ? 'border-sideA/70 bg-sideA/10' : 'border-white/5')}">
+                    <!-- 순위 & 역전 배지 -->
+                    <div class="w-14 sm:w-16 shrink-0 flex items-center gap-1">
+                      <span class="w-6 text-center font-black ${rank === 1 ? 'text-gold text-base sm:text-lg' : (isLast ? 'text-sideA text-sm' : 'text-slate-300 text-sm')}">
+                        ${rank === 1 && curStep > 0 ? '👑' : (isLast ? '💀' : rank)}
                       </span>
+                      ${rankDiff > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald/25 text-emerald text-[10px] font-black">▲${rankDiff}</span>` : ''}
+                      ${rankDiff < 0 ? `<span class="px-1.5 py-0.5 rounded bg-sideA/25 text-pink-200 text-[10px] font-black">▼${Math.abs(rankDiff)}</span>` : ''}
+                    </div>
+
+                    <!-- 프로필 & 이름 -->
+                    <div class="w-24 sm:w-32 shrink-0 flex items-center gap-2 min-w-0">
+                      <img src="${p.avatar}" class="w-8 h-8 rounded-full object-cover shrink-0 border-2 ${rank === 1 && curStep > 0 ? 'border-gold' : (isLast ? 'border-sideA' : 'border-white/20')}" />
+                      <span class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(p.name)}</span>
+                    </div>
+
+                    <!-- 게이지 바 -->
+                    <div class="flex-1 h-5 sm:h-6 bg-slate-950 rounded-full overflow-hidden border border-white/10 relative">
+                      <div class="race-bar-smooth h-full rounded-full bg-gradient-to-r ${barGrad}" style="width:${pct}%"></div>
+                    </div>
+
+                    <!-- 이번 게임 증감 배지 + 현재 누적 점수 -->
+                    <div class="w-28 sm:w-36 shrink-0 flex items-center justify-end gap-2">
+                      ${curStep > 0 && p.stepDelta !== 0 ? `
+                        <span class="px-2 py-0.5 rounded-lg text-[10px] sm:text-xs font-black tabular-nums ${p.stepDelta > 0 ? 'bg-emerald/20 text-emerald' : 'bg-sideA/25 text-pink-200'}">
+                          ${p.stepDelta > 0 ? `+${p.stepDelta}` : p.stepDelta}
+                        </span>
+                      ` : `<span class="w-10"></span>`}
+                      <span id="grand-race-num-${p.id}" class="font-black text-base sm:text-xl tabular-nums min-w-[54px] text-right ${rank === 1 && curStep > 0 ? 'text-gold' : (isLast ? 'text-sideA' : 'text-white')}">
+                        ${p.stepScore}점
+                      </span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- 하단 화면 넘김 컨트롤 바 -->
+            <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-0.5">
+              <div class="flex items-center gap-2">
+                <button onclick="window.__g5.goSettleStage('g5_result')" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">← 5번 결과로</button>
+                <button onclick="window.__g5.grandRacePrev()" ${curStep <= 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-black text-white transition">◀ 이전 게임</button>
+                <button onclick="window.__g5.toggleGrandRaceAuto()" class="px-4 py-2.5 rounded-xl ${state.grandRaceAutoPlaying ? 'bg-sideA text-white' : 'bg-sideB/20 border border-sideB/50 text-sideB'} text-xs font-black transition">
+                  ${state.grandRaceAutoPlaying ? '⏸ 자동 정지' : '▶ 자동 재생'}
+                </button>
+              </div>
+
+              <div>
+                ${!isFinalStep ? `
+                  <button onclick="window.__g5.grandRaceNext()" class="px-8 py-3 rounded-2xl bg-gradient-to-r from-gold to-amber-400 hover:brightness-110 text-bgDark font-black text-sm sm:text-lg shadow-xl glow-gold transition">
+                    ${GRAND_RACE_STEPS[curStep + 1]?.short || '다음'} 점수 합산하기 ▶ (Space)
+                  </button>
+                ` : `
+                  <button onclick="window.__g5.goSettleStage('podium')" class="px-9 py-3.5 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold animate-bounce transition">
+                    👑 최종 시상식 & 오늘의 꼴찌 공개!! →
+                  </button>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ---------------- STAGE 1: 5번 게임 결과 & 어워드 한 화면 ----------------
+      return `
+        <div class="stage-enter flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+          <!-- 상단 요약 헤더 -->
+          <div class="shrink-0 neon-card rounded-2xl px-5 py-3 border border-emerald/40 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-black tracking-widest text-emerald uppercase">STAGE 1 / 4 · GAME 5 RESULT & AWARDS</span>
+              <h1 class="text-xl sm:text-3xl font-black text-white">🕺 5번 게임(몸으로 말해요) 결과 & 특별 어워드</h1>
+            </div>
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-black">
+              <span class="px-3 py-1 rounded-full bg-emerald/20 text-emerald">🎉 정답 ${summary.totalCorrect}</span>
+              <span class="px-3 py-1 rounded-full bg-sideB/20 text-sideB">⏭️ 패스 ${summary.totalPass}</span>
+              <span class="px-3 py-1 rounded-full bg-sideA/20 text-pink-200">⏰ 초과 ${summary.totalTimeout}</span>
+            </div>
+          </div>
+
+          <!-- 중앙 2단 분할: 좌측(5번 게임 개인 순위 10명) + 우측(특별 어워드 4종) -->
+          <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+            <!-- 좌측 7칸: 5번 게임 성적표 -->
+            <div class="lg:col-span-7 neon-card rounded-3xl p-3 sm:p-4 border border-white/10 flex flex-col gap-1.5 min-h-0 overflow-hidden">
+              <div class="shrink-0 text-xs font-black text-slate-300 px-1">📊 5번 게임 개인 성적 (어워드 보너스 +3점 포함)</div>
+              <div class="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
+                ${g5Ranked.map((p, idx) => {
+                  const pct = Math.max(6, Math.round((Math.max(0, p.displayScore) / maxG5) * 100));
+                  return `
+                    <div class="flex-1 min-h-[38px] flex items-center gap-2.5 bg-slate-900/75 px-3 rounded-xl border ${idx === 0 ? 'border-gold/60' : 'border-white/5'}">
+                      <span class="w-5 text-center font-black text-xs ${idx === 0 ? 'text-gold' : 'text-slate-400'}">${idx + 1}</span>
+                      <img src="${p.avatar}" class="w-7 h-7 rounded-full object-cover shrink-0 border ${idx === 0 ? 'border-gold' : 'border-white/15'}" />
+                      <span class="w-20 sm:w-24 text-xs font-black text-white truncate">${escapeHtml(p.name)}</span>
+                      <div class="flex-1 h-3.5 bg-slate-950 rounded-full overflow-hidden border border-white/10">
+                        <div class="h-full rounded-full ${idx === 0 ? 'bg-gradient-to-r from-gold to-amber-400' : 'bg-gradient-to-r from-emerald to-sideB'}" style="width:${pct}%"></div>
+                      </div>
+                      <div class="hidden sm:flex items-center gap-1 text-[10px] font-black shrink-0">
+                        <span class="px-1.5 py-0.5 rounded bg-emerald/20 text-emerald">정답${p.st.guessCount}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-sideB/20 text-sideB">설명${p.st.actSuccessCount}</span>
+                        ${p.st.timeoutCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-sideA/25 text-pink-200">초과${p.st.timeoutCount}</span>` : ''}
+                      </div>
+                      <span class="w-12 text-right font-black text-sm tabular-nums ${p.displayScore < 0 ? 'text-sideA' : 'text-gold'}">${p.displayScore}점</span>
                     </div>
                   `;
                 }).join('')}
               </div>
             </div>
 
-            <!-- 👑 카운트업 완료 후 등장: 기뻐하는 1·2·3등 캐릭터 & 옆에서 우는 꼴등 캐릭터 시상식! -->
-            ${state.grandCountupDone ? `
-              <div id="grand-podium-section" class="animate-pop neon-card rounded-3xl p-6 sm:p-8 border-2 border-gold glow-gold space-y-6 text-center">
-                <div>
-                  <span class="px-4 py-1 rounded-full bg-gold text-bgDark text-xs font-black tracking-widest">2026 YEAR-END PARTY GRAND CEREMONY</span>
-                  <h2 class="text-3xl sm:text-4xl font-black text-white mt-2">👑 5개 게임 최종 시상식 & 오늘의 꼴찌 👑</h2>
-                </div>
-
-                <!-- 1·2·3등 기뻐하는 캐릭터 시상대 + 우측 우는 꼴찌 캐릭터 -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pt-4">
-                  <!-- 좌측 9칸: 2등 · 1등 · 3등 기뻐하는 캐릭터 시상대 -->
-                  <div class="lg:col-span-9 grid grid-cols-3 gap-2 sm:gap-4 items-end">
-                    <div>${grandSorted[1] ? renderJoyCharacterHtml(grandSorted[1], 1) : ''}</div>
-                    <div>${grandSorted[0] ? renderJoyCharacterHtml(grandSorted[0], 0) : ''}</div>
-                    <div>${grandSorted[2] ? renderJoyCharacterHtml(grandSorted[2], 2) : ''}</div>
-                  </div>
-
-                  <!-- 우측 3칸: 시상식 옆에서 눈물 뚝뚝 흘리며 우는 꼴찌 캐릭터 -->
-                  <div class="lg:col-span-3 flex flex-col items-center justify-end lg:border-l border-white/10 lg:pl-4 pt-4 lg:pt-0">
-                    ${loser ? renderCryCharacterHtml(loser) : ''}
-                  </div>
-                </div>
-
-                <!-- 꼴찌 벌칙 슬롯머신 이동 버튼 활성화! -->
-                ${loser ? `
-                  <div class="pt-4 border-t border-white/10">
-                    <button onclick="window.__g5.openPenaltySlot()"
-                      class="px-8 sm:px-12 py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-lg sm:text-2xl shadow-2xl glow-a animate-bounce transition">
-                      💀 꼴찌(${escapeHtml(loser.name)})는 벌칙을 정하러 가볼까요? →
-                    </button>
-                  </div>
-                ` : ''}
+            <!-- 우측 5칸: 5번 게임 특별 어워드 4종 (+3점) -->
+            <div class="lg:col-span-5 neon-card rounded-3xl p-3 sm:p-4 border border-emerald/40 flex flex-col gap-2.5 min-h-0 overflow-hidden">
+              <div class="shrink-0 flex items-center justify-between px-1">
+                <span class="text-xs sm:text-sm font-black text-emerald">🏆 5번 게임 특별 어워드 (+3점 보너스)</span>
               </div>
-            ` : ''}
-          ` : ''}
+              <div class="flex-1 min-h-0 grid grid-cols-2 gap-2.5">
+                ${summary.awardsList.map((aw) => `
+                  <div class="bg-slate-900/90 rounded-2xl p-3 border border-emerald/30 flex flex-col items-center justify-center text-center gap-1.5">
+                    <div class="text-3xl leading-none">${aw.icon}</div>
+                    <div class="font-black text-sm sm:text-base text-gold">${aw.title}</div>
+                    <div class="text-[10px] sm:text-[11px] text-slate-400 break-keep leading-tight">${escapeHtml(aw.desc)}</div>
+                    <div class="pt-1.5 mt-1 border-t border-white/10 w-full flex flex-wrap justify-center gap-1">
+                      ${aw.winners.length ? aw.winners.map((w) => `
+                        <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-[11px] font-black text-white">
+                          <img src="${w.avatar}" class="w-4 h-4 rounded-full object-cover" />
+                          <span>${escapeHtml(w.name)}</span>
+                          <span class="text-emerald">+3</span>
+                        </div>
+                      `).join('') : `<span class="text-[11px] text-slate-500">해당자 없음</span>`}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
 
-          <div class="flex flex-wrap justify-center gap-3 pt-2">
-            ${isPractice ? `
-              <button onclick="window.__g5.startMain()" class="px-10 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-xl shadow-2xl glow-gold transition">
-                🚀 본 게임 10분 릴레이 시작하기!
-              </button>
-              <button onclick="window.__g5.startPractice()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">
-                🔄 연습게임 다시 하기
-              </button>
-              <button onclick="window.__g5.backToLobby()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-base transition">
-                대기실로 돌아가기
-              </button>
-            ` : `
-              ${!state.settleShowAwards ? `
-                <button onclick="window.__g5.publishAwards()" class="px-8 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
-                  🏆 5번 게임 어워드 발표 & 최종 우승자 시상식!
-                </button>
-              ` : ''}
-              <button onclick="window.__g5.openLeaderboard()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-base transition">
-                📊 전체 5게임 최종 순위표 보기
-              </button>
-              <button onclick="window.__g5.goHub()" class="px-6 py-4 rounded-2xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-emerald font-black text-base transition">
-                🏠 허브 대기실로 돌아가기
-              </button>
-            `}
+          <!-- 하단 다음 화면 넘김 버튼 -->
+          <div class="shrink-0 flex flex-wrap items-center justify-center gap-3 pb-0.5">
+            <button onclick="window.__g5.publishAwards()"
+              class="px-10 sm:px-14 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold transition">
+              📈 1번~5번 게임 최종 누적 점수 레이스 시작하기!! →
+            </button>
           </div>
         </div>
       `;
@@ -3148,12 +3373,18 @@
 
       document.getElementById('g5-editor-save-btn').onclick = () => {
         const raw = document.getElementById('g5-editor-textarea')?.value || '';
-        const parsed = raw.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-          const parts = line.split('|');
-          if (parts.length >= 2) return { cat: parts[0].trim() || '제시어', word: parts.slice(1).join('|').trim() };
-          return { cat: '🎯 제시어', word: line };
-        }).filter((w) => w.word);
-
+        const parsed = raw
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const parts = line.split('|');
+            if (parts.length >= 2) {
+              return { cat: parts[0].trim() || '🎯 제시어', word: parts.slice(1).join('|').trim() };
+            }
+            return { cat: '🎯 제시어', word: line };
+          })
+          .filter((item) => item.word.length > 0);
         if (parsed.length < 10) {
           showToast('최소 10개 이상의 제시어를 입력해 주세요!', 'warn');
           return;
@@ -3163,18 +3394,35 @@
         showToast(`제시어 ${parsed.length}개가 저장되었습니다!`, 'success');
       };
 
-      // 방장 노트북 키보드 편의: 스페이스바로 5초 교대 즉시 스킵
+      // 방장 노트북 키보드 편의: 스페이스바로 5초 교대 스킵 / 정산 레이스 다음 게임 넘김
       window.addEventListener('keydown', (e) => {
-        if (state.role !== 'host' || state.room?.phase !== 'g5_play') return;
+        if (state.role !== 'host') return;
         if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
-        if (e.code === 'Space' && state.room.g5?.subPhase === 'handoff') {
+        if (state.room?.phase === 'g5_play' && e.code === 'Space' && state.room.g5?.subPhase === 'handoff') {
           e.preventDefault();
           finishHandoffNow();
+        } else if (state.room?.phase === 'g5_settlement' && state.settleStage === 'grand_race' && (e.code === 'Space' || e.code === 'ArrowRight')) {
+          e.preventDefault();
+          stopGrandRaceAuto();
+          if (state.grandRaceStep < 6) setGrandRaceStep(state.grandRaceStep + 1);
         }
+      });
+
+      document.addEventListener('fullscreenchange', () => {
+        state.isFullscreen = !!document.fullscreenElement;
+        renderFull();
       });
     }
 
     window.__g5 = {
+      toggleFullscreen: async () => {
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (_) {
+          showToast('프리뷰 창에서는 전체화면이 제한될 수 있습니다. 배포된 페이지에서 작동합니다!', 'info');
+        }
+      },
       createHostRoom: hostCreateRoom,
       connectHostInput: () => hostConnectRoom(document.getElementById('host-connect-code')?.value || ''),
       joinRoom: playerJoinRoom,
@@ -3221,8 +3469,33 @@
       togglePause: togglePauseRelay,
       finishNow: finishGame5Now,
       publishAwards: syncGame5ScoresToCumulative,
+      goSettleStage: (stage) => {
+        stopGrandRaceAuto();
+        state.settleStage = stage;
+        if (stage === 'podium') {
+          sfx.fanfare();
+          launchConfetti(190);
+        } else {
+          sfx.pop();
+        }
+        renderFull();
+      },
+      grandRaceNext: () => {
+        stopGrandRaceAuto();
+        if (state.grandRaceStep < 6) setGrandRaceStep(state.grandRaceStep + 1);
+      },
+      grandRacePrev: () => {
+        stopGrandRaceAuto();
+        if (state.grandRaceStep > 0) setGrandRaceStep(state.grandRaceStep - 1);
+      },
+      grandRaceJump: (step) => {
+        stopGrandRaceAuto();
+        setGrandRaceStep(step);
+      },
+      toggleGrandRaceAuto,
       openPenaltySlot: () => {
-        state.penaltyViewOpen = true;
+        stopGrandRaceAuto();
+        state.settleStage = 'penalty';
         state.slotPhase = 'idle';
         state.slotWinnerPenalty = '';
         state.slotCurrentText = '🎰 버튼을 누르면 주변 벌칙들이 빨려 들어갑니다!';
@@ -3230,7 +3503,7 @@
         renderFull();
       },
       closePenaltySlot: () => {
-        state.penaltyViewOpen = false;
+        state.settleStage = 'podium';
         state.slotPhase = 'idle';
         sfx.pop();
         renderFull();
