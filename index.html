@@ -8234,7 +8234,7 @@
       }
     }, 250);
   </script>
-        <!-- [통합 패치 ①] 1~3번 메인 게임 한 화면 자동 맞춤 & 어워즈 우측 2단 자동 배치 -->
+         <!-- [통합 패치 ①] 1~3번 메인 게임 한 화면 맞춤 · 어워즈 우측 2단 · 3번 제시어·시간 나란히 배치 -->
   <style>
     body.hub-fit-on { height: 100dvh !important; overflow: hidden !important; }
     body.hub-fit-on #app { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; }
@@ -8249,11 +8249,71 @@
     .hub-settle-awards { padding: 18px !important; display: flex !important; flex-direction: column !important; justify-content: center !important; gap: 14px !important; }
     .hub-settle-awards h2 { font-size: 1.25rem !important; line-height: 1.3 !important; }
     .hub-settle-awards .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px !important; }
+    /* 3번 메인 게임 제시어 + 남은 시간 나란히 균형 배치 */
+    .hub-g3-pills-row { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: center !important; gap: 8px !important; width: 100% !important; }
+    .hub-g3-hero-row { display: flex !important; flex-wrap: nowrap !important; align-items: stretch !important; justify-content: center !important; gap: 16px !important; width: 100% !important; max-width: 780px !important; margin: 4px auto !important; }
+    .hub-g3-prompt-card { flex: 1 1 auto !important; margin: 0 !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; padding: 16px 28px !important; min-height: 112px !important; }
+    .hub-g3-timer-box { flex: 0 0 auto !important; margin: 0 !important; min-width: 196px !important; padding: 16px 28px !important; display: flex !important; align-items: center !important; justify-content: center !important; font-size: 2.85rem !important; border-radius: 1.25rem !important; }
   </style>
   <script>
     (function () {
       let fitOn = true;
       let arranging = false;
+      function arrangeG3DrawHeader(main) {
+        if (!main || arranging) return;
+        const timerEl = main.querySelector('#host-timer-value');
+        if (!timerEl || main.querySelector('.hub-g3-hero-row')) return;
+        const labelEl = Array.from(main.querySelectorAll('div, span, p')).find(function (el) {
+          return el.children.length === 0 && el.textContent && el.textContent.indexOf('제시어를 그려주세요') !== -1;
+        });
+        if (!labelEl) return;
+        let promptBox = labelEl.parentElement;
+        while (promptBox && promptBox !== main) {
+          const cls = String(promptBox.className || '');
+          if ((cls.indexOf('neon-card') !== -1 || cls.indexOf('border') !== -1) && !promptBox.contains(timerEl)) break;
+          if (promptBox.parentElement && promptBox.parentElement.contains(timerEl)) break;
+          promptBox = promptBox.parentElement;
+        }
+        if (!promptBox || promptBox === main || promptBox.contains(timerEl)) return;
+        arranging = true;
+        try {
+          const heroRow = document.createElement('div');
+          heroRow.className = 'hub-g3-hero-row';
+          const pParent = promptBox.parentElement;
+          const tParent = timerEl.parentElement;
+          const isPureHeaderRow = pParent && !pParent.querySelector('.grid') && !pParent.querySelector('button');
+          if (pParent && pParent === tParent && isPureHeaderRow) {
+            const others = Array.from(pParent.children).filter(function (ch) {
+              return ch !== promptBox && ch !== timerEl;
+            });
+            pParent.style.display = 'flex';
+            pParent.style.flexDirection = 'column';
+            pParent.style.alignItems = 'center';
+            pParent.style.gap = '10px';
+            if (others.length > 0) {
+              const pillsRow = document.createElement('div');
+              pillsRow.className = 'hub-g3-pills-row';
+              others.forEach(function (ch) { pillsRow.appendChild(ch); });
+              pParent.insertBefore(pillsRow, pParent.firstChild);
+            }
+            pParent.appendChild(heroRow);
+          } else if (pParent && isPureHeaderRow) {
+            pParent.style.justifyContent = 'center';
+            pParent.insertAdjacentElement('afterend', heroRow);
+          } else if (pParent) {
+            pParent.insertBefore(heroRow, promptBox);
+          }
+          promptBox.classList.add('hub-g3-prompt-card');
+          timerEl.classList.add('hub-g3-timer-box');
+          heroRow.appendChild(promptBox);
+          heroRow.appendChild(timerEl);
+          if (tParent && tParent !== pParent && tParent.children.length === 0) {
+            tParent.style.display = 'none';
+          }
+        } finally {
+          arranging = false;
+        }
+      }
       function arrangeSettlementSideBySide(main) {
         if (!main || arranging) return;
         const awardH2 = Array.from(main.querySelectorAll('h2')).find(function (h) {
@@ -8288,7 +8348,10 @@
         const main = document.querySelector('#app > main');
         const isHost = window.innerWidth >= 768 && !!(header && (header.textContent.includes('CODE:') || document.querySelector('button[onclick*="backToLobby"]')));
         bar.style.display = isHost ? 'flex' : 'none';
-        if (isHost && main) arrangeSettlementSideBySide(main);
+        if (isHost && main) {
+          arrangeG3DrawHeader(main);
+          arrangeSettlementSideBySide(main);
+        }
         if (!fitOn || !isHost || !main) {
           document.body.classList.remove('hub-fit-on');
           if (main) { main.style.transform = ''; main.style.width = ''; }
