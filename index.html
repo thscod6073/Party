@@ -8234,11 +8234,11 @@
       }
     }, 250);
   </script>
-    <!-- [통합 패치 ①] 1~3번 메인 게임 한 화면 자동 맞춤 & 전체화면 컨트롤 -->
+      <!-- [통합 패치 ①] 1~3번 메인 게임 한 화면 자동 맞춤 & 전체화면 컨트롤 (하단 잘림 수정판) -->
   <style>
     body.hub-fit-on { height: 100dvh !important; overflow: hidden !important; }
-    body.hub-fit-on #app { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; }
-    body.hub-fit-on #app > main { flex: 1 !important; min-height: 0 !important; overflow: hidden !important; transform-origin: top center !important; }
+    body.hub-fit-on #app { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; }
+    body.hub-fit-on #app > main { flex: 0 0 auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; transform-origin: top center !important; }
   </style>
   <script>
     (function () {
@@ -8254,14 +8254,19 @@
           return;
         }
         document.body.classList.add('hub-fit-on');
-        main.style.transform = 'scale(1)';
+        main.style.transform = 'none';
         main.style.width = '100%';
-        const availH = Math.max(300, window.innerHeight - (header ? header.offsetHeight : 56) - 10);
-        const contentH = main.scrollHeight;
+        const headerH = header ? header.getBoundingClientRect().height : 56;
+        const availH = Math.max(300, window.innerHeight - headerH - 8);
+        const contentH = Math.max(main.scrollHeight, main.getBoundingClientRect().height);
         if (contentH > availH) {
-          const s = Math.max(0.5, Math.min(1, availH / contentH));
+          const s = Math.max(0.42, Math.min(1, availH / contentH));
           main.style.transform = 'scale(' + s.toFixed(4) + ')';
         }
+      }
+      function scheduleFit() {
+        requestAnimationFrame(applyHubFit);
+        setTimeout(applyHubFit, 180);
       }
       const bar = document.createElement('div');
       bar.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:60;display:none;gap:6px;';
@@ -8278,8 +8283,10 @@
         if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
         else document.exitFullscreen?.().catch(() => {});
       };
-      new MutationObserver(() => requestAnimationFrame(applyHubFit)).observe(document.getElementById('app'), { childList: true, subtree: true });
-      window.addEventListener('resize', applyHubFit);
+      new MutationObserver(scheduleFit).observe(document.getElementById('app'), { childList: true, subtree: true });
+      window.addEventListener('resize', scheduleFit);
+      document.addEventListener('fullscreenchange', scheduleFit);
+      scheduleFit();
     })();
   </script>
 </body>
