@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2026 연말 파티 · 순위 결정전 & 미니게임판</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            bgDark: '#0b0e1d',
+            cardDark: '#12172e',
+            sideA: '#ff2e93',
+            sideB: '#00f0ff',
+            gold: '#ffd166',
+            emerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 20% 10%, #221647 0%, #0b0e1d 52%, #060812 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .neon-card {
+      background: rgba(18, 23, 46, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(14px);
+    }
+    .glow-a { box-shadow: 0 0 28px rgba(255, 46, 147, 0.42), inset 0 0 18px rgba(255, 46, 147, 0.15); }
+    .glow-b { box-shadow: 0 0 28px rgba(0, 240, 255, 0.36), inset 0 0 18px rgba(0, 240, 255, 0.12); }
+    .glow-gold { box-shadow: 0 0 34px rgba(255, 209, 102, 0.48), inset 0 0 18px rgba(255, 209, 102, 0.16); }
+    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.44), inset 0 0 16px rgba(16, 185, 129, 0.15); }
+
+    @keyframes popIn {
+      0% { transform: scale(0.84); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes spinVinyl {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .vinyl-spinning { animation: spinVinyl 2.4s linear infinite; }
+
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.22); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      transform-origin: bottom;
+      animation: eqBounce 0.48s ease-in-out infinite;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
+
+  <!-- 컨페티 캔버스 -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- 글로벌 토스트 알림 (alert 대체) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- 커스텀 확인 모달 (confirm 대체) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[88] bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="neon-card rounded-3xl p-6 w-full max-w-sm text-center border border-white/15">
+      <h3 id="confirm-title" class="text-xl font-black text-white mb-2">확인</h3>
+      <p id="confirm-message" class="text-sm text-slate-300 mb-6 whitespace-pre-line"></p>
+      <div class="flex gap-3">
+        <button id="confirm-cancel" class="flex-1 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 font-bold text-slate-200 transition">취소</button>
+        <button id="confirm-ok" class="flex-1 py-3 rounded-2xl bg-sideA hover:brightness-110 font-bold text-white transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ✏️ 게임판 10개 카드 이름 & 10개 게임 이름 편집 모달 -->
+  <div id="board-editor-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-gold/40 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-gold">✏️ 게임판 이름 & 10개 미니게임 수정</h2>
+          <p class="text-xs text-slate-400 mt-0.5">수정한 이름들은 브라우저에 영구 저장되며, 5번 게임 순위 결정전과도 자동 공유됩니다.</p>
+        </div>
+        <button id="close-board-editor-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="board-editor-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+      <div class="px-5 py-3.5 border-t border-white/10 bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
+        <button id="board-editor-reset-btn" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-200 transition">기본값 초기화</button>
+        <div class="flex gap-2">
+          <button id="board-editor-cancel-btn" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">닫기</button>
+          <button id="board-editor-save-btn" class="px-6 py-2.5 rounded-xl bg-emerald hover:brightness-110 text-bgDark font-black text-sm shadow-lg glow-emerald transition">💾 저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🎵 업로드된 MP3 곡 목록 관리 모달 -->
+  <div id="song-list-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col border border-sideB/40 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-sideB">🎵 등록된 MP3 노래 목록 관리</h2>
+          <p class="text-xs text-slate-400 mt-0.5">정답 제목을 직접 수정하거나, 출제 완료 상태를 초기화할 수 있습니다. (브라우저 자동 저장)</p>
+        </div>
+        <button id="close-song-list-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="song-list-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-2.5"></div>
+      <div class="px-5 py-3.5 border-t border-white/10 bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
+        <button onclick="window.__custom.clearAllSongs()" class="px-3.5 py-2 rounded-xl bg-sideA/20 hover:bg-sideA/30 border border-sideA/40 text-pink-200 font-black text-xs transition">🗑️ 전체 곡 삭제</button>
+        <div class="flex gap-2">
+          <button onclick="window.__custom.resetPlayedSongs()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-gold font-black text-xs transition">🔄 출제 기록 초기화</button>
+          <button onclick="window.__custom.closeSongList()" class="px-5 py-2 rounded-xl bg-sideB text-bgDark font-black text-xs transition">닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 루트 (한 화면 꽉 차게) -->
+  <div id="app" class="h-[100dvh] flex flex-col overflow-hidden"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. Firebase Modular SDK v11 (기존 파티 허브 방 참가자 자동 연동용)
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      collection,
+      getDoc,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLUS1yBS8R0KLGvv2W9Xs8aNJ6SV40Vss",
+      authDomain: "partygame-34f81.firebaseapp.com",
+      projectId: "partygame-34f81",
+      storageBucket: "partygame-34f81.firebasestorage.app",
+      messagingSenderId: "889426328625",
+      appId: "1:889426328625:web:b6689646d80001a0e72910"
+    };
+
+    let db = null;
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+    } catch (_) {
+      db = null;
+    }
+
+    // =========================================================================
+    // 2. Constants & LocalStorage Keys (game5.html과 자동 공유!)
+    // =========================================================================
+    const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_CARD_NAMES = 'party2026_tiebreak_card_names_v1';
+    const LS_TIEBREAK_GAMES = 'party2026_g5_tiebreak_games_v1';
+    const IDB_NAME = 'party2026_song_quiz_db';
+    const IDB_STORE = 'songs';
+
+    const DEFAULT_CARD_NAMES = [
+      '참가자 1', '참가자 2', '참가자 3', '참가자 4', '참가자 5',
+      '참가자 6', '참가자 7', '참가자 8', '참가자 9', '참가자 10'
+    ];
+
+    const DEFAULT_GAMES = [
+      { id: 'song_quiz', title: '🎵 노래 1~2초 듣고 맞히기', playable: true },
+      { id: 'slot_2', title: '미니게임 2 (준비 중)', playable: false },
+      { id: 'slot_3', title: '미니게임 3 (준비 중)', playable: false },
+      { id: 'slot_4', title: '미니게임 4 (준비 중)', playable: false },
+      { id: 'slot_5', title: '미니게임 5 (준비 중)', playable: false },
+      { id: 'slot_6', title: '미니게임 6 (준비 중)', playable: false },
+      { id: 'slot_7', title: '미니게임 7 (준비 중)', playable: false },
+      { id: 'slot_8', title: '미니게임 8 (준비 중)', playable: false },
+      { id: 'slot_9', title: '미니게임 9 (준비 중)', playable: false },
+      { id: 'slot_10', title: '미니게임 10 (준비 중)', playable: false },
+    ];
+
+    const CARD_COLORS = [
+      '#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7',
+      '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'
+    ];
+
+    // =========================================================================
+    // 3. Global State
+    // =========================================================================
+    function loadSavedArray(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length === 10) return parsed;
+        }
+      } catch (_) {}
+      return [...fallback];
+    }
+
+    const state = {
+      view: 'board', // 'board' | 'song_quiz'
+      roomCode: '',
+      isRoomLinked: false,
+      roomPlayers: [],
+      isFullscreen: false,
+
+      // 10개 게임판 상태
+      cardNames: loadSavedArray(LS_CARD_NAMES, DEFAULT_CARD_NAMES),
+      gameTitles: loadSavedArray(LS_TIEBREAK_GAMES, DEFAULT_GAMES.map((g) => g.title)),
+      boardCards: [],          // [{ idx, name, gameSlotIdx, gameTitle, playable, used }]
+      boardBlindMode: true,    // true: 이름만 보임(블라인드) | false: 게임 목록 바로 보기
+      selectedCardIdx: -1,     // 블라인드 모드에서 열린 카드 팝업 인덱스
+
+      // 🎵 1번 게임: 노래 1~2초 듣고 맞히기 상태
+      songs: [],               // [{ id, title, fileName, blob, url, duration, played, isDemo }]
+      currentSongId: null,
+      snippetSec: 1,           // 1 또는 2 (초)
+      lastStartSec: null,      // 직전 재생한 랜덤 시작 초
+      isPlayingSnippet: false,
+      isPlayingFull: false,
+      songAnswerRevealed: false,
+      snippetProgress: 0,      // 0 ~ 100
+      audioEl: null,
+      snippetStopTimer: null,
+      snippetRafId: null,
+      snippetPlayStartedAt: 0,
+    };
+
+    // =========================================================================
+    // 4. IndexedDB Storage (MP3 파일 영구 저장 · 새로고침해도 유지!)
+    // =========================================================================
+    function openSongDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('IndexedDB 미지원')); return; }
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const idb = e.target.result;
+          if (!idb.objectStoreNames.contains(IDB_STORE)) {
+            idb.createObjectStore(IDB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSaveSong(songRecord) {
+      try {
+        const idb = await openSongDB();
+        await new Promise((resolve, reject) => {
+          const tx = idb.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put({
+            id: songRecord.id,
+            title: songRecord.title,
+            fileName: songRecord.fileName,
+            blob: songRecord.blob,
+            duration: songRecord.duration || 0,
+            played: !!songRecord.played,
+            isDemo: !!songRecord.isDemo,
+            createdAt: songRecord.createdAt || Date.now(),
+          });
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.warn('IndexedDB 저장 건너뜀 (메모리 모드):', err);
+      }
+    }
+
+    async function idbLoadAllSongs() {
+      try {
+        const idb = await openSongDB();
+        const rows = await new Promise((resolve, reject) => {
+          const tx = idb.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+        rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        return rows.map((r) => ({
+          ...r,
+          url: r.blob ? URL.createObjectURL(r.blob) : '',
+        }));
+      } catch (err) {
+        console.warn('IndexedDB 로드 건너뜀:', err);
+        return [];
+      }
+    }
+
+    async function idbDeleteSong(id) {
+      try {
+        const idb = await openSongDB();
+        await new Promise((resolve, reject) => {
+          const tx = idb.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(id);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (_) {}
+    }
+
+    async function idbClearAllSongs() {
+      try {
+        const idb = await openSongDB();
+        await new Promise((resolve, reject) => {
+          const tx = idb.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).clear();
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 5. Web Audio SFX & Confetti Engine
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+
+    const sfx = {
+      pop: () => playTone(560, 0.08, 'triangle', 0.11),
+      open: () => { playTone(440, 0.08, 'triangle', 0.11, 0); playTone(660, 0.14, 'triangle', 0.13, 0.06); },
+      fanfare: () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, 'triangle', 0.13, i * 0.08)); },
+    };
+
+    let confettiPieces = [];
+    let confettiRaf = null;
+    function launchConfetti(count = 110) {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#ffffff', '#a855f7'];
+      for (let i = 0; i < count; i++) {
+        confettiPieces.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 140,
+          w: 7 + Math.random() * 7,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length],
+        });
+      }
+      if (!confettiRaf) animateConfetti();
+    }
+
+    function animateConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces = confettiPieces.filter((p) => p.y < canvas.height + 40);
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.07;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (confettiPieces.length > 0) confettiRaf = requestAnimationFrame(animateConfetti);
+      else confettiRaf = null;
+    }
+
+    // =========================================================================
+    // 6. General Helpers & Built-in Demo Melody WAV Generator (즉시 테스트용!)
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        info: 'bg-slate-800/95 border-sideB/50 text-white',
+        success: 'bg-emerald/95 border-white/40 text-bgDark',
+        warn: 'bg-gold/95 border-white/40 text-bgDark',
+        error: 'bg-sideA/95 border-white/40 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        const cleanup = (res) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          resolve(res);
+        };
+        document.getElementById('confirm-cancel').onclick = () => cleanup(false);
+        document.getElementById('confirm-ok').onclick = () => cleanup(true);
+      });
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function formatTimeMMSS(sec) {
+      const s = Math.max(0, Math.floor(Number(sec || 0)));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function cleanSongTitle(fileName) {
+      return String(fileName || '제목 없는 노래')
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[_]+/g, ' ')
+        .trim();
+    }
+
+    // MP3 파일이 없을 때도 바로 테스트해 볼 수 있는 내장 WAV 멜로디 생성기
+    function synthesizeDemoWavBlob(notesHz) {
+      const sampleRate = 22050;
+      const noteDur = 0.42;
+      const totalSamples = Math.floor(sampleRate * noteDur * notesHz.length);
+      const buffer = new ArrayBuffer(44 + totalSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + totalSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, totalSamples * 2, true);
+
+      let offset = 44;
+      const samplesPerNote = Math.floor(sampleRate * noteDur);
+      for (let n = 0; n < notesHz.length; n++) {
+        const freq = notesHz[n];
+        for (let i = 0; i < samplesPerNote; i++) {
+          const t = i / sampleRate;
+          const env = Math.min(1, i / 400) * Math.min(1, (samplesPerNote - i) / 900);
+          const sample = freq > 0 ? Math.sin(2 * Math.PI * freq * t) * 0.45 * env : 0;
+          view.setInt16(offset, Math.max(-1, Math.min(1, sample)) * 32767, true);
+          offset += 2;
+        }
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    async function loadDemoSongsForTest() {
+      const demos = [
+        { title: '[샘플] 작은 별 (반짝반짝)', notes: [262,262,392,392,440,440,392,0,349,349,330,330,294,294,262,0,392,392,349,349,330,330,294,0,392,392,349,349,330,330,294,0] },
+        { title: '[샘플] 학교종이 땡땡땡', notes: [392,392,440,440,392,392,330,0,392,392,330,330,294,294,294,0,392,392,440,440,392,392,330,0,392,330,294,330,262,262,262,0] },
+        { title: '[샘플] 생일 축하합니다', notes: [262,262,294,262,349,330,0,262,262,294,262,392,349,0,262,262,523,440,349,330,294,0,466,466,440,349,392,349,0,0] },
+      ];
+      for (let i = 0; i < demos.length; i++) {
+        const d = demos[i];
+        const blob = synthesizeDemoWavBlob(d.notes);
+        const rec = {
+          id: `demo_${Date.now()}_${i}`,
+          title: d.title,
+          fileName: `${d.title}.wav`,
+          blob,
+          url: URL.createObjectURL(blob),
+          duration: Number((d.notes.length * 0.42).toFixed(1)),
+          played: false,
+          isDemo: true,
+          createdAt: Date.now() + i,
+        };
+        state.songs.push(rec);
+        await idbSaveSong(rec);
+      }
+      if (!state.currentSongId && state.songs.length > 0) {
+        selectSongById(state.songs[0].id);
+      }
+      sfx.pop();
+      renderFull();
+      showToast('🎹 테스트용 샘플 멜로디 3곡이 추가되었습니다! 1초/2초 듣기를 눌러보세요!', 'success');
+    }
+
+    // =========================================================================
+    // 7. Board Logic (10 Cards · Editable Names & Games · Firebase Sync)
+    // =========================================================================
+    function isSongQuizGameTitle(title, slotIdx) {
+      const t = String(title || '');
+      return slotIdx === 0 || t.includes('노래') || t.includes('1~2초');
+    }
+
+    function buildBoardCards(shuffleGames = true) {
+      const slotOrder = shuffleGames
+        ? shuffleArray([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+        : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+      state.boardCards = Array.from({ length: 10 }, (_, idx) => {
+        const gameSlotIdx = slotOrder[idx];
+        const gameTitle = state.gameTitles[gameSlotIdx] || DEFAULT_GAMES[gameSlotIdx].title;
+        return {
+          idx,
+          name: state.cardNames[idx] || `참가자 ${idx + 1}`,
+          gameSlotIdx,
+          gameTitle,
+          playable: isSongQuizGameTitle(gameTitle, gameSlotIdx),
+          used: false,
+        };
+      });
+      state.selectedCardIdx = -1;
+    }
+
+    function syncBoardCardLabelsOnly() {
+      if (state.boardCards.length !== 10) {
+        buildBoardCards(true);
+        return;
+      }
+      state.boardCards.forEach((c, idx) => {
+        c.name = state.cardNames[idx] || `참가자 ${idx + 1}`;
+        c.gameTitle = state.gameTitles[c.gameSlotIdx] || DEFAULT_GAMES[c.gameSlotIdx].title;
+        c.playable = isSongQuizGameTitle(c.gameTitle, c.gameSlotIdx);
+      });
+    }
+
+    function saveCardAndGameNames() {
+      try {
+        localStorage.setItem(LS_CARD_NAMES, JSON.stringify(state.cardNames));
+        localStorage.setItem(LS_TIEBREAK_GAMES, JSON.stringify(state.gameTitles));
+      } catch (_) {}
+    }
+
+    async function fetchRoomPlayerNames(roomCode, overwriteCardNames = false) {
+      if (!db || !roomCode) return false;
+      try {
+        const snap = await getDoc(doc(db, 'rooms', roomCode));
+        if (!snap.exists()) return false;
+        const pSnap = await getDocs(collection(db, 'rooms', roomCode, 'players'));
+        const list = [];
+        pSnap.forEach((d) => {
+          const data = d.data();
+          list.push({ id: d.id, name: data.name || '참가자', joinedAt: Number(data.joinedAt || 0) });
+        });
+        list.sort((a, b) => a.joinedAt - b.joinedAt || a.name.localeCompare(b.name, 'ko'));
+        state.roomCode = roomCode;
+        state.isRoomLinked = true;
+        state.roomPlayers = list;
+
+        // 사용자가 아직 카드 이름을 직접 수정한 적이 없거나, 명시적으로 불러오기 요청 시 반영
+        const hasCustomNames = !!localStorage.getItem(LS_CARD_NAMES);
+        if (list.length > 0 && (overwriteCardNames || !hasCustomNames)) {
+          for (let i = 0; i < 10; i++) {
+            if (list[i]) state.cardNames[i] = list[i].name;
+          }
+          if (overwriteCardNames) saveCardAndGameNames();
+          syncBoardCardLabelsOnly();
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // 8. GAME 1: 🎵 노래 1~2초 듣고 맞히기 (MP3 Upload + Random 1s/2s Snippet)
+    // =========================================================================
+    function getCurrentSong() {
+      return state.songs.find((s) => s.id === state.currentSongId) || null;
+    }
+
+    function stopAudioPlayback(keepStateRender = true) {
+      if (state.snippetStopTimer) {
+        clearTimeout(state.snippetStopTimer);
+        state.snippetStopTimer = null;
+      }
+      if (state.snippetRafId) {
+        cancelAnimationFrame(state.snippetRafId);
+        state.snippetRafId = null;
+      }
+      if (state.audioEl) {
+        try { state.audioEl.pause(); } catch (_) {}
+      }
+      state.isPlayingSnippet = false;
+      state.isPlayingFull = false;
+      state.snippetProgress = 0;
+      if (keepStateRender && state.view === 'song_quiz') renderFull();
+    }
+
+    function ensureAudioElement() {
+      if (!state.audioEl) {
+        state.audioEl = new Audio();
+        state.audioEl.preload = 'auto';
+        state.audioEl.addEventListener('ended', () => {
+          stopAudioPlayback(true);
+        });
+      }
+      return state.audioEl;
+    }
+
+    function probeAudioDuration(url) {
+      return new Promise((resolve) => {
+        const a = new Audio();
+        a.preload = 'metadata';
+        a.onloadedmetadata = () => {
+          const d = isFinite(a.duration) ? a.duration : 0;
+          resolve(d);
+        };
+        a.onerror = () => resolve(0);
+        a.src = url;
+      });
+    }
+
+    async function handleUploadMp3Files(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      let addedCount = 0;
+      for (const f of files) {
+        const url = URL.createObjectURL(f);
+        const duration = await probeAudioDuration(url);
+        const rec = {
+          id: `song_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          title: cleanSongTitle(f.name),
+          fileName: f.name,
+          blob: f,
+          url,
+          duration: Number(duration.toFixed(1)),
+          played: false,
+          isDemo: false,
+          createdAt: Date.now() + addedCount,
+        };
+        state.songs.push(rec);
+        await idbSaveSong(rec);
+        addedCount++;
+      }
+
+      if (!state.currentSongId && state.songs.length > 0) {
+        selectSongById(state.songs[0].id);
+      }
+      sfx.pop();
+      renderFull();
+      const sm = document.getElementById('song-list-modal');
+      if (sm && !sm.classList.contains('hidden')) renderSongListModalBody();
+      showToast(`🎵 MP3 노래 ${addedCount}곡이 업로드 및 저장되었습니다!`, 'success');
+    }
+
+    function selectSongById(songId) {
+      stopAudioPlayback(false);
+      state.currentSongId = songId;
+      state.lastStartSec = null;
+      state.songAnswerRevealed = false;
+      renderFull();
+    }
+
+    function pickNextRandomSong() {
+      if (state.songs.length === 0) {
+        showToast('먼저 MP3 노래 파일을 업로드해 주세요!', 'warn');
+        return;
+      }
+      stopAudioPlayback(false);
+
+      // 현재 곡을 출제 완료로 표시
+      const cur = getCurrentSong();
+      if (cur && !cur.played) {
+        cur.played = true;
+        idbSaveSong(cur);
+      }
+
+      let candidates = state.songs.filter((s) => !s.played && s.id !== state.currentSongId);
+      if (candidates.length === 0) {
+        candidates = state.songs.filter((s) => s.id !== state.currentSongId);
+        if (candidates.length === 0) candidates = state.songs;
+        else showToast('모든 곡을 한 바퀴 다 출제했습니다! 전체 곡에서 랜덤 출제합니다.', 'info');
+      }
+      const next = candidates[Math.floor(Math.random() * candidates.length)];
+      state.currentSongId = next.id;
+      state.lastStartSec = null;
+      state.songAnswerRevealed = false;
+      sfx.pop();
+      renderFull();
+    }
+
+    function pickSmartRandomStartSec(duration, snippetSec, prevStartSec = null) {
+      if (!isFinite(duration) || duration <= snippetSec + 1) return 0;
+
+      // 앞쪽 무음 인트로(10%)와 끝쪽 페이드아웃(15%)을 가급적 피해 하이라이트 구간 위주로 랜덤 추출
+      const minStart = duration > 20 ? Math.min(duration * 0.10, 12) : 0;
+      const maxStart = Math.max(minStart, duration - Math.max(snippetSec + 1, duration * 0.15));
+      const span = Math.max(0.5, maxStart - minStart);
+
+      // 직전 구간과 최소 6초 이상 떨어진 다른 랜덤 구간을 우선 선택!
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const candidate = minStart + Math.random() * span;
+        if (prevStartSec === null || span < 12 || Math.abs(candidate - prevStartSec) >= Math.min(8, span * 0.35)) {
+          return Number(candidate.toFixed(2));
+        }
+      }
+      return Number((minStart + Math.random() * span).toFixed(2));
+    }
+
+    async function playSnippet({ newRandom = true, durationOverride = null } = {}) {
+      const song = getCurrentSong();
+      if (!song || !song.url) {
+        showToast('먼저 MP3 노래 파일을 업로드하거나 샘플 노래를 추가해 주세요!', 'warn');
+        return;
+      }
+
+      stopAudioPlayback(false);
+      const audio = ensureAudioElement();
+      if (audio.src !== song.url) {
+        audio.src = song.url;
+        audio.load();
+      }
+
+      // 메타데이터(길이) 확보 대기
+      if (!isFinite(audio.duration) || audio.duration <= 0) {
+        await new Promise((resolve) => {
+          const onMeta = () => { cleanup(); resolve(); };
+          const onErr = () => { cleanup(); resolve(); };
+          const timer = setTimeout(() => { cleanup(); resolve(); }, 1500);
+          const cleanup = () => {
+            clearTimeout(timer);
+            audio.removeEventListener('loadedmetadata', onMeta);
+            audio.removeEventListener('error', onErr);
+          };
+          audio.addEventListener('loadedmetadata', onMeta);
+          audio.addEventListener('error', onErr);
+        });
+      }
+
+      const realDur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (song.duration || 12);
+      if (song.duration !== Number(realDur.toFixed(1))) {
+        song.duration = Number(realDur.toFixed(1));
+      }
+
+      const playSec = durationOverride || state.snippetSec || 1;
+      let startSec = state.lastStartSec;
+      if (newRandom || startSec === null) {
+        startSec = pickSmartRandomStartSec(realDur, playSec, state.lastStartSec);
+        state.lastStartSec = startSec;
+      }
+
+      try {
+        audio.currentTime = Math.max(0, Math.min(startSec, Math.max(0, realDur - 0.5)));
+        await audio.play();
+      } catch (err) {
+        console.warn('오디오 재생 오류:', err);
+        showToast('오디오를 재생하지 못했습니다. MP3 파일을 다시 확인해 주세요.', 'error');
+        return;
+      }
+
+      state.isPlayingSnippet = true;
+      state.isPlayingFull = false;
+      state.snippetProgress = 0;
+      state.snippetPlayStartedAt = performance.now();
+      renderFull();
+
+      // 진행 바 실시간 애니메이션
+      function updateBar(now) {
+        if (!state.isPlayingSnippet) return;
+        const elapsed = (now - state.snippetPlayStartedAt) / 1000;
+        const pct = Math.min(100, Math.round((elapsed / playSec) * 100));
+        state.snippetProgress = pct;
+        const barEl = document.getElementById('snippet-progress-bar');
+        if (barEl) barEl.style.width = `${pct}%`;
+        if (elapsed < playSec) {
+          state.snippetRafId = requestAnimationFrame(updateBar);
+        }
+      }
+      state.snippetRafId = requestAnimationFrame(updateBar);
+
+      // 정확히 1초 또는 2초 뒤 깔끔하게 정지!
+      state.snippetStopTimer = setTimeout(() => {
+        stopAudioPlayback(true);
+      }, playSec * 1000);
+    }
+
+    async function playFullFromCurrentSnippet() {
+      const song = getCurrentSong();
+      if (!song || !song.url) return;
+      stopAudioPlayback(false);
+      const audio = ensureAudioElement();
+      if (audio.src !== song.url) {
+        audio.src = song.url;
+        audio.load();
+      }
+      try {
+        audio.currentTime = state.lastStartSec !== null ? state.lastStartSec : 0;
+        await audio.play();
+        state.isPlayingFull = true;
+        state.isPlayingSnippet = false;
+        renderFull();
+      } catch (_) {
+        showToast('전체 듣기 재생에 실패했습니다.', 'error');
+      }
+    }
+
+    function revealCurrentSongAnswer() {
+      const song = getCurrentSong();
+      if (!song) return;
+      state.songAnswerRevealed = true;
+      if (!song.played) {
+        song.played = true;
+        idbSaveSong(song);
+      }
+      sfx.fanfare();
+      launchConfetti(130);
+      renderFull();
+    }
+
+    // =========================================================================
+    // 9. View Renderers (Header, 10-Card Board, Song Quiz Game)
+    // =========================================================================
+    function renderHeader() {
+      return `
+        <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2">
+          <div class="w-full max-w-[1760px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="window.__custom.goBoard()" class="text-sm sm:text-base font-black text-white hover:text-gold transition">⚔️ 순위 결정전 · 미니게임판</button>
+              ${state.isRoomLinked
+                ? `<span class="px-2 py-0.5 rounded-lg bg-emerald/20 border border-emerald/40 text-emerald font-black text-[11px]">🔗 ROOM ${escapeHtml(state.roomCode)}</span>`
+                : `<span class="px-2 py-0.5 rounded-lg bg-gold/20 border border-gold/40 text-gold font-black text-[11px]">⚡ 언제든 실행 모드</span>`}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${state.view !== 'board' ? `<button onclick="window.__custom.goBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">📋 10개 게임판</button>` : ''}
+              <button onclick="window.__custom.openSongQuizDirect()" class="px-3 py-1.5 rounded-xl ${state.view === 'song_quiz' ? 'bg-sideA text-white glow-a' : 'bg-sideA/20 hover:bg-sideA/30 border border-sideA/50 text-pink-200'} text-xs font-black transition">🎵 노래 1~2초 게임</button>
+              <button onclick="window.__custom.openBoardEditor()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">✏️ 게임판 이름 수정</button>
+              <button onclick="window.__custom.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
+              <button onclick="window.__custom.goHub()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🏠 허브</button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderBoardView() {
+      const pickedCard = state.selectedCardIdx >= 0 ? state.boardCards[state.selectedCardIdx] : null;
+      const cardThemes = [
+        'from-pink-500/20 via-slate-900/95 to-slate-950 border-sideA/70 hover:border-sideA',
+        'from-cyan-500/20 via-slate-900/95 to-slate-950 border-sideB/70 hover:border-sideB',
+        'from-amber-400/20 via-slate-900/95 to-slate-950 border-gold/70 hover:border-gold',
+        'from-emerald-500/20 via-slate-900/95 to-slate-950 border-emerald/70 hover:border-emerald',
+        'from-purple-500/20 via-slate-900/95 to-slate-950 border-purple-400/70 hover:border-purple-400',
+      ];
+
+      return `
+        <div class="flex-1 min-h-0 w-full max-w-[1720px] mx-auto flex flex-col gap-2.5 overflow-hidden">
+          <!-- 상단 컨트롤 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-gold/35 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 class="text-lg sm:text-2xl font-black text-white">⚔️ 순위 결정전 & <span class="text-gold">10개 미니게임판</span></h1>
+              <p class="text-[11px] sm:text-xs text-slate-300">
+                ${state.boardBlindMode
+                  ? '🔒 블라인드 모드: 이름 카드를 고르면 뒤에 숨겨진 게임이 공개됩니다!'
+                  : '👁️ 오픈 모드: 10개 게임을 바로 보고 원하는 게임을 즉시 실행할 수 있습니다!'}
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__custom.toggleBlindMode()"
+                class="px-3.5 py-2 rounded-xl font-black text-xs transition ${state.boardBlindMode ? 'bg-gold text-bgDark glow-gold' : 'bg-sideB text-bgDark glow-b'}">
+                ${state.boardBlindMode ? '🔒 블라인드 (이름만 보기)' : '👁️ 게임 바로 보기'}
+              </button>
+              <button onclick="window.__custom.shuffleBoard()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-white transition">🔀 게임 랜덤 섞기</button>
+              <button onclick="window.__custom.resetUsedCards()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-300 transition">🔄 사용 초기화</button>
+              <button onclick="window.__custom.openBoardEditor()" class="px-3.5 py-2 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-xs font-black text-emerald transition">✏️ 이름·게임 수정</button>
+            </div>
+          </div>
+
+          <!-- 중앙 5×2 균일 10개 카드 판 -->
+          <div class="flex-1 min-h-0 neon-card rounded-3xl p-3 sm:p-4 border border-white/15 relative overflow-hidden flex flex-col">
+            <div class="flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-5 sm:grid-rows-2 gap-2.5 sm:gap-4">
+              ${state.boardCards.map((c, idx) => {
+                const theme = cardThemes[idx % cardThemes.length];
+                const badgeColor = CARD_COLORS[idx % CARD_COLORS.length];
+                if (c.used) {
+                  return `
+                    <div class="h-full rounded-[26px] p-3 bg-slate-950/75 border border-white/10 flex flex-col items-center justify-center text-center gap-1.5 opacity-45">
+                      <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-black text-slate-400">✅ 완료</span>
+                      <div class="text-lg sm:text-xl font-black text-slate-400 line-through">${escapeHtml(c.name)}</div>
+                      <div class="text-xs font-bold text-slate-500 break-keep">${escapeHtml(c.gameTitle)}</div>
+                    </div>
+                  `;
+                }
+                return `
+                  <button type="button" onclick="window.__custom.clickCard(${idx})"
+                    class="group h-full rounded-[28px] p-3.5 sm:p-5 bg-gradient-to-br ${theme} border-2 shadow-xl hover:-translate-y-1 active:scale-95 transition flex flex-col items-center justify-center text-center gap-2.5 relative">
+                    <span class="absolute top-3 left-3 px-2 py-0.5 rounded-lg text-[10px] font-black text-bgDark" style="background:${badgeColor}">#${idx + 1}</span>
+                    ${c.playable && !state.boardBlindMode ? `<span class="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-emerald text-bgDark text-[10px] font-black">PLAYABLE</span>` : ''}
+                    <div class="text-2xl sm:text-3xl font-black text-white group-hover:text-gold transition break-keep leading-tight">
+                      ${escapeHtml(c.name)}
+                    </div>
+                    ${state.boardBlindMode ? `
+                      <span class="px-3.5 py-1 rounded-full bg-black/45 border border-white/15 text-xs font-black text-slate-300 group-hover:text-gold transition">
+                        🎴 터치해서 게임 공개
+                      </span>
+                    ` : `
+                      <div class="px-3 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs sm:text-sm font-black ${c.playable ? 'text-gold' : 'text-slate-300'} break-keep">
+                        ${escapeHtml(c.gameTitle)}
+                      </div>
+                    `}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- 카드 선택 시 중앙 게임 공개 오버레이 -->
+            ${pickedCard ? `
+              <div class="absolute inset-0 z-30 bg-bgDark/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+                <div class="animate-pop w-full max-w-2xl rounded-[34px] p-6 sm:p-9 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-4 border-gold glow-gold shadow-2xl text-center space-y-5">
+                  <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sideB/20 border border-sideB/60 text-sideB text-xs sm:text-sm font-black">
+                    🎴 [${escapeHtml(pickedCard.name)}] 카드 뒤에 숨겨진 게임!!
+                  </div>
+                  <div class="rounded-3xl bg-black/85 border-2 border-gold/80 px-6 py-7 shadow-inner">
+                    <div class="text-3xl sm:text-5xl font-black text-gold break-keep leading-tight">
+                      ${escapeHtml(pickedCard.gameTitle)}
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                    ${pickedCard.playable ? `
+                      <button onclick="window.__custom.launchCardGame(${pickedCard.idx})"
+                        class="px-9 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 text-bgDark font-black text-lg sm:text-xl shadow-2xl glow-gold transition">
+                        🎵 이 게임 바로 시작하기!! →
+                      </button>
+                    ` : `
+                      <button onclick="window.__custom.markCardUsed(${pickedCard.idx})"
+                        class="px-8 py-4 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-lg shadow-xl glow-emerald transition">
+                        ✅ 오프라인 진행 완료 처리
+                      </button>
+                    `}
+                    <button onclick="window.__custom.closeCardPopup()"
+                      class="px-6 py-4 rounded-2xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-sm transition">
+                      ← 다른 카드 고르기
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSongQuizView() {
+      const song = getCurrentSong();
+      const totalCount = state.songs.length;
+      const unplayedCount = state.songs.filter((s) => !s.played).length;
+      const isPlaying = state.isPlayingSnippet || state.isPlayingFull;
+      const startLabel = state.lastStartSec !== null
+        ? `${formatTimeMMSS(state.lastStartSec)} ~ ${formatTimeMMSS(state.lastStartSec + state.snippetSec)}`
+        : '아직 재생 전';
+
+      return `
+        <div class="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col gap-3 overflow-hidden">
+          <!-- 상단 MP3 업로드 & 곡 관리 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-sideA/40 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-3 py-1 rounded-full bg-sideA/20 border border-sideA text-pink-200 text-xs font-black">GAME #1</span>
+              <h1 class="text-lg sm:text-2xl font-black text-white">🎵 노래 <span class="text-gold">1~2초</span> 듣고 맞히기</h1>
+              <span class="px-2.5 py-1 rounded-xl bg-white/10 text-xs font-black text-sideB tabular-nums">
+                총 ${totalCount}곡 · 남은 미출제 ${unplayedCount}곡
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="px-4 py-2 rounded-xl bg-gradient-to-r from-sideA to-pink-500 hover:brightness-110 text-white font-black text-xs sm:text-sm cursor-pointer shadow-lg transition">
+                📁 MP3 파일 업로드 (여러 곡 가능)
+                <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple class="hidden" onchange="window.__custom.uploadMp3(this)" />
+              </label>
+              <button onclick="window.__custom.openSongList()" class="px-3.5 py-2 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">
+                📜 곡 목록 관리 (${totalCount})
+              </button>
+              <button onclick="window.__custom.loadDemoSongs()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-xs transition">
+                🎹 샘플 3곡 테스트
+              </button>
+            </div>
+          </div>
+
+          <!-- 중앙 메인 플레이어 영역 (스크롤 없이 한 화면 꽉 채움) -->
+          <div class="flex-1 min-h-0 neon-card rounded-3xl p-4 sm:p-7 border-2 ${isPlaying ? 'border-sideB glow-b' : (state.songAnswerRevealed ? 'border-gold glow-gold' : 'border-white/15')} flex flex-col items-center justify-between gap-4 overflow-hidden">
+
+            ${!song ? `
+              <!-- 업로드 안내 화면 -->
+              <div class="my-auto text-center space-y-5 max-w-xl">
+                <div class="text-7xl">🎧</div>
+                <h2 class="text-2xl sm:text-4xl font-black text-white">MP3 노래 파일을 올려주세요!</h2>
+                <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+                  여러 곡의 MP3 파일을 한꺼번에 올리면 브라우저에 자동 저장되며,<br/>
+                  각 곡의 <b>랜덤한 구간을 정확히 1초 또는 2초</b>만 들려주는 노래 맞히기 게임이 바로 시작됩니다!
+                </p>
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <label class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 text-bgDark font-black text-lg cursor-pointer shadow-2xl glow-gold transition">
+                    📁 내 컴퓨터에서 MP3 선택하기
+                    <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple class="hidden" onchange="window.__custom.uploadMp3(this)" />
+                  </label>
+                  <button onclick="window.__custom.loadDemoSongs()" class="px-6 py-4 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border-2 border-sideB text-sideB font-black text-base transition">
+                    🎹 샘플 멜로디 3곡으로 먼저 테스트
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <!-- 상단: 듣기 길이 선택 (1초 / 2초) & 다음 랜덤 곡 버튼 -->
+              <div class="w-full flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 bg-slate-950/80 p-1.5 rounded-2xl border border-white/10">
+                  <span class="text-xs font-black text-slate-400 px-2">듣기 길이:</span>
+                  <button onclick="window.__custom.setSnippetSec(1)"
+                    class="px-5 py-2 rounded-xl font-black text-sm transition ${state.snippetSec === 1 ? 'bg-gold text-bgDark glow-gold' : 'text-slate-300 hover:bg-white/10'}">
+                    ⚡ 1초 듣기
+                  </button>
+                  <button onclick="window.__custom.setSnippetSec(2)"
+                    class="px-5 py-2 rounded-xl font-black text-sm transition ${state.snippetSec === 2 ? 'bg-sideB text-bgDark glow-b' : 'text-slate-300 hover:bg-white/10'}">
+                    🎵 2초 듣기
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <span class="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 text-xs font-black text-slate-300 tabular-nums">
+                    현재 구간: <span class="text-sideB">${startLabel}</span>
+                    ${song.duration > 0 ? ` / 전체 ${formatTimeMMSS(song.duration)}` : ''}
+                  </span>
+                  <button onclick="window.__custom.nextRandomSong()"
+                    class="px-5 py-2.5 rounded-xl bg-emerald hover:brightness-110 text-bgDark font-black text-xs sm:text-sm shadow-lg glow-emerald transition">
+                    ⏭️ 다음 랜덤 곡 출제 →
+                  </button>
+                </div>
+              </div>
+
+              <!-- 중앙: 네온 바이닐 레코드 & 이퀄라이저 + 정답 박스 -->
+              <div class="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-4">
+                <div class="flex items-center justify-center gap-6 sm:gap-10">
+                  <!-- 좌측 이퀄라이저 -->
+                  <div class="hidden sm:flex items-end gap-1.5 h-20">
+                    ${[0.0, 0.14, 0.28, 0.08, 0.22].map((d, i) => `
+                      <div class="w-2.5 rounded-full bg-gradient-to-t from-sideA to-gold ${isPlaying ? 'eq-bar' : 'opacity-30'}"
+                        style="height:${40 + (i % 3) * 20}%; animation-delay:${d}s;"></div>
+                    `).join('')}
+                  </div>
+
+                  <!-- 중앙 바이닐 LP 디스크 -->
+                  <div class="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full bg-slate-950 border-4 ${isPlaying ? 'border-sideB glow-b vinyl-spinning' : 'border-gold/70'} flex items-center justify-center shadow-2xl">
+                    <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/15 flex items-center justify-center">
+                      <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-sideA to-gold flex items-center justify-center text-2xl sm:text-3xl shadow-inner">
+                        ${state.songAnswerRevealed ? '🎉' : (isPlaying ? '🎶' : '🎵')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 우측 이퀄라이저 -->
+                  <div class="hidden sm:flex items-end gap-1.5 h-20">
+                    ${[0.22, 0.08, 0.28, 0.14, 0.0].map((d, i) => `
+                      <div class="w-2.5 rounded-full bg-gradient-to-t from-sideB to-emerald ${isPlaying ? 'eq-bar' : 'opacity-30'}"
+                        style="height:${40 + (i % 3) * 20}%; animation-delay:${d}s;"></div>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <!-- 1초/2초 재생 진행 바 -->
+                <div class="w-full max-w-xl space-y-1">
+                  <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-white/15">
+                    <div id="snippet-progress-bar" class="h-full bg-gradient-to-r from-sideA via-gold to-sideB transition-all duration-75" style="width:${state.snippetProgress}%"></div>
+                  </div>
+                </div>
+
+                <!-- 문제 / 정답 초대형 표시 박스 -->
+                <div class="w-full max-w-3xl rounded-3xl px-6 py-5 text-center border-2 ${state.songAnswerRevealed ? 'bg-gold/15 border-gold glow-gold animate-pop' : 'bg-slate-950/85 border-white/15'}">
+                  ${state.songAnswerRevealed ? `
+                    <div class="text-xs font-black text-gold uppercase tracking-widest mb-1">🎉 ANSWER REVEALED</div>
+                    <div class="text-2xl sm:text-4xl lg:text-5xl font-black text-white break-keep leading-tight">
+                      ${escapeHtml(song.title)}
+                    </div>
+                  ` : `
+                    <div class="text-xs font-black text-sideB uppercase tracking-widest mb-1">❓ MYSTERY TRACK (${state.songs.findIndex((s) => s.id === song.id) + 1} / ${totalCount})</div>
+                    <div class="text-2xl sm:text-4xl font-black text-slate-200">
+                      ${isPlaying ? `🔊 집중해서 들으세요!! (${state.isPlayingFull ? '이어 듣기 중' : `${state.snippetSec}초 재생 중`})` : '버튼을 눌러 랜덤 구간을 들어보세요!'}
+                    </div>
+                  `}
+                </div>
+              </div>
+
+              <!-- 하단 핵심 조작 버튼 5종 -->
+              <div class="w-full flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-1">
+                ${state.lastStartSec === null ? `
+                  <button onclick="window.__custom.playRandomSnippet()"
+                    class="px-9 sm:px-12 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-lg sm:text-2xl shadow-2xl glow-gold transition">
+                    ▶️ 랜덤 ${state.snippetSec}초 듣기!
+                  </button>
+                ` : `
+                  <button onclick="window.__custom.replaySameSnippet()"
+                    class="px-7 py-4 rounded-2xl bg-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-xl glow-b transition">
+                    🔁 방금 구간 다시 듣기 (${state.snippetSec}초)
+                  </button>
+                  <button onclick="window.__custom.playOtherRandomSnippet()"
+                    class="px-7 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-xl glow-gold transition">
+                    🎲 다른 랜덤 구간 듣기 (${state.snippetSec}초)
+                  </button>
+                `}
+
+                ${isPlaying ? `
+                  <button onclick="window.__custom.stopAudio()"
+                    class="px-5 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-sm sm:text-base transition">
+                    ⏹ 정지
+                  </button>
+                ` : ''}
+
+                ${!state.songAnswerRevealed ? `
+                  <button onclick="window.__custom.revealAnswer()"
+                    class="px-7 py-4 rounded-2xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-xl shadow-xl glow-emerald transition">
+                    👁️ 정답 공개!
+                  </button>
+                ` : `
+                  <button onclick="window.__custom.playFull()"
+                    class="px-6 py-4 rounded-2xl bg-gold/25 hover:bg-gold/35 border-2 border-gold text-gold font-black text-base sm:text-lg transition">
+                    🎧 이어서 전체 듣기
+                  </button>
+                `}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBoardEditorBody() {
+      const body = document.getElementById('board-editor-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- 좌측: 10개 카드(참가자) 이름 수정 -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-black text-gold">🏷️ 게임판 10개 카드 이름</h3>
+              ${state.roomPlayers.length > 0 ? `
+                <button type="button" onclick="window.__custom.fillNamesFromRoom()" class="px-2.5 py-1 rounded-lg bg-emerald/20 border border-emerald/50 text-[11px] font-black text-emerald">🔗 방 참가자 이름 채우기</button>
+              ` : ''}
+            </div>
+            <div class="space-y-1.5">
+              ${Array.from({ length: 10 }, (_, i) => `
+                <div class="flex items-center gap-2">
+                  <span class="w-7 text-center text-xs font-black text-slate-400">#${i + 1}</span>
+                  <input id="ed-card-name-${i}" value="${escapeHtml(state.cardNames[i] || '')}" maxlength="16" placeholder="카드 ${i + 1} 이름"
+                    class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-gold" />
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 우측: 10개 미니게임 이름 수정 -->
+          <div class="space-y-2.5">
+            <h3 class="text-sm font-black text-sideB">🎮 카드 뒤에 숨겨질 10개 게임</h3>
+            <div class="space-y-1.5">
+              ${Array.from({ length: 10 }, (_, i) => `
+                <div class="flex items-center gap-2">
+                  <span class="w-7 text-center text-xs font-black ${i === 0 ? 'text-sideA' : 'text-slate-400'}">${i + 1}번</span>
+                  <input id="ed-game-title-${i}" value="${escapeHtml(state.gameTitles[i] || '')}" maxlength="32" placeholder="게임 ${i + 1} 이름"
+                    class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border ${i === 0 ? 'border-sideA/60' : 'border-white/15'} text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideB" />
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSongListModalBody() {
+      const body = document.getElementById('song-list-body');
+      if (!body) return;
+      if (state.songs.length === 0) {
+        body.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">등록된 MP3 노래가 없습니다. 상단 [📁 MP3 파일 업로드]로 노래를 올려주세요!</div>`;
+        return;
+      }
+      body.innerHTML = state.songs.map((s, idx) => `
+        <div class="flex items-center gap-2.5 bg-slate-900/85 p-2.5 rounded-2xl border ${s.id === state.currentSongId ? 'border-gold' : 'border-white/10'}">
+          <span class="w-6 text-center text-xs font-black ${s.played ? 'text-emerald' : 'text-slate-400'}">${s.played ? '✅' : idx + 1}</span>
+          <input value="${escapeHtml(s.title)}" onchange="window.__custom.renameSong('${s.id}', this.value)"
+            class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/10 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideB" />
+          <span class="text-[11px] text-slate-400 tabular-nums shrink-0">${s.duration > 0 ? formatTimeMMSS(s.duration) : ''}</span>
+          <button onclick="window.__custom.pickSongFromList('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-sideB/20 hover:bg-sideB/30 text-sideB text-xs font-black shrink-0">출제</button>
+          <button onclick="window.__custom.deleteSong('${s.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-slate-400 hover:text-white text-xs font-black shrink-0">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function renderFull() {
+      const app = document.getElementById('app');
+      if (!app) return;
+      const bodyHtml = state.view === 'song_quiz' ? renderSongQuizView() : renderBoardView();
+      app.innerHTML = `
+        ${renderHeader()}
+        <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full overflow-hidden">
+          ${bodyHtml}
+        </main>
+      `;
+    }
+
+    // =========================================================================
+    // 10. Event Bindings & Bootstrapping
+    // =========================================================================
+    function bindStaticEvents() {
+      document.getElementById('close-board-editor-btn').onclick = () => closeModal('board-editor-modal');
+      document.getElementById('board-editor-cancel-btn').onclick = () => closeModal('board-editor-modal');
+      document.getElementById('close-song-list-btn').onclick = () => closeModal('song-list-modal');
+
+      document.getElementById('board-editor-reset-btn').onclick = () => {
+        state.cardNames = [...DEFAULT_CARD_NAMES];
+        state.gameTitles = DEFAULT_GAMES.map((g) => g.title);
+        renderBoardEditorBody();
+        showToast('기본값으로 채웠습니다. [💾 저장하기]를 눌러 반영하세요.', 'info');
+      };
+
+      document.getElementById('board-editor-save-btn').onclick = () => {
+        const nextNames = [];
+        const nextGames = [];
+        for (let i = 0; i < 10; i++) {
+          const nVal = (document.getElementById(`ed-card-name-${i}`)?.value || '').trim();
+          const gVal = (document.getElementById(`ed-game-title-${i}`)?.value || '').trim();
+          nextNames.push(nVal || `참가자 ${i + 1}`);
+          nextGames.push(gVal || DEFAULT_GAMES[i].title);
+        }
+        state.cardNames = nextNames;
+        state.gameTitles = nextGames;
+        saveCardAndGameNames();
+        syncBoardCardLabelsOnly();
+        closeModal('board-editor-modal');
+        sfx.pop();
+        renderFull();
+        showToast('💾 게임판 이름 10개와 게임 목록이 저장되었습니다!', 'success');
+      };
+
+      document.addEventListener('fullscreenchange', () => {
+        state.isFullscreen = !!document.fullscreenElement;
+        renderFull();
+      });
+    }
+
+    window.__custom = {
+      toggleFullscreen: async () => {
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (_) {
+          showToast('배포된 페이지에서 전체화면이 정상 작동합니다!', 'info');
+        }
+      },
+      goHub: () => {
+        stopAudioPlayback(false);
+        if (window.location.protocol === 'blob:') {
+          showToast('프리뷰 창에서는 허브 이동이 제한됩니다. 배포 환경에서 자동 이동됩니다!', 'info');
+          return;
+        }
+        window.location.href = 'index.html';
+      },
+      goBoard: () => {
+        stopAudioPlayback(false);
+        state.view = 'board';
+        state.selectedCardIdx = -1;
+        sfx.pop();
+        renderFull();
+      },
+      openSongQuizDirect: () => {
+        stopAudioPlayback(false);
+        state.view = 'song_quiz';
+        state.selectedCardIdx = -1;
+        if (!state.currentSongId && state.songs.length > 0) {
+          state.currentSongId = state.songs[0].id;
+        }
+        sfx.pop();
+        renderFull();
+      },
+
+      // 10개 게임판 제어
+      toggleBlindMode: () => {
+        state.boardBlindMode = !state.boardBlindMode;
+        state.selectedCardIdx = -1;
+        sfx.pop();
+        renderFull();
+      },
+      shuffleBoard: () => {
+        buildBoardCards(true);
+        sfx.pop();
+        renderFull();
+        showToast('🔀 10개 카드 뒤의 게임 위치를 랜덤으로 섞었습니다!', 'info');
+      },
+      resetUsedCards: () => {
+        state.boardCards.forEach((c) => { c.used = false; });
+        state.selectedCardIdx = -1;
+        sfx.pop();
+        renderFull();
+        showToast('🔄 모든 카드를 미사용 상태로 초기화했습니다!', 'info');
+      },
+      clickCard: (idx) => {
+        const card = state.boardCards[idx];
+        if (!card || card.used) return;
+        if (!state.boardBlindMode && card.playable) {
+          card.used = true;
+          state.view = 'song_quiz';
+          if (!state.currentSongId && state.songs.length > 0) state.currentSongId = state.songs[0].id;
+          sfx.open();
+          renderFull();
+          return;
+        }
+        state.selectedCardIdx = idx;
+        sfx.open();
+        renderFull();
+      },
+      closeCardPopup: () => {
+        state.selectedCardIdx = -1;
+        sfx.pop();
+        renderFull();
+      },
+      launchCardGame: (idx) => {
+        const card = state.boardCards[idx];
+        if (card) card.used = true;
+        state.selectedCardIdx = -1;
+        state.view = 'song_quiz';
+        if (!state.currentSongId && state.songs.length > 0) state.currentSongId = state.songs[0].id;
+        sfx.pop();
+        renderFull();
+      },
+      markCardUsed: (idx) => {
+        const card = state.boardCards[idx];
+        if (card) card.used = true;
+        state.selectedCardIdx = -1;
+        sfx.pop();
+        renderFull();
+      },
+      openBoardEditor: () => {
+        renderBoardEditorBody();
+        openModal('board-editor-modal');
+      },
+      fillNamesFromRoom: () => {
+        for (let i = 0; i < 10; i++) {
+          if (state.roomPlayers[i]) {
+            const inp = document.getElementById(`ed-card-name-${i}`);
+            if (inp) inp.value = state.roomPlayers[i].name;
+          }
+        }
+        showToast('현재 파티 방 참가자 이름으로 채웠습니다! [💾 저장하기]를 눌러 확정하세요.', 'success');
+      },
+
+      // 🎵 노래 1~2초 게임 제어
+      uploadMp3: (input) => {
+        handleUploadMp3Files(input?.files);
+        if (input) input.value = '';
+      },
+      loadDemoSongs: loadDemoSongsForTest,
+      setSnippetSec: (sec) => {
+        state.snippetSec = sec;
+        sfx.pop();
+        renderFull();
+      },
+      playRandomSnippet: () => playSnippet({ newRandom: true }),
+      replaySameSnippet: () => playSnippet({ newRandom: false }),
+      playOtherRandomSnippet: () => playSnippet({ newRandom: true }),
+      playFull: playFullFromCurrentSnippet,
+      stopAudio: () => stopAudioPlayback(true),
+      revealAnswer: revealCurrentSongAnswer,
+      nextRandomSong: pickNextRandomSong,
+
+      openSongList: () => {
+        renderSongListModalBody();
+        openModal('song-list-modal');
+      },
+      closeSongList: () => closeModal('song-list-modal'),
+      renameSong: async (id, newTitle) => {
+        const target = state.songs.find((s) => s.id === id);
+        if (!target) return;
+        target.title = String(newTitle || '').trim() || target.title;
+        await idbSaveSong(target);
+        if (state.currentSongId === id) renderFull();
+      },
+      pickSongFromList: (id) => {
+        closeModal('song-list-modal');
+        selectSongById(id);
+        sfx.pop();
+      },
+      deleteSong: async (id) => {
+        const idx = state.songs.findIndex((s) => s.id === id);
+        if (idx === -1) return;
+        if (state.currentSongId === id) stopAudioPlayback(false);
+        const [removed] = state.songs.splice(idx, 1);
+        if (removed?.url) URL.revokeObjectURL(removed.url);
+        await idbDeleteSong(id);
+        if (state.currentSongId === id) {
+          state.currentSongId = state.songs[0]?.id || null;
+          state.lastStartSec = null;
+          state.songAnswerRevealed = false;
+        }
+        renderSongListModalBody();
+        renderFull();
+      },
+      resetPlayedSongs: async () => {
+        for (const s of state.songs) {
+          s.played = false;
+          await idbSaveSong(s);
+        }
+        renderSongListModalBody();
+        renderFull();
+        showToast('🔄 모든 노래의 출제 기록을 초기화했습니다!', 'info');
+      },
+      clearAllSongs: async () => {
+        const ok = await showConfirm('전체 곡 삭제', '업로드된 모든 MP3 노래를 삭제할까요?');
+        if (!ok) return;
+        stopAudioPlayback(false);
+        for (const s of state.songs) {
+          if (s.url) URL.revokeObjectURL(s.url);
+        }
+        state.songs = [];
+        state.currentSongId = null;
+        state.lastStartSec = null;
+        state.songAnswerRevealed = false;
+        await idbClearAllSongs();
+        renderSongListModalBody();
+        renderFull();
+        showToast('모든 노래를 삭제했습니다.', 'info');
+      },
+    };
+
+    async function init() {
+      bindStaticEvents();
+      buildBoardCards(true);
+
+      // IndexedDB에서 기존 업로드해 둔 MP3 노래 자동 불러오기
+      state.songs = await idbLoadAllSongs();
+      if (state.songs.length > 0) {
+        state.currentSongId = state.songs[0].id;
+      }
+
+      // URL 파라미터 확인 (?room=XXXX&game=song)
+      const params = new URLSearchParams(window.location.search);
+      const qRoom = (params.get('room') || localStorage.getItem(LS_HOST_ROOM) || '').trim().toUpperCase();
+      const qGame = (params.get('game') || '').trim().toLowerCase();
+      if (qRoom) {
+        await fetchRoomPlayerNames(qRoom, false);
+      }
+      if (qGame === 'song') {
+        state.view = 'song_quiz';
+      }
+
+      renderFull();
+    }
+
+    window.addEventListener('load', () => {
+      init();
+    });
+  </script>
+</body>
+</html>
