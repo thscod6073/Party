@@ -335,7 +335,7 @@
 
     const DEFAULT_TIEBREAK_GAMES = [
       '🎵 2010년대 노래 1~2초 듣고 맞히기',
-      '미니게임 2 (준비 중)',
+      '🌟 2000년대 아이돌 얼굴 보고 이름 맞히기',
       '📺 애니메이션 캐릭터 보고 제목 맞히기',
       '미니게임 4 (준비 중)',
       '미니게임 5 (준비 중)',
@@ -355,8 +355,9 @@
           if (Array.isArray(parsed) && parsed.length === 10) list = [...parsed];
         }
       } catch (_) {}
-      // 구버전 placeholder 문구 자동 업그레이드 (1번=노래, 3번=애니 고정)
+      // 구버전 placeholder 문구 자동 업그레이드 (1번=노래, 2번=2000년대 아이돌, 3번=애니 고정)
       if (!list[0] || /^미니게임 1|^순위 결정전 게임 1/i.test(list[0])) list[0] = DEFAULT_TIEBREAK_GAMES[0];
+      if (!list[1] || /^미니게임 2|^순위 결정전 게임 2/i.test(list[1])) list[1] = DEFAULT_TIEBREAK_GAMES[1];
       if (!list[2] || /^미니게임 3|^순위 결정전 게임 3/i.test(list[2])) list[2] = DEFAULT_TIEBREAK_GAMES[2];
       return list;
     }
@@ -374,6 +375,10 @@
 
     function isSongGameTitle(idx, title) {
       return idx === 0 || /노래|음악|song/i.test(String(title || ''));
+    }
+
+    function isIdolGameTitle(idx, title) {
+      return idx === 1 || /아이돌|인물|연예인|idol/i.test(String(title || ''));
     }
 
     function isAnimeGameTitle(idx, title) {
@@ -957,7 +962,9 @@
       const grp = getNextTieGroup();
       const members = (grp && grp.members.length >= 2) ? grp.members : getPlayersList().slice(0, 10);
       const now = Date.now();
-      const activeGame = gameParam === 'anime' ? 'anime_quiz' : (gameParam === 'song' ? 'song_quiz' : 'board');
+      const activeGame = gameParam === 'anime'
+        ? 'anime_quiz'
+        : (gameParam === 'idol' ? 'idol_quiz' : (gameParam === 'song' ? 'song_quiz' : 'board'));
       const contestantsPayload = members.map((m, idx) => ({
         id: `c_${idx}`,
         pid: m.id,
@@ -1047,10 +1054,12 @@
       if (!card || card.used) return;
       state.tiebreakSelectedCardIdx = idx;
       state.tiebreakRankDraft = [];
-      // 카드를 고르는 즉시 해당 게임(노래/애니)으로 폰 부저도 미리 준비!
+      // 카드를 고르는 즉시 해당 게임(노래/아이돌/애니)으로 폰 부저도 미리 준비!
       const gameParam = isSongGameTitle(card.idx, card.gameTitle)
         ? 'song'
-        : (isAnimeGameTitle(card.idx, card.gameTitle) ? 'anime' : '');
+        : (isIdolGameTitle(card.idx, card.gameTitle)
+            ? 'idol'
+            : (isAnimeGameTitle(card.idx, card.gameTitle) ? 'anime' : ''));
       pushTiebreakBuzzerSignal(gameParam);
       sfx.go();
       renderFull();
@@ -3080,6 +3089,7 @@
             <!-- 카드 선택 시: 이름 뒤 게임 공개 + 실제 미니게임(custom.html) 실행 + 승리자 확정 오버레이 -->
             ${pickedCard ? (() => {
               const isSong = isSongGameTitle(pickedCard.idx, pickedCard.gameTitle);
+              const isIdol = isIdolGameTitle(pickedCard.idx, pickedCard.gameTitle);
               const isAnime = isAnimeGameTitle(pickedCard.idx, pickedCard.gameTitle);
               return `
                 <div class="absolute inset-0 z-30 bg-bgDark/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
@@ -3102,6 +3112,11 @@
                             class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
                             🎵 노래 1~2초 맞히기 바로 시작! (폰 부저 자동 연결) ↗
                           </button>
+                        ` : (isIdol ? `
+                          <button type="button" onclick="window.__g5.launchCustomTiebreak('idol')"
+                            class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideB via-cyan-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-b transition">
+                            🌟 2000년대 아이돌 맞히기 바로 시작! (폰 부저 자동 연결) ↗
+                          </button>
                         ` : (isAnime ? `
                           <button type="button" onclick="window.__g5.launchCustomTiebreak('anime')"
                             class="px-7 py-3 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
@@ -3112,7 +3127,7 @@
                             class="px-6 py-2.5 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs sm:text-sm transition">
                             ⚔️ 미니게임판(custom.html) 열기 ↗
                           </button>
-                        `)}
+                        `))}
                       </div>
                     </div>
 
