@@ -934,24 +934,86 @@
       state.tiebreakRankDraft = [];
     }
 
-    // ⚔️ 공동 순위 결정전 실제 게임(custom.html) 새 탭 실행 + 동점자 자동 세팅 & 폰 부저 자동 연결!
-    function launchCustomTiebreakGame(gameParam = '') {
+    // ⚔️ 5번 게임에서 순위 결정전 부저 신호 해제 (폰 자동 복귀)
+    async function clearRoomBuzzerSignal() {
+      if (state.role !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
+      try {
+        await setDoc(doc(db, 'rooms', state.roomCode), {
+          customBuzzer: {
+            active: false,
+            buzzerCode: state.roomCode,
+            from: 'game5',
+            at: Date.now(),
+          },
+        }, { merge: true });
+      } catch (err) {
+        console.warn('부저 종료 신호 실패:', err);
+      }
+    }
+
+    // ⚔️ 공동 순위 결정전 실제 게임(custom.html) 새 탭 실행 + 동점자 자동 세팅 & 폰 부저 즉시 자동 연결!
+    async function launchCustomTiebreakGame(gameParam = '') {
       const grp = getNextTieGroup();
       const qs = [];
       if (state.roomCode) qs.push(`room=${encodeURIComponent(state.roomCode)}`);
       if (gameParam) qs.push(`game=${encodeURIComponent(gameParam)}`);
-      if (grp && grp.members.length >= 2) {
-        qs.push(`contestants=${encodeURIComponent(grp.members.map((m) => m.name).join(','))}`);
+      const members = (grp && grp.members.length >= 2) ? grp.members : getPlayersList().slice(0, 10);
+      if (members.length >= 2) {
+        qs.push(`contestants=${encodeURIComponent(members.map((m) => m.name).join(','))}`);
+        qs.push(`pids=${encodeURIComponent(members.map((m) => m.id).join(','))}`);
       }
       qs.push('from=game5');
       const url = `custom.html?${qs.join('&')}`;
+
+      // 팝업 차단을 피하기 위해 클릭 직후 동기적으로 새 탭 먼저 열기
       if (window.location.protocol === 'blob:') {
         showToast('프리뷰 환경에서는 새 탭 열기가 제한됩니다. 배포된 GitHub/Vercel에서 custom.html이 자동 실행됩니다!', 'info');
-        return;
+      } else {
+        window.open(url, '_blank');
       }
-      window.open(url, '_blank');
+
+      // 방장 탭 로딩을 기다리지 않고 5번 게임에서 즉시 Firestore 부저방 생성 + 참가자 폰 호출 신호 송출!
+      if (connectionMode === 'live' && db && state.roomCode) {
+        const now = Date.now();
+        const activeGame = gameParam === 'anime' ? 'anime_quiz' : (gameParam === 'song' ? 'song_quiz' : 'board');
+        const contestantsPayload = members.map((m, idx) => ({
+          id: `c_${idx}`,
+          pid: m.id,
+          name: m.name,
+          score: 0,
+          color: BOT_COLORS[idx % BOT_COLORS.length],
+        }));
+        try {
+          await setDoc(doc(db, 'custom_buzzers', state.roomCode), {
+            buzzerCode: state.roomCode,
+            activeGame,
+            status: 'open',
+            winnerId: null,
+            winnerName: '',
+            winnerColor: '#ffd166',
+            questionSeq: now,
+            cooldowns: {},
+            contestants: contestantsPayload,
+            allowedIds: contestantsPayload.map((c) => c.id),
+            updatedAt: now,
+          }, { merge: true });
+
+          await setDoc(doc(db, 'rooms', state.roomCode), {
+            customBuzzer: {
+              active: true,
+              game: activeGame,
+              buzzerCode: state.roomCode,
+              from: 'game5',
+              at: now,
+            },
+          }, { merge: true });
+        } catch (err) {
+          console.warn('순위 결정전 폰 부저 즉시 호출 실패:', err);
+        }
+      }
+
       sfx.go();
-      showToast('⚔️ 미니게임판(custom.html)이 열렸습니다! 대결 후 이 화면에서 승자를 눌러 순위를 확정하세요.', 'success');
+      showToast('⚔️ 미니게임판 열림 & 참가자 폰 부저 자동 연결 신호를 전송했습니다!', 'success');
     }
 
     function enterTiebreakOrPodium() {
@@ -985,6 +1047,7 @@
     function cancelTiebreakCard() {
       state.tiebreakSelectedCardIdx = -1;
       state.tiebreakRankDraft = [];
+      clearRoomBuzzerSignal();
       sfx.pop();
       renderFull();
     }
@@ -992,6 +1055,7 @@
     function commitTiebreakResult(orderedIds) {
       const grp = getNextTieGroup();
       if (!grp) return;
+      clearRoomBuzzerSignal();
       if (state.tiebreakSelectedCardIdx >= 0 && state.tiebreakCards[state.tiebreakSelectedCardIdx]) {
         state.tiebreakCards[state.tiebreakSelectedCardIdx].used = true;
       }
@@ -1557,6 +1621,7 @@
         isPractice: !!isPractice,
         phase: 'g5_play',
         g5,
+        customBuzzer: { active: false, buzzerCode: state.roomCode, at: now },
       });
       sfx.go();
       showToast(
@@ -1769,7 +1834,10 @@
       state.slotPendingPenalty = '';
       state.slotSkippedPenalty = '';
       state.slotWinnerPenalty = '';
-      await writeRoomMeta({ phase: 'g5_settlement' });
+      await writeRoomMeta({
+        phase: 'g5_settlement',
+        customBuzzer: { active: false, buzzerCode: state.roomCode, at: Date.now() },
+      });
       sfx.fanfare();
       launchConfetti(140);
     }
@@ -2112,14 +2180,22 @@
       state.botAutoSim = false;
       stopGrandRaceAuto();
       if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
-      await writeRoomMeta({ isPractice: false, phase: 'g5_lobby' });
+      await writeRoomMeta({
+        isPractice: false,
+        phase: 'g5_lobby',
+        customBuzzer: { active: false, buzzerCode: state.roomCode, at: Date.now() },
+      });
       sfx.pop();
     }
 
     async function goBackToHub() {
       state.botAutoSim = false;
       if (state.role === 'host' && state.room) {
-        await writeRoomMeta({ phase: 'lobby', isPractice: false });
+        await writeRoomMeta({
+          phase: 'lobby',
+          isPractice: false,
+          customBuzzer: { active: false, buzzerCode: state.roomCode, at: Date.now() },
+        });
       }
       if (window.location.protocol === 'blob:') {
         showToast('프리뷰 환경에서는 허브 페이지 이동이 제한됩니다. GitHub/Vercel 배포 환경에서 자동 이동됩니다!', 'info');
@@ -3835,10 +3911,19 @@
         const isPractice = !!r.isPractice;
         const summary = computeG5Summary(r.g5);
         const mySt = summary.stats[me.id] || { purePoints: 0, guessCount: 0, actSuccessCount: 0, timeoutCount: 0 };
+        const buzzerActive = !!(r.customBuzzer?.active && r.customBuzzer?.buzzerCode);
+        const buzzerHref = buzzerActive
+          ? `custom.html?mode=buzzer&from=game5&room=${encodeURIComponent(r.customBuzzer.buzzerCode)}&pid=${encodeURIComponent(me.id)}&name=${encodeURIComponent(me.name)}`
+          : '';
         body = `
           <div class="neon-card rounded-3xl p-6 text-center space-y-4 border ${isPractice ? 'border-sideB/40' : 'border-gold/50'}">
             <div class="text-5xl">${isPractice ? '🎯' : '👑'}</div>
             <h2 class="text-2xl font-black ${isPractice ? 'text-sideB' : 'text-gold'}">${isPractice ? '연습 2분 릴레이 완료!' : '5번 게임 종료 · 최종 시상식!'}</h2>
+            ${buzzerActive ? `
+              <a href="${buzzerHref}" class="block w-full py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold text-bgDark font-black text-base shadow-xl glow-gold animate-bounce">
+                🔔 순위 결정전 부저 바로 입장하기 →
+              </a>
+            ` : ''}
             <div class="bg-slate-900/85 rounded-2xl p-4 border border-white/10 space-y-1 text-sm">
               <div class="font-black ${mySt.purePoints < 0 ? 'text-sideA' : 'text-emerald'} text-xl">내 5번 게임 점수: ${mySt.purePoints >= 0 ? `+${mySt.purePoints}` : mySt.purePoints}점</div>
               <div class="text-xs text-slate-300">정답 ${mySt.guessCount}회 (+${mySt.guessCount * 2}) · 설명 ${mySt.actSuccessCount}회 (+${mySt.actSuccessCount})${mySt.timeoutCount > 0 ? ` · 초과 ${mySt.timeoutCount}회 (-${mySt.timeoutCount})` : ''}</div>
@@ -4337,12 +4422,24 @@
         await hostConnectRoom(qRoom);
         return;
       }
-      if (qRoom && qRole === 'player' && qPid && connectionMode === 'live' && db) {
-        state.role = 'player';
-        state.roomCode = qRoom;
-        state.playerId = qPid;
-        attachRoomListeners(qRoom);
-        return;
+      if (qRoom && qRole === 'player' && connectionMode === 'live' && db) {
+        let resolvedPid = qPid;
+        if (!resolvedPid) {
+          try {
+            const rawSess = localStorage.getItem(LS_PLAYER_SESSION);
+            if (rawSess) {
+              const parsed = JSON.parse(rawSess);
+              if (parsed?.roomCode === qRoom && parsed?.playerId) resolvedPid = parsed.playerId;
+            }
+          } catch (_) {}
+        }
+        if (resolvedPid) {
+          state.role = 'player';
+          state.roomCode = qRoom;
+          state.playerId = resolvedPid;
+          attachRoomListeners(qRoom);
+          return;
+        }
       }
 
       renderFull();
