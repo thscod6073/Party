@@ -1036,7 +1036,7 @@
       } catch (_) {}
     }
 
-    async function fetchRoomPlayerNames(roomCode, overwriteCardNames = false) {
+    async function fetchRoomPlayerNames(roomCode) {
       if (!db || !roomCode) return false;
       try {
         const snap = await getDoc(doc(db, 'rooms', roomCode));
@@ -1051,15 +1051,7 @@
         state.roomCode = roomCode;
         state.isRoomLinked = true;
         state.roomPlayers = list;
-
-        const hasCustomNames = !!localStorage.getItem(LS_CARD_NAMES);
-        if (list.length > 0 && (overwriteCardNames || !hasCustomNames)) {
-          for (let i = 0; i < 10; i++) {
-            if (list[i]) state.cardNames[i] = list[i].name;
-          }
-          if (overwriteCardNames) saveCardAndGameNames();
-          syncBoardCardLabelsOnly();
-        }
+        // 지정된 1~10번 게임판 카드 이름은 방 참가자가 입장해도 절대 자동으로 덮어쓰지 않음
         return true;
       } catch (_) {
         return false;
@@ -1814,6 +1806,11 @@
     function renderContestantsModalBody() {
       const body = document.getElementById('contestants-modal-body');
       if (!body) return;
+      const selectableNames = [...new Set([
+        ...state.cardNames,
+        ...state.roomPlayers.map((p) => p.name).filter(Boolean),
+        ...state.contestantModalSelection,
+      ])];
       body.innerHTML = `
         <div class="grid grid-cols-2 gap-3 bg-slate-900/80 p-3.5 rounded-2xl border border-white/10">
           <div>
@@ -1834,7 +1831,7 @@
             <span class="text-xs font-black text-emerald">선택됨: ${state.contestantModalSelection.length}명</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            ${state.cardNames.map((name) => {
+            ${selectableNames.map((name) => {
               const checked = state.contestantModalSelection.includes(name);
               return `
                 <button type="button" onclick="window.__custom.toggleModalContestant('${escapeHtml(name)}')"
@@ -2113,7 +2110,6 @@
         const val = (inp?.value || '').trim();
         if (!val) return;
         if (!state.contestantModalSelection.includes(val)) state.contestantModalSelection.push(val);
-        if (!state.cardNames.includes(val)) state.cardNames.push(val);
         if (inp) inp.value = '';
         sfx.pop();
         renderContestantsModalBody();
@@ -2210,7 +2206,7 @@
       const qRoom = (params.get('room') || localStorage.getItem(LS_HOST_ROOM) || '').trim().toUpperCase();
       const qGame = (params.get('game') || '').trim().toLowerCase();
       if (qRoom) {
-        await fetchRoomPlayerNames(qRoom, false);
+        await fetchRoomPlayerNames(qRoom);
       }
       initDefaultMatchContestants(state.cardNames.slice(0, 3));
       if (qGame === 'song') {
