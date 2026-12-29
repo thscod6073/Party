@@ -1804,13 +1804,20 @@
         window.location.href = `game5.html?room=${encodeURIComponent(state.roomCode)}&role=player&pid=${encodeURIComponent(state.playerId || '')}`;
         return;
       }
-      
-      // [미니게임판 부저 자동 연동] 방장이 노래/애니 맞히기를 열면 QR 재스캔 없이 참가자 폰에 부저 자동 오픈!
+            // [복불복 스마트폰 실시간 연동] 방장이 luck.html을 열면 참가자 폰 자동 이동!
+      if (state.role === 'player' && newRoom.luckSession?.active) {
+        const myName = state.players[state.playerId]?.name || '';
+        window.location.href = `luck.html?mode=player&room=${encodeURIComponent(state.roomCode)}&pid=${encodeURIComponent(state.playerId || '')}&name=${encodeURIComponent(myName)}`;
+        return;
+      }
+
+      // [순위결정전 부저 자동 연동] 방장이 custom.html을 열면 QR 재스캔 없이 참가자 폰에 부저 자동 오픈!
       if (state.role === 'player' && newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
         const myName = state.players[state.playerId]?.name || '';
         window.location.href = `custom.html?mode=buzzer&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${encodeURIComponent(state.playerId || '')}&name=${encodeURIComponent(myName)}`;
         return;
       }
+     
       renderFull();
       updateOpenModals();
 
@@ -8194,6 +8201,86 @@
     } else {
       initApp();
     }
+        // [통합 패치 ③] 4번/5번/복불복/순위결정전에서 돌아오면 '이전 방 다시 열기' 없이 즉시 기존 방 대기실 자동 복귀!
+    setTimeout(() => {
+      const retParams = new URLSearchParams(window.location.search);
+      const retRoom = (retParams.get('room') || '').trim().toUpperCase();
+      const retRole = (retParams.get('role') || '').trim().toLowerCase();
+      const retPid = (retParams.get('pid') || '').trim();
+      if (retRoom && retRole === 'host' && state.role !== 'host') {
+        localStorage.setItem(LS_HOST_ROOM, retRoom);
+        if (typeof resumeHostRoom === 'function') {
+          resumeHostRoom();
+        } else if (typeof hostResumeRoom === 'function') {
+          hostResumeRoom();
+        } else {
+          state.role = 'host';
+          state.roomCode = retRoom;
+          try {
+            const rawHp = localStorage.getItem(LS_HOST_PLAYER);
+            if (rawHp) {
+              const hp = JSON.parse(rawHp);
+              if (hp?.roomCode === retRoom && hp?.playerId) state.hostPlayerId = hp.playerId;
+            }
+          } catch (_) {}
+          attachRoomListeners(retRoom);
+        }
+      } else if (retRoom && retRole === 'player' && retPid && state.role !== 'player') {
+        state.role = 'player';
+        state.roomCode = retRoom;
+        state.playerId = retPid;
+        localStorage.setItem(LS_PLAYER_SESSION, JSON.stringify({ roomCode: retRoom, playerId: retPid }));
+        attachRoomListeners(retRoom);
+      }
+    }, 250);
+  </script>
+    <!-- [통합 패치 ①] 1~3번 메인 게임 한 화면 자동 맞춤 & 전체화면 컨트롤 -->
+  <style>
+    body.hub-fit-on { height: 100dvh !important; overflow: hidden !important; }
+    body.hub-fit-on #app { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; }
+    body.hub-fit-on #app > main { flex: 1 !important; min-height: 0 !important; overflow: hidden !important; transform-origin: top center !important; }
+  </style>
+  <script>
+    (function () {
+      let fitOn = true;
+      function applyHubFit() {
+        const header = document.querySelector('#app > header');
+        const main = document.querySelector('#app > main');
+        const isHost = window.innerWidth >= 768 && !!(header && (header.textContent.includes('CODE:') || document.querySelector('button[onclick*="backToLobby"]')));
+        bar.style.display = isHost ? 'flex' : 'none';
+        if (!fitOn || !isHost || !main) {
+          document.body.classList.remove('hub-fit-on');
+          if (main) { main.style.transform = ''; main.style.width = ''; }
+          return;
+        }
+        document.body.classList.add('hub-fit-on');
+        main.style.transform = 'scale(1)';
+        main.style.width = '100%';
+        const availH = Math.max(300, window.innerHeight - (header ? header.offsetHeight : 56) - 10);
+        const contentH = main.scrollHeight;
+        if (contentH > availH) {
+          const s = Math.max(0.5, Math.min(1, availH / contentH));
+          main.style.transform = 'scale(' + s.toFixed(4) + ')';
+        }
+      }
+      const bar = document.createElement('div');
+      bar.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:60;display:none;gap:6px;';
+      bar.innerHTML =
+        '<button id="hub-fit-btn" style="padding:8px 12px;border-radius:12px;background:rgba(16,185,129,0.22);border:1px solid #10b981;color:#6ee7b7;font-weight:900;font-size:12px;backdrop-filter:blur(8px);cursor:pointer;">📐 한화면 ON</button>' +
+        '<button id="hub-fs-btn" style="padding:8px 12px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.2);color:#fff;font-weight:900;font-size:12px;backdrop-filter:blur(8px);cursor:pointer;">🖥️ 전체화면</button>';
+      document.body.appendChild(bar);
+      document.getElementById('hub-fit-btn').onclick = function () {
+        fitOn = !fitOn;
+        this.textContent = fitOn ? '📐 한화면 ON' : '📜 스크롤 모드';
+        applyHubFit();
+      };
+      document.getElementById('hub-fs-btn').onclick = function () {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      };
+      new MutationObserver(() => requestAnimationFrame(applyHubFit)).observe(document.getElementById('app'), { childList: true, subtree: true });
+      window.addEventListener('resize', applyHubFit);
+    })();
   </script>
 </body>
 </html>
