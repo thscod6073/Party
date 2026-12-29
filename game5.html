@@ -237,6 +237,25 @@
     </div>
   </div>
 
+  <!-- ⚔️ 순위 결정전 10개 게임 목록 편집 모달 -->
+  <div id="tiebreak-editor-modal" class="hidden fixed inset-0 z-[79] bg-black/85 backdrop-blur-sm items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-sideB/40 overflow-hidden">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+        <h2 class="text-lg font-black text-sideB flex items-center gap-2">⚔️ 순위 결정전 게임 10개 관리</h2>
+        <button id="close-tiebreak-editor-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-slate-300">한 줄에 하나씩 총 10개의 순위 결정전 게임을 입력하세요. (10명 이름 카드 뒤에 랜덤 배치됩니다)</p>
+        <textarea id="tiebreak-editor-textarea" rows="10"
+          class="w-full rounded-2xl bg-slate-950 border border-white/15 p-3.5 text-sm font-bold text-white leading-relaxed focus:outline-none focus:border-sideB"></textarea>
+        <div class="flex gap-2">
+          <button id="tiebreak-editor-reset-btn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-200 transition">기본 10개 초기화</button>
+          <button id="tiebreak-editor-save-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-sideB hover:brightness-110 text-bgDark font-black text-sm shadow-lg transition">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 메인 앱 루트 -->
   <div id="app" class="min-h-screen flex flex-col"></div>
 
@@ -303,8 +322,23 @@
     const LS_PLAYER_SESSION = 'party2026_player_session';
     const LS_G5_WORDS = 'party2026_charades_words_v3';
     const LS_G5_PENALTIES = 'party2026_g5_last_penalties_v1';
+    const LS_TIEBREAK_GAMES = 'party2026_g5_tiebreak_games_v1';
     const LS_GEMINI_API_KEY = 'party2026_gemini_api_key'; // 3번 게임과 동일 키 공유
     const MAX_G5_PENALTIES = 20;
+
+    // 순위 결정전 10개 게임 (사용자 확정 리스트 입력 전 기본 슬롯)
+    const DEFAULT_TIEBREAK_GAMES = [
+      '순위 결정전 게임 1',
+      '순위 결정전 게임 2',
+      '순위 결정전 게임 3',
+      '순위 결정전 게임 4',
+      '순위 결정전 게임 5',
+      '순위 결정전 게임 6',
+      '순위 결정전 게임 7',
+      '순위 결정전 게임 8',
+      '순위 결정전 게임 9',
+      '순위 결정전 게임 10',
+    ];
 
     const DEFAULT_G5_PENALTIES = [
       '지금 바로 간식 쏘기',
@@ -397,12 +431,27 @@
       // UI & 정산 상태
       actionBusy: false,
       settleShowAwards: false,
-      settleStage: 'g5_result', // 'g5_result' | 'grand_race' | 'podium' | 'penalty'
+      settleStage: 'g5_result', // 'g5_result' | 'grand_race' | 'tiebreaker' | 'podium' | 'penalty'
       grandRaceStep: 0,         // 0:출발 | 1:G1 | 2:G2 | 3:G3 | 4:G4 | 5:G5 | 6:어워드·보너스(최종)
       grandRaceAutoPlaying: false,
       grandRaceTimer: null,
       grandRacePrevRanks: {},
       grandRacePrevScores: {},
+      // ⚔️ 공동 순위 결정전 상태
+      tiebreakGames: (() => {
+        try {
+          const raw = localStorage.getItem(LS_TIEBREAK_GAMES);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length === 10) return parsed;
+          }
+        } catch (_) {}
+        return [...DEFAULT_TIEBREAK_GAMES];
+      })(),
+      tiebreakCards: [],          // [{ idx, name, avatar, gameTitle, used }]
+      tiebreakResolvedOrder: {},  // { [scoreKey]: [winnerId, ..., loserId] }
+      tiebreakSelectedCardIdx: -1,
+      tiebreakRankDraft: [],      // 3명 이상 동점일 때 1등부터 클릭한 순서
       isFullscreen: false,
       g5Penalties: (() => {
         try {
@@ -794,11 +843,160 @@
     }
 
     function getSortedLeaderboard() {
-      return getPlayersList().sort((a, b) =>
-        b.totalScore - a.totalScore ||
-        b.gameScores.g5 - a.gameScores.g5 ||
-        (a.joinedAt || 0) - (b.joinedAt || 0)
-      );
+      return getPlayersList().sort((a, b) => {
+        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+        const resolved = state.tiebreakResolvedOrder[String(a.totalScore)];
+        if (Array.isArray(resolved) && resolved.length > 0) {
+          const ia = resolved.indexOf(a.id);
+          const ib = resolved.indexOf(b.id);
+          if (ia !== -1 && ib !== -1 && ia !== ib) return ia - ib;
+        }
+        return (
+          b.gameScores.g5 - a.gameScores.g5 ||
+          (a.joinedAt || 0) - (b.joinedAt || 0)
+        );
+      });
+    }
+
+    // ⚔️ 1등부터 꼴등까지 차례대로 공동 순위(동점자 그룹) 탐색
+    function getAllUnresolvedTieGroups() {
+      const sorted = getSortedLeaderboard();
+      const groups = [];
+      let i = 0;
+      while (i < sorted.length) {
+        let j = i + 1;
+        while (j < sorted.length && sorted[j].totalScore === sorted[i].totalScore) j++;
+        const members = sorted.slice(i, j);
+        if (members.length >= 2) {
+          const scoreKey = String(members[0].totalScore);
+          const resolved = state.tiebreakResolvedOrder[scoreKey];
+          const isResolved = Array.isArray(resolved) && members.every((m) => resolved.includes(m.id));
+          if (!isResolved) {
+            groups.push({
+              score: members[0].totalScore,
+              scoreKey,
+              startRank: i + 1,
+              endRank: j,
+              members,
+            });
+          }
+        }
+        i = j;
+      }
+      return groups;
+    }
+
+    function getNextTieGroup() {
+      const list = getAllUnresolvedTieGroups();
+      return list.length > 0 ? list[0] : null;
+    }
+
+    function initTiebreakBoard(forceReset = false) {
+      if (!forceReset && state.tiebreakCards.length === 10) return;
+      const players = getPlayersList();
+      const shuffledGames = shuffleArray([...state.tiebreakGames]);
+      const cards = [];
+      for (let idx = 0; idx < 10; idx++) {
+        const p = players[idx];
+        cards.push({
+          idx,
+          name: p ? p.name : `히든 카드 ${idx + 1}`,
+          avatar: p ? p.avatar : makeInitialAvatar(`#${idx + 1}`, BOT_COLORS[idx % BOT_COLORS.length]),
+          gameTitle: shuffledGames[idx] || `순위 결정전 게임 ${idx + 1}`,
+          used: false,
+        });
+      }
+      state.tiebreakCards = cards;
+      state.tiebreakSelectedCardIdx = -1;
+      state.tiebreakRankDraft = [];
+    }
+
+    function enterTiebreakOrPodium() {
+      stopGrandRaceAuto();
+      const nextTie = getNextTieGroup();
+      if (nextTie) {
+        initTiebreakBoard(false);
+        state.tiebreakSelectedCardIdx = -1;
+        state.tiebreakRankDraft = [];
+        state.settleStage = 'tiebreaker';
+        sfx.pop();
+        renderFull();
+        showToast(`⚔️ 공동 ${nextTie.startRank}위 (${nextTie.score}점) 순위 결정전을 시작합니다!`, 'warn');
+      } else {
+        state.settleStage = 'podium';
+        sfx.fanfare();
+        launchConfetti(190);
+        renderFull();
+      }
+    }
+
+    function pickTiebreakCard(idx) {
+      const card = state.tiebreakCards[idx];
+      if (!card || card.used) return;
+      state.tiebreakSelectedCardIdx = idx;
+      state.tiebreakRankDraft = [];
+      sfx.go();
+      renderFull();
+    }
+
+    function cancelTiebreakCard() {
+      state.tiebreakSelectedCardIdx = -1;
+      state.tiebreakRankDraft = [];
+      sfx.pop();
+      renderFull();
+    }
+
+    function commitTiebreakResult(orderedIds) {
+      const grp = getNextTieGroup();
+      if (!grp) return;
+      if (state.tiebreakSelectedCardIdx >= 0 && state.tiebreakCards[state.tiebreakSelectedCardIdx]) {
+        state.tiebreakCards[state.tiebreakSelectedCardIdx].used = true;
+      }
+      state.tiebreakResolvedOrder[grp.scoreKey] = [...orderedIds];
+      state.tiebreakSelectedCardIdx = -1;
+      state.tiebreakRankDraft = [];
+
+      const winner = state.players[orderedIds[0]];
+      const nextGrp = getNextTieGroup();
+      if (nextGrp) {
+        sfx.correct();
+        launchConfetti(80);
+        renderFull();
+        showToast(`✅ ${winner?.name || '승리자'}님 윗순위 확정! 다음 공동 ${nextGrp.startRank}위 결정전으로 넘어갑니다!`, 'success');
+      } else {
+        // 더 이상 공동 순위가 없으면 자동으로 최종 시상식 화면으로 이동!
+        state.settleStage = 'podium';
+        sfx.fanfare();
+        launchConfetti(200);
+        renderFull();
+        showToast('🎉 모든 공동 순위 결정 완료! 최종 시상식으로 이동합니다!!', 'success');
+      }
+    }
+
+    function pickTiebreakRank(pid) {
+      const grp = getNextTieGroup();
+      if (!grp) return;
+      if (state.tiebreakRankDraft.includes(pid)) return;
+
+      // 2명 동점이면 승리자 1번 클릭으로 즉시 위·아래 순위 확정!
+      if (grp.members.length === 2) {
+        const other = grp.members.find((m) => m.id !== pid);
+        if (other) commitTiebreakResult([pid, other.id]);
+        return;
+      }
+
+      // 3명 이상 동점이면 1등부터 순서대로 클릭 (마지막 1명은 자동 배정)
+      state.tiebreakRankDraft.push(pid);
+      sfx.pop();
+      if (state.tiebreakRankDraft.length === grp.members.length - 1) {
+        const lastOne = grp.members.find((m) => !state.tiebreakRankDraft.includes(m.id));
+        if (lastOne) state.tiebreakRankDraft.push(lastOne.id);
+      }
+      renderFull();
+    }
+
+    function saveTiebreakGamesLocal(list) {
+      try { localStorage.setItem(LS_TIEBREAK_GAMES, JSON.stringify(list)); } catch (_) {}
     }
 
     function getMyRankInfo(pid) {
@@ -1256,6 +1454,10 @@
       state.settleShowAwards = false;
       state.settleStage = 'g5_result';
       state.grandRaceStep = 0;
+      state.tiebreakResolvedOrder = {};
+      state.tiebreakCards = [];
+      state.tiebreakSelectedCardIdx = -1;
+      state.tiebreakRankDraft = [];
       stopGrandRaceAuto();
       if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
       state.slotPhase = 'idle';
@@ -1489,6 +1691,10 @@
       state.grandRaceStep = 0;
       state.grandRacePrevRanks = {};
       state.grandRacePrevScores = {};
+      state.tiebreakResolvedOrder = {};
+      state.tiebreakCards = [];
+      state.tiebreakSelectedCardIdx = -1;
+      state.tiebreakRankDraft = [];
       stopGrandRaceAuto();
       if (state.slotRerollTimer) { clearTimeout(state.slotRerollTimer); state.slotRerollTimer = null; }
       state.slotPhase = 'idle';
@@ -2607,6 +2813,176 @@
     }
 
     // 5번 게임 최종 정산 + 어워드 4종 + 5개 게임 최종 우승자 시상대 (그랜드 피날레!)
+    function renderTiebreakerStageView() {
+      const grp = getNextTieGroup();
+      if (!grp) {
+        return `
+          <div class="stage-enter flex-1 min-h-0 flex flex-col items-center justify-center gap-4">
+            <div class="text-5xl">🎉</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-gold">모든 공동 순위가 확정되었습니다!</h2>
+            <button onclick="window.__g5.goSettleStage('podium')" class="px-10 py-4 rounded-2xl bg-gold text-bgDark font-black text-xl shadow-2xl glow-gold">
+              👑 최종 시상식으로 이동하기 →
+            </button>
+          </div>
+        `;
+      }
+
+      initTiebreakBoard(false);
+      const allUnresolved = getAllUnresolvedTieGroups();
+      const pickedCard = state.tiebreakSelectedCardIdx >= 0 ? state.tiebreakCards[state.tiebreakSelectedCardIdx] : null;
+      const isTwoWay = grp.members.length === 2;
+      const isDraftReady = state.tiebreakRankDraft.length === grp.members.length;
+      const cardAccents = [
+        'from-pink-500/20 via-slate-900/95 to-slate-950 border-sideA/70 hover:border-sideA',
+        'from-cyan-500/20 via-slate-900/95 to-slate-950 border-sideB/70 hover:border-sideB',
+        'from-amber-400/20 via-slate-900/95 to-slate-950 border-gold/70 hover:border-gold',
+        'from-emerald-500/20 via-slate-900/95 to-slate-950 border-emerald/70 hover:border-emerald',
+        'from-purple-500/20 via-slate-900/95 to-slate-950 border-purple-400/70 hover:border-purple-400',
+      ];
+
+      return `
+        <div class="stage-enter flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+          <!-- 상단 공동 순위자 안내 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border-2 border-sideA/60 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-sideA text-white text-[10px] font-black tracking-wider">TIE-BREAKER · 남은 동점 ${allUnresolved.length}곳</span>
+                  <span class="text-xs font-black text-gold">총점 ${grp.score}점 동률!</span>
+                </div>
+                <h1 class="text-lg sm:text-2xl font-black text-white mt-0.5">
+                  ⚔️ 공동 <span class="text-gold">${grp.startRank}위</span> 순위 결정전! (${grp.startRank}위 ~ ${grp.endRank}위 결정)
+                </h1>
+              </div>
+
+              <!-- 대결 참가자 칩 -->
+              <div class="flex flex-wrap items-center gap-1.5 bg-slate-950/75 px-3 py-1.5 rounded-2xl border border-white/10">
+                ${grp.members.map((m, i) => `
+                  ${i > 0 ? '<span class="text-xs font-black text-sideA px-0.5">VS</span>' : ''}
+                  <div class="inline-flex items-center gap-1.5">
+                    <img src="${m.avatar}" class="w-7 h-7 rounded-full object-cover border-2 border-gold" />
+                    <span class="text-xs sm:text-sm font-black text-white">${escapeHtml(m.name)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button onclick="window.__g5.openTiebreakEditor()" class="px-3 py-2 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-xs font-black text-sideB transition">✎ 10개 게임 편집</button>
+              <button onclick="window.__g5.reshuffleTiebreak()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">🔀 판 다시 섞기</button>
+              <button onclick="window.__g5.goSettleStage('grand_race')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">← 레이스로</button>
+            </div>
+          </div>
+
+          <!-- 안내 문구 한 줄 -->
+          <div class="shrink-0 text-center text-xs sm:text-sm font-black text-gold">
+            👇 공동 순위자들이 합의하여 아래 <span class="text-sideB">10명의 이름 카드 중 1장</span>을 선택하세요! 이름 뒤에 숨겨진 순위 결정전 게임이 공개됩니다!
+          </div>
+
+          <!-- 중앙 10명 이름 카드 판 (5×2 균일 그리드 + 선택 시 게임 공개 & 승패 입력 오버레이) -->
+          <div class="flex-1 min-h-[360px] neon-card rounded-3xl p-3 sm:p-4 border border-white/15 relative overflow-hidden flex flex-col">
+            <div class="flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-5 sm:grid-rows-2 gap-2.5 sm:gap-3.5">
+              ${state.tiebreakCards.map((c, idx) => {
+                const theme = cardAccents[idx % cardAccents.length];
+                if (c.used) {
+                  return `
+                    <div class="h-full rounded-[26px] p-3 bg-slate-950/75 border border-white/10 flex flex-col items-center justify-center text-center gap-1.5 opacity-45">
+                      <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-black text-slate-400">✅ 사용 완료</span>
+                      <div class="text-base sm:text-lg font-black text-slate-400 line-through">${escapeHtml(c.name)}</div>
+                      <div class="text-xs font-bold text-slate-500 break-keep">${escapeHtml(c.gameTitle)}</div>
+                    </div>
+                  `;
+                }
+                return `
+                  <button type="button" onclick="window.__g5.pickTiebreakCard(${idx})"
+                    class="group h-full rounded-[26px] p-3 sm:p-4 bg-gradient-to-br ${theme} border-2 shadow-xl hover:-translate-y-1 active:scale-95 transition flex flex-col items-center justify-center text-center gap-2.5">
+                    <div class="relative">
+                      <img src="${c.avatar}" class="w-14 h-14 sm:w-20 sm:h-20 rounded-full object-cover border-3 border-white/60 group-hover:border-gold shadow-xl transition" />
+                      <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-bgDark border border-gold text-gold text-[11px] font-black flex items-center justify-center">?</span>
+                    </div>
+                    <div class="text-lg sm:text-2xl font-black text-white group-hover:text-gold transition truncate w-full px-1">
+                      ${escapeHtml(c.name)}
+                    </div>
+                    <span class="px-3 py-0.5 rounded-full bg-black/40 border border-white/15 text-[10px] sm:text-xs font-bold text-slate-300 group-hover:text-white">
+                      터치해서 게임 공개 🎴
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- 카드 선택 시: 이름 뒤 게임 공개 & 승리자(순위) 확정 팝업 오버레이 -->
+            ${pickedCard ? `
+              <div class="absolute inset-0 z-30 bg-bgDark/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+                <div class="animate-pop w-full max-w-3xl rounded-[34px] p-5 sm:p-8 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-4 border-gold glow-gold shadow-2xl text-center space-y-5">
+                  <div class="flex items-center justify-center gap-2.5">
+                    <img src="${pickedCard.avatar}" class="w-10 h-10 rounded-full object-cover border-2 border-sideB" />
+                    <span class="px-4 py-1 rounded-full bg-sideB/20 border border-sideB/60 text-sideB text-xs sm:text-sm font-black">
+                      🎴 [${escapeHtml(pickedCard.name)}] 카드 뒤에 숨겨진 게임!!
+                    </span>
+                  </div>
+
+                  <!-- 공개된 게임 이름 -->
+                  <div class="rounded-3xl bg-black/85 border-2 border-gold/80 px-6 py-5 sm:py-7 shadow-inner">
+                    <div class="text-xs font-black text-slate-400 mb-1">⚔️ 공동 ${grp.startRank}위 순위 결정전 종목</div>
+                    <div class="text-3xl sm:text-5xl font-black text-gold break-keep leading-tight">
+                      🎮 ${escapeHtml(pickedCard.gameTitle)}
+                    </div>
+                  </div>
+
+                  <!-- 승패 / 순위 입력 영역 -->
+                  <div class="space-y-3">
+                    <div class="text-sm sm:text-lg font-black text-white">
+                      ${isTwoWay
+                        ? `🏆 게임을 진행한 뒤 <span class="text-emerald">승리자 (${grp.startRank}위)</span>를 눌러주세요!`
+                        : (isDraftReady
+                            ? `✅ 순위 배정 완료! 아래 [순위 확정] 버튼을 눌러주세요!`
+                            : `🏆 게임 결과대로 <span class="text-gold">${grp.startRank + state.tiebreakRankDraft.length}위</span> 참가자를 순서대로 눌러주세요!`)}
+                    </div>
+
+                    <div class="grid ${isTwoWay ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} gap-3">
+                      ${grp.members.map((m) => {
+                        const draftIdx = state.tiebreakRankDraft.indexOf(m.id);
+                        const isPicked = draftIdx !== -1;
+                        return `
+                          <button type="button" onclick="window.__g5.pickTiebreakRank('${m.id}')" ${isPicked ? 'disabled' : ''}
+                            class="p-4 rounded-2xl border-2 transition flex flex-col items-center gap-2 ${isPicked ? 'bg-emerald/20 border-emerald glow-emerald' : 'bg-slate-900 hover:bg-slate-800 border-white/20 hover:border-gold active:scale-95'}">
+                            <img src="${m.avatar}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 ${isPicked ? 'border-emerald' : 'border-gold'}" />
+                            <div class="text-lg sm:text-xl font-black text-white">${escapeHtml(m.name)}</div>
+                            <span class="px-3 py-1 rounded-full text-xs font-black ${isPicked ? 'bg-emerald text-bgDark' : 'bg-gold/20 text-gold'}">
+                              ${isPicked
+                                ? `✅ ${grp.startRank + draftIdx}위 지정됨`
+                                : (isTwoWay ? `🏆 ${grp.startRank}위 승리 선택!` : `터치 (${grp.startRank + state.tiebreakRankDraft.length}위)`)}
+                            </span>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    ${(!isTwoWay && state.tiebreakRankDraft.length > 0) ? `
+                      <button onclick="window.__g5.resetTiebreakDraft()" class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold text-slate-200 transition">
+                        ↩️ 순위 다시 선택
+                      </button>
+                    ` : ''}
+                    ${(!isTwoWay && isDraftReady) ? `
+                      <button onclick="window.__g5.confirmTiebreakDraft()" class="px-8 py-3 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-emerald transition">
+                        ✅ 이 순서대로 순위 확정하기 →
+                      </button>
+                    ` : ''}
+                    <button onclick="window.__g5.cancelTiebreakCard()" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold text-slate-300 transition">
+                      ← 다른 이름 카드 고르기
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
     function renderJoyCharacterHtml(player, rankIdx) {
       const palette = rankIdx === 0
         ? { suit: '#f59e0b', accent: '#ffd166', crown: '👑', border: 'border-gold', label: '🥇 1등 · 최종 우승!' }
@@ -2975,6 +3351,11 @@
         return renderLastPenaltySlotView(loser);
       }
 
+      // ---------------- STAGE 2.5: 공동 순위 결정전 (1등 → 꼴등 순차 검토) ----------------
+      if (stage === 'tiebreaker') {
+        return renderTiebreakerStageView();
+      }
+
       // ---------------- STAGE 3: 최종 시상식 & 우는 꼴찌 (한 화면) ----------------
       if (stage === 'podium') {
         return `
@@ -3122,11 +3503,12 @@
                   <button onclick="window.__g5.grandRaceNext()" class="px-8 py-3 rounded-2xl bg-gradient-to-r from-gold to-amber-400 hover:brightness-110 text-bgDark font-black text-sm sm:text-lg shadow-xl glow-gold transition">
                     ${GRAND_RACE_STEPS[curStep + 1]?.short || '다음'} 점수 합산하기 ▶ (Space)
                   </button>
-                ` : `
-                  <button onclick="window.__g5.goSettleStage('podium')" class="px-9 py-3.5 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold animate-bounce transition">
-                    👑 최종 시상식 & 오늘의 꼴찌 공개!! →
-                  </button>
-                `}
+                ` : (() => {
+                  const ties = getAllUnresolvedTieGroups();
+                  return ties.length > 0
+                    ? `<button onclick="window.__g5.enterTiebreakOrPodium()" class="px-9 py-3.5 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-a animate-bounce transition">⚔️ 공동 순위(${ties.length}곳) 발견! 순위 결정전으로!! →</button>`
+                    : `<button onclick="window.__g5.enterTiebreakOrPodium()" class="px-9 py-3.5 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald hover:brightness-110 text-bgDark font-black text-base sm:text-xl shadow-2xl glow-gold animate-bounce transition">👑 최종 시상식 & 오늘의 꼴찌 공개!! →</button>`;
+                })()}
               </div>
             </div>
           </div>
@@ -3537,14 +3919,26 @@
       document.getElementById('close-g5-editor-btn').onclick = () => closeModal('g5-editor-modal');
       document.getElementById('g5-editor-cancel-btn').onclick = () => closeModal('g5-editor-modal');
 
-      // AI 실시간 블라인드 출제 키 모달 이벤트 (3번 게임과 동일 키 공유)
-      document.getElementById('close-g5-ai-key-btn').onclick = () => closeModal('g5-ai-key-modal');
-      document.getElementById('g5-ai-key-clear-btn').onclick = () => {
-        try { localStorage.removeItem(LS_GEMINI_API_KEY); } catch (_) {}
-        const inp = document.getElementById('g5-ai-key-input');
-        if (inp) inp.value = '';
-        showToast('Gemini API 키가 삭제되었습니다.', 'info');
+      // 순위 결정전 10개 게임 편집 모달 이벤트
+      document.getElementById('close-tiebreak-editor-btn').onclick = () => closeModal('tiebreak-editor-modal');
+      document.getElementById('tiebreak-editor-reset-btn').onclick = () => {
+        const ta = document.getElementById('tiebreak-editor-textarea');
+        if (ta) ta.value = DEFAULT_TIEBREAK_GAMES.join('\n');
+        showToast('기본 10개 항목으로 초기화했습니다. [저장하기]를 눌러 반영하세요.', 'info');
+      };
+      document.getElementById('tiebreak-editor-save-btn').onclick = () => {
+        const raw = document.getElementById('tiebreak-editor-textarea')?.value || '';
+        const list = raw.split('\n').map((s) => s.trim()).filter(Boolean);
+        if (list.length < 10) {
+          showToast('최소 10개의 순위 결정전 게임을 한 줄씩 입력해 주세요!', 'warn');
+          return;
+        }
+        state.tiebreakGames = list.slice(0, 10);
+        saveTiebreakGamesLocal(state.tiebreakGames);
+        initTiebreakBoard(true);
+        closeModal('tiebreak-editor-modal');
         renderFull();
+        showToast('⚔️ 순위 결정전 게임 10개가 저장되고 카드 판이 새로 섞였습니다!', 'success');
       };
       document.getElementById('g5-ai-key-save-btn').onclick = () => {
         const val = (document.getElementById('g5-ai-key-input')?.value || '').trim();
@@ -3673,6 +4067,31 @@
           sfx.pop();
         }
         renderFull();
+      },
+      enterTiebreakOrPodium,
+      pickTiebreakCard,
+      cancelTiebreakCard,
+      pickTiebreakRank,
+      resetTiebreakDraft: () => {
+        state.tiebreakRankDraft = [];
+        sfx.pop();
+        renderFull();
+      },
+      confirmTiebreakDraft: () => {
+        const grp = getNextTieGroup();
+        if (!grp || state.tiebreakRankDraft.length !== grp.members.length) return;
+        commitTiebreakResult(state.tiebreakRankDraft);
+      },
+      reshuffleTiebreak: () => {
+        initTiebreakBoard(true);
+        sfx.pop();
+        renderFull();
+        showToast('🔀 10명 이름 카드 뒤의 게임을 새로 섞었습니다!', 'info');
+      },
+      openTiebreakEditor: () => {
+        const ta = document.getElementById('tiebreak-editor-textarea');
+        if (ta) ta.value = state.tiebreakGames.join('\n');
+        openModal('tiebreak-editor-modal');
       },
       grandRaceNext: () => {
         stopGrandRaceAuto();
