@@ -168,14 +168,14 @@
 
   <script type="module">
     // =========================================================================
-    // 1. Firebase Modular SDK v11 (기존 파티 허브 방 참가자 자동 연동용)
+    // 1. Firebase Modular SDK v11 (기존 파티 허브 방 참가자 이름 자동 연동)
     // =========================================================================
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import {
       getFirestore,
       doc,
-      collection,
       getDoc,
+      collection,
       getDocs
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -192,90 +192,85 @@
     try {
       const app = initializeApp(firebaseConfig);
       db = getFirestore(app);
-    } catch (_) {
-      db = null;
+    } catch (err) {
+      console.warn('Firebase 초기화 실패 - 단독 모드로 동작:', err);
     }
 
     // =========================================================================
-    // 2. Constants, LocalStorage Keys & 2010 Korean Hit Songs (30 Tracks)
+    // 2. Constants & 2010~2019년(2010년대) 대한민국 국민 히트곡 30선
     // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
-    const LS_CARD_NAMES = 'party2026_tiebreak_card_names_v1';
+    const LS_CARD_NAMES = 'party2026_custom_card_names_v1';
     const LS_TIEBREAK_GAMES = 'party2026_g5_tiebreak_games_v1';
-    const IDB_NAME = 'party2026_song_quiz_db';
-    const IDB_STORE = 'songs';
-
-    const DEFAULT_CARD_NAMES = [
-      '참가자 1', '참가자 2', '참가자 3', '참가자 4', '참가자 5',
-      '참가자 6', '참가자 7', '참가자 8', '참가자 9', '참가자 10'
-    ];
-
-    const DEFAULT_GAMES = [
-      { id: 'song_quiz', title: '🎵 노래 1~2초 듣고 맞히기', playable: true },
-      { id: 'slot_2', title: '미니게임 2 (준비 중)', playable: false },
-      { id: 'slot_3', title: '미니게임 3 (준비 중)', playable: false },
-      { id: 'slot_4', title: '미니게임 4 (준비 중)', playable: false },
-      { id: 'slot_5', title: '미니게임 5 (준비 중)', playable: false },
-      { id: 'slot_6', title: '미니게임 6 (준비 중)', playable: false },
-      { id: 'slot_7', title: '미니게임 7 (준비 중)', playable: false },
-      { id: 'slot_8', title: '미니게임 8 (준비 중)', playable: false },
-      { id: 'slot_9', title: '미니게임 9 (준비 중)', playable: false },
-      { id: 'slot_10', title: '미니게임 10 (준비 중)', playable: false },
-    ];
-
-    // 🔥 2010년대(2010~2019) 대한민국 국민 대중 히트곡 30선 (연도별 대표 3곡씩 엄선)
-    const CURATED_2010S_SONGS = [
-      // 2010년
-      { key: '2010s_01', year: 2010, title: 'miss A - Bad Girl Good Girl', query: 'miss A Bad Girl Good Girl', fallback: 'Bad Girl Good Girl' },
-      { key: '2010s_02', year: 2010, title: '아이유 - 좋은 날', query: '아이유 좋은 날', fallback: 'IU Good Day' },
-      { key: '2010s_03', year: 2010, title: '씨엔블루 (CNBLUE) - 외톨이야', query: '씨엔블루 외톨이야', fallback: 'CNBLUE I m a Loner' },
-      // 2011년
-      { key: '2010s_04', year: 2011, title: '티아라 (T-ara) - Roly-Poly', query: '티아라 Roly-Poly', fallback: 'T-ara Roly Poly' },
-      { key: '2010s_05', year: 2011, title: '2NE1 - 내가 제일 잘 나가', query: '2NE1 내가 제일 잘 나가', fallback: '2NE1 I Am The Best' },
-      { key: '2010s_06', year: 2011, title: '아이유 - 너랑 나', query: '아이유 너랑 나', fallback: 'IU You and I' },
-      // 2012년
-      { key: '2010s_07', year: 2012, title: '싸이 (PSY) - 강남스타일', query: '싸이 강남스타일', fallback: 'PSY Gangnam Style' },
-      { key: '2010s_08', year: 2012, title: '버스커 버스커 - 벚꽃 엔딩', query: '버스커 버스커 벚꽃 엔딩', fallback: 'Busker Busker Cherry Blossom Ending' },
-      { key: '2010s_09', year: 2012, title: '빅뱅 (BIGBANG) - FANTASTIC BABY', query: '빅뱅 FANTASTIC BABY', fallback: 'BIGBANG FANTASTIC BABY' },
-      // 2013년
-      { key: '2010s_10', year: 2013, title: 'EXO - 으르렁 (Growl)', query: 'EXO 으르렁', fallback: 'EXO Growl' },
-      { key: '2010s_11', year: 2013, title: '크레용팝 - 빠빠빠', query: '크레용팝 빠빠빠', fallback: 'Crayon Pop Bar Bar Bar' },
-      { key: '2010s_12', year: 2013, title: '에이핑크 (Apink) - NoNoNo', query: '에이핑크 NoNoNo', fallback: 'Apink NoNoNo' },
-      // 2014년
-      { key: '2010s_13', year: 2014, title: '소유, 정기고 - 썸 (Some)', query: '소유 정기고 썸', fallback: 'Soyou Junggigo Some' },
-      { key: '2010s_14', year: 2014, title: '태양 - 눈, 코, 입', query: '태양 눈 코 입', fallback: 'TAEYANG EYES NOSE LIPS' },
-      { key: '2010s_15', year: 2014, title: 'EXID - 위아래', query: 'EXID 위아래', fallback: 'EXID UP DOWN' },
-      // 2015년
-      { key: '2010s_16', year: 2015, title: '빅뱅 (BIGBANG) - 뱅뱅뱅 (BANG BANG BANG)', query: '빅뱅 뱅뱅뱅', fallback: 'BIGBANG BANG BANG BANG' },
-      { key: '2010s_17', year: 2015, title: '여자친구 (GFRIEND) - 오늘부터 우리는', query: '여자친구 오늘부터 우리는', fallback: 'GFRIEND Me Gustas Tu' },
-      { key: '2010s_18', year: 2015, title: '아이콘 (iKON) - 취향저격', query: '아이콘 취향저격', fallback: 'iKON MY TYPE' },
-      // 2016년
-      { key: '2010s_19', year: 2016, title: 'TWICE (트와이스) - CHEER UP', query: '트와이스 CHEER UP', fallback: 'TWICE CHEER UP' },
-      { key: '2010s_20', year: 2016, title: 'TWICE (트와이스) - TT', query: '트와이스 TT', fallback: 'TWICE TT' },
-      { key: '2010s_21', year: 2016, title: '볼빨간사춘기 - 우주를 줄게', query: '볼빨간사춘기 우주를 줄게', fallback: 'BOL4 Galaxy' },
-      // 2017년
-      { key: '2010s_22', year: 2017, title: '에일리 - 첫눈처럼 너에게 가겠다', query: '에일리 첫눈처럼 너에게 가겠다', fallback: 'Ailee I Will Go to You Like the First Snow' },
-      { key: '2010s_23', year: 2017, title: '레드벨벳 (Red Velvet) - 빨간 맛 (Red Flavor)', query: '레드벨벳 빨간 맛', fallback: 'Red Velvet Red Flavor' },
-      { key: '2010s_24', year: 2017, title: '윤종신 - 좋니', query: '윤종신 좋니', fallback: 'Yoon Jong Shin Like It' },
-      // 2018년
-      { key: '2010s_25', year: 2018, title: '아이콘 (iKON) - 사랑을 했다 (LOVE SCENARIO)', query: '아이콘 사랑을 했다', fallback: 'iKON LOVE SCENARIO' },
-      { key: '2010s_26', year: 2018, title: 'BLACKPINK - 뚜두뚜두 (DDU-DU DDU-DU)', query: 'BLACKPINK 뚜두뚜두', fallback: 'BLACKPINK DDU-DU DDU-DU' },
-      { key: '2010s_27', year: 2018, title: '모모랜드 (MOMOLAND) - 뿜뿜', query: '모모랜드 뿜뿜', fallback: 'MOMOLAND BBoom BBoom' },
-      // 2019년
-      { key: '2010s_28', year: 2019, title: '방탄소년단 (BTS) - 작은 것들을 위한 시 (Boy With Luv)', query: 'BTS 작은 것들을 위한 시', fallback: 'BTS Boy With Luv' },
-      { key: '2010s_29', year: 2019, title: '장범준 - 흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야', query: '장범준 흔들리는 꽃들 속에서', fallback: 'Jang Beom June Your Shampoo Scent' },
-      { key: '2010s_30', year: 2019, title: '악뮤 (AKMU) - 어떻게 이별까지 사랑하겠어, 널 사랑하는 거지', query: '악뮤 어떻게 이별까지 사랑하겠어', fallback: 'AKMU How can I love the heartbreak' },
-    ];
 
     const CARD_COLORS = [
       '#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7',
       '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'
     ];
 
+    const DEFAULT_CARD_NAMES = ['지수', '채영', '정곤', '하림', '윤식', '세리', '소례', '수빈', '유지', '민균'];
+
+    const DEFAULT_GAMES = [
+      { title: '🎵 2010년대 노래 1~2초 듣고 맞히기' },
+      { title: '순위 결정전 게임 2' },
+      { title: '순위 결정전 게임 3' },
+      { title: '순위 결정전 게임 4' },
+      { title: '순위 결정전 게임 5' },
+      { title: '순위 결정전 게임 6' },
+      { title: '순위 결정전 게임 7' },
+      { title: '순위 결정전 게임 8' },
+      { title: '순위 결정전 게임 9' },
+      { title: '순위 결정전 게임 10' },
+    ];
+
+    // 2010년 ~ 2019년 각 연도별 대표 국민 대중 히트곡 3곡씩 총 30선
+    const CURATED_2010S_SONGS = [
+      // 2010
+      { key: '2010s_01', year: '2010', title: '미쓰에이 (miss A) - Bad Girl Good Girl', query: 'miss A Bad Girl Good Girl', fallback: 'Bad Girl Good Girl miss A' },
+      { key: '2010s_02', year: '2010', title: '아이유 (IU) - 좋은 날', query: '아이유 좋은 날', fallback: 'IU Good Day' },
+      { key: '2010s_03', year: '2010', title: '씨엔블루 (CNBLUE) - 외톨이야', query: '씨엔블루 외톨이야', fallback: 'CNBLUE Alone' },
+      // 2011
+      { key: '2010s_04', year: '2011', title: '티아라 (T-ARA) - Roly-Poly', query: '티아라 Roly-Poly', fallback: 'T-ARA Roly-Poly' },
+      { key: '2010s_05', year: '2011', title: '2NE1 - 내가 제일 잘 나가', query: '2NE1 내가 제일 잘 나가', fallback: '2NE1 I Am The Best' },
+      { key: '2010s_06', year: '2011', title: '아이유 (IU) - 너랑 나', query: '아이유 너랑 나', fallback: 'IU You and I' },
+      // 2012
+      { key: '2010s_07', year: '2012', title: '싸이 (PSY) - 강남스타일', query: '싸이 강남스타일', fallback: 'PSY Gangnam Style' },
+      { key: '2010s_08', year: '2012', title: '버스커 버스커 - 벚꽃 엔딩', query: '버스커 버스커 벚꽃 엔딩', fallback: 'Busker Busker Cherry Blossom Ending' },
+      { key: '2010s_09', year: '2012', title: '빅뱅 (BIGBANG) - FANTASTIC BABY', query: '빅뱅 FANTASTIC BABY', fallback: 'BIGBANG FANTASTIC BABY' },
+      // 2013
+      { key: '2010s_10', year: '2013', title: '엑소 (EXO) - 으르렁 (Growl)', query: 'EXO 으르렁', fallback: 'EXO Growl' },
+      { key: '2010s_11', year: '2013', title: '크레용팝 - 빠빠빠', query: '크레용팝 빠빠빠', fallback: 'Crayon Pop Bar Bar Bar' },
+      { key: '2010s_12', year: '2013', title: '에이핑크 (Apink) - NoNoNo', query: '에이핑크 NoNoNo', fallback: 'Apink NoNoNo' },
+      // 2014
+      { key: '2010s_13', year: '2014', title: '소유 X 정기고 - 썸 (Some)', query: '소유 정기고 썸', fallback: 'Soyou Junggigo Some' },
+      { key: '2010s_14', year: '2014', title: '태양 (TAEYANG) - 눈, 코, 입', query: '태양 눈 코 입', fallback: 'TAEYANG Eyes Nose Lips' },
+      { key: '2010s_15', year: '2014', title: 'EXID - 위아래', query: 'EXID 위아래', fallback: 'EXID Up and Down' },
+      // 2015
+      { key: '2010s_16', year: '2015', title: '빅뱅 (BIGBANG) - 뱅뱅뱅 (BANG BANG BANG)', query: '빅뱅 뱅뱅뱅', fallback: 'BIGBANG BANG BANG BANG' },
+      { key: '2010s_17', year: '2015', title: '여자친구 (GFRIEND) - 오늘부터 우리는', query: '여자친구 오늘부터 우리는', fallback: 'GFRIEND Me Gustas Tu' },
+      { key: '2010s_18', year: '2015', title: '아이콘 (iKON) - 취향저격', query: '아이콘 취향저격', fallback: 'iKON My Type' },
+      // 2016
+      { key: '2010s_19', year: '2016', title: '트와이스 (TWICE) - CHEER UP', query: '트와이스 CHEER UP', fallback: 'TWICE CHEER UP' },
+      { key: '2010s_20', year: '2016', title: '트와이스 (TWICE) - TT', query: '트와이스 TT', fallback: 'TWICE TT' },
+      { key: '2010s_21', year: '2016', title: '볼빨간사춘기 - 우주를 줄게', query: '볼빨간사춘기 우주를 줄게', fallback: 'BOL4 Galaxy' },
+      // 2017
+      { key: '2010s_22', year: '2017', title: '에일리 (Ailee) - 첫눈처럼 너에게 가겠다', query: '에일리 첫눈처럼 너에게 가겠다', fallback: 'Ailee I Will Go to You Like the First Snow' },
+      { key: '2010s_23', year: '2017', title: '레드벨벳 (Red Velvet) - 빨간 맛', query: '레드벨벳 빨간 맛', fallback: 'Red Velvet Red Flavor' },
+      { key: '2010s_24', year: '2017', title: '윤종신 - 좋니', query: '윤종신 좋니', fallback: 'Yoon Jong Shin Like It' },
+      // 2018
+      { key: '2010s_25', year: '2018', title: '아이콘 (iKON) - 사랑을 했다', query: '아이콘 사랑을 했다', fallback: 'iKON Love Scenario' },
+      { key: '2010s_26', year: '2018', title: '블랙핑크 (BLACKPINK) - 뚜두뚜두', query: '블랙핑크 뚜두뚜두', fallback: 'BLACKPINK DDU-DU DDU-DU' },
+      { key: '2010s_27', year: '2018', title: '모모랜드 (MOMOLAND) - 뿜뿜', query: '모모랜드 뿜뿜', fallback: 'MOMOLAND BBoom BBoom' },
+      // 2019
+      { key: '2010s_28', year: '2019', title: '방탄소년단 (BTS) - 작은 것들을 위한 시', query: '방탄소년단 작은 것들을 위한 시', fallback: 'BTS Boy With Luv' },
+      { key: '2010s_29', year: '2019', title: '장범준 - 흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야', query: '장범준 흔들리는 꽃들 속에서', fallback: 'Jang Beom June Your Shampoo Scent in the Flowers' },
+      { key: '2010s_30', year: '2019', title: '악뮤 (AKMU) - 어떻게 이별까지 사랑하겠어, 널 사랑하는 거지', query: '악뮤 어떻게 이별까지 사랑하겠어', fallback: 'AKMU How can I love the heartbreak' },
+    ];
+
     // =========================================================================
     // 3. Global State
     // =========================================================================
-    function loadSavedArray(key, fallback) {
+    function loadSavedArray(key, fallbackArr) {
       try {
         const raw = localStorage.getItem(key);
         if (raw) {
@@ -283,7 +278,7 @@
           if (Array.isArray(parsed) && parsed.length === 10) return parsed;
         }
       } catch (_) {}
-      return [...fallback];
+      return [...fallbackArr];
     }
 
     const state = {
@@ -293,51 +288,54 @@
       roomPlayers: [],
       isFullscreen: false,
 
-      // 10개 게임판 상태
+      // 10개 이름 카드 & 10개 고정 미니게임
+      boardBlindMode: true,
       cardNames: loadSavedArray(LS_CARD_NAMES, DEFAULT_CARD_NAMES),
       gameTitles: loadSavedArray(LS_TIEBREAK_GAMES, DEFAULT_GAMES.map((g) => g.title)),
       boardCards: [],
-      boardBlindMode: true,
       selectedCardIdx: -1,
 
-      // 🎵 1번 게임: 노래 1~2초 듣고 맞히기 상태
-      songs: [], // [{ id, title, fileName, source, query, fallback, blob, url, previewUrl, artwork, duration, played, isDemo }]
+      // GAME #1: 노래 1~2초 맞히기 플레이어 & 점수/연장전 상태
+      songs: [],
       currentSongId: null,
-      snippetSec: 1,
+      snippetSec: 2,
       lastStartSec: null,
+      songAnswerRevealed: false,
+      currentSongScored: false,
       isFetchingTrack: false,
       isPlayingSnippet: false,
       isPlayingFull: false,
-      songAnswerRevealed: false,
-      currentSongScored: false,
-      hostPeekAnswer: false, // 방장 전용 정답 몰래 보기 토글
       snippetProgress: 0,
-      audioEl: null,
+      snippetPlayStartedAt: 0,
       snippetStopTimer: null,
       snippetRafId: null,
-      snippetPlayStartedAt: 0,
+      audioEl: null,
 
-      // 🏆 노래 맞히기 승부 & 3인 이상 차등 순위 / 서든데스 연장전 상태
+      // 방장 컨트롤 & 7점 선취 / 3인 이상 차등 순위 & 서든데스 연장전
+      hostPeekAnswer: false,
+      matchContestants: [],
       matchTargetScore: 7,
       matchMaxQuestions: 30,
       matchQuestionCount: 0,
       matchPhase: 'main', // 'main' | 'sudden_death' | 'finished'
-      matchContestants: [], // [{ id, name, score, color }]
-      matchBuckets: [], // 순위 확정/동점 버킷 배열 (예: [['c1'], ['c2','c3'], ['c4']])
-      matchActiveBucketIdx: -1, // 연장전 진행 중인 동점 버킷 인덱스
-      matchHistory: [], // ↩️ 방장 오터치 취소용 스냅샷 스택
+      matchBuckets: [],
+      matchActiveBucketIdx: -1,
+      matchHistory: [],
       contestantModalSelection: [],
     };
 
     // =========================================================================
-    // 4. IndexedDB Storage (MP3 파일 + 2010년 히트곡 목록 영구 저장)
+    // 4. IndexedDB Storage (MP3 파일 & 2010년대 히트곡 영구 저장)
     // =========================================================================
-    function openSongDB() {
+    const IDB_NAME = 'party2026_custom_songs_db';
+    const IDB_STORE = 'songs';
+
+    function openSongsDb() {
       return new Promise((resolve, reject) => {
-        if (!window.indexedDB) { reject(new Error('IndexedDB 미지원')); return; }
+        if (!window.indexedDB) { resolve(null); return; }
         const req = indexedDB.open(IDB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-          const idb = e.target.result;
+        req.onupgradeneeded = () => {
+          const idb = req.result;
           if (!idb.objectStoreNames.contains(IDB_STORE)) {
             idb.createObjectStore(IDB_STORE, { keyPath: 'id' });
           }
@@ -347,251 +345,86 @@
       });
     }
 
-    async function idbSaveSong(songRecord) {
-      try {
-        const idb = await openSongDB();
-        await new Promise((resolve, reject) => {
-          const tx = idb.transaction(IDB_STORE, 'readwrite');
-          tx.objectStore(IDB_STORE).put({
-            id: songRecord.id,
-            title: songRecord.title,
-            year: songRecord.year || '',
-            fileName: songRecord.fileName || '',
-            source: songRecord.source || 'local',
-            query: songRecord.query || '',
-            fallback: songRecord.fallback || '',
-            previewUrl: songRecord.previewUrl || '',
-            artwork: songRecord.artwork || '',
-            blob: songRecord.blob || null,
-            duration: songRecord.duration || 0,
-            played: !!songRecord.played,
-            isDemo: !!songRecord.isDemo,
-            createdAt: songRecord.createdAt || Date.now(),
-          });
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (err) {
-        console.warn('IndexedDB 저장 건너뜀:', err);
-      }
-    }
-
     async function idbLoadAllSongs() {
       try {
-        const idb = await openSongDB();
-        const rows = await new Promise((resolve, reject) => {
+        const idb = await openSongsDb();
+        if (!idb) return [];
+        return await new Promise((resolve) => {
           const tx = idb.transaction(IDB_STORE, 'readonly');
-          const req = tx.objectStore(IDB_STORE).getAll();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
+          const store = tx.objectStore(IDB_STORE);
+          const req = store.getAll();
+          req.onsuccess = () => {
+            const list = (req.result || []).map((rec) => ({
+              ...rec,
+              url: rec.blob ? URL.createObjectURL(rec.blob) : (rec.previewUrl || ''),
+            }));
+            list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            resolve(list);
+          };
+          req.onerror = () => resolve([]);
         });
-        rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-        return rows.map((r) => ({
-          ...r,
-          url: r.blob ? URL.createObjectURL(r.blob) : (r.previewUrl || ''),
-        }));
-      } catch (err) {
-        console.warn('IndexedDB 로드 건너뜀:', err);
+      } catch (_) {
         return [];
       }
     }
 
+    async function idbSaveSong(song) {
+      try {
+        const idb = await openSongsDb();
+        if (!idb || !song) return;
+        const record = {
+          id: song.id,
+          title: song.title,
+          year: song.year || '',
+          fileName: song.fileName || '',
+          source: song.source || 'local',
+          query: song.query || '',
+          fallback: song.fallback || '',
+          previewUrl: song.previewUrl || '',
+          artwork: song.artwork || '',
+          blob: song.blob || null,
+          duration: Number(song.duration || 0),
+          played: !!song.played,
+          isDemo: !!song.isDemo,
+          createdAt: Number(song.createdAt || Date.now()),
+        };
+        await new Promise((resolve) => {
+          const tx = idb.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(record);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch (_) {}
+    }
+
     async function idbDeleteSong(id) {
       try {
-        const idb = await openSongDB();
-        await new Promise((resolve, reject) => {
+        const idb = await openSongsDb();
+        if (!idb) return;
+        await new Promise((resolve) => {
           const tx = idb.transaction(IDB_STORE, 'readwrite');
           tx.objectStore(IDB_STORE).delete(id);
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
         });
       } catch (_) {}
     }
 
     async function idbClearAllSongs() {
       try {
-        const idb = await openSongDB();
-        await new Promise((resolve, reject) => {
+        const idb = await openSongsDb();
+        if (!idb) return;
+        await new Promise((resolve) => {
           const tx = idb.transaction(IDB_STORE, 'readwrite');
           tx.objectStore(IDB_STORE).clear();
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
         });
       } catch (_) {}
     }
 
     // =========================================================================
-    // 5. iTunes Official 30s Audio Preview Search (JSONP - CORS 완전 우회!)
-    // =========================================================================
-    function searchItunesJsonp(term, country = 'KR', limit = 5) {
-      return new Promise((resolve) => {
-        const cbName = `__itunesCb_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
-        const script = document.createElement('script');
-        let finished = false;
-
-        const cleanup = () => {
-          if (finished) return;
-          finished = true;
-          clearTimeout(timer);
-          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-          if (script.parentNode) script.parentNode.removeChild(script);
-        };
-
-        const timer = setTimeout(() => {
-          cleanup();
-          resolve([]);
-        }, 6500);
-
-        window[cbName] = (data) => {
-          cleanup();
-          resolve(Array.isArray(data?.results) ? data.results : []);
-        };
-
-        script.onerror = () => {
-          cleanup();
-          resolve([]);
-        };
-
-        script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=${country}&media=music&entity=song&limit=${limit}&callback=${cbName}`;
-        document.head.appendChild(script);
-      });
-    }
-
-    async function resolveOnlineSongPreview(song) {
-      if (!song) return false;
-      if (song.url) return true;
-      if (song.source !== 'itunes') return false;
-
-      const queries = [
-        { term: song.query, country: 'KR' },
-        ...(song.fallback ? [{ term: song.fallback, country: 'KR' }, { term: song.fallback, country: 'US' }] : []),
-      ];
-
-      for (const q of queries) {
-        const results = await searchItunesJsonp(q.term, q.country, 5);
-        // MR/Instrumental 제외하고 실제 음원 previewUrl 우선 선택
-        const valid = results.filter((r) => r.previewUrl && !/instrumental|\bmr\b|inst\./i.test(r.trackName || ''));
-        const picked = valid[0] || results.find((r) => r.previewUrl);
-        if (picked && picked.previewUrl) {
-          song.previewUrl = picked.previewUrl;
-          song.url = picked.previewUrl;
-          song.artwork = picked.artworkUrl100 ? picked.artworkUrl100.replace('100x100', '300x300') : '';
-          song.duration = 29.8;
-          await idbSaveSong(song);
-          return true;
-        }
-      }
-      return false;
-    }
-
-    async function load2010HitSongsPreset() {
-      stopAudioPlayback(false);
-
-      // 기존 구버전(2010년 단일 연도) 프리셋 곡이 남아 있다면 2010년대(2010~2019)로 깔끔하게 교체
-      const oldPresetIds = state.songs.filter((s) => String(s.id).startsWith('2010_')).map((s) => s.id);
-      if (oldPresetIds.length > 0) {
-        state.songs = state.songs.filter((s) => !String(s.id).startsWith('2010_'));
-        for (const oid of oldPresetIds) await idbDeleteSong(oid);
-      }
-
-      const shuffled = shuffleArray(CURATED_2010S_SONGS);
-      let addedCount = 0;
-
-      for (let i = 0; i < shuffled.length; i++) {
-        const item = shuffled[i];
-        const exists = state.songs.some((s) => s.id === item.key || s.title === item.title);
-        if (exists) continue;
-        const rec = {
-          id: item.key,
-          title: item.title,
-          year: item.year,
-          fileName: `${item.title} (${item.year})`,
-          source: 'itunes',
-          query: item.query,
-          fallback: item.fallback,
-          previewUrl: '',
-          artwork: '',
-          blob: null,
-          url: '',
-          duration: 30,
-          played: false,
-          isDemo: false,
-          createdAt: Date.now() + i,
-        };
-        state.songs.push(rec);
-        await idbSaveSong(rec);
-        addedCount++;
-      }
-
-      // 2010년대 히트곡 중 첫 번째 미출제 곡을 즉시 선택
-      const first2010s = state.songs.find((s) => s.source === 'itunes' && !s.played) || state.songs[0];
-      if (first2010s) {
-        state.currentSongId = first2010s.id;
-        state.lastStartSec = null;
-        state.songAnswerRevealed = false;
-        state.currentSongScored = false;
-        // 첫 곡은 백그라운드에서 미리 음원 주소 준비!
-        resolveOnlineSongPreview(first2010s).then(() => {
-          if (state.view === 'song_quiz') renderFull();
-        });
-      }
-
-      sfx.fanfare();
-      renderFull();
-      showToast(
-        addedCount > 0
-          ? `🔥 2010~2019년(2010년대) 국민 히트곡 ${addedCount}곡이 출제 목록에 세팅되었습니다!`
-          : '🔥 2010~2019년 국민 히트곡 30선이 이미 준비되어 있습니다! 바로 재생해 보세요!',
-        'success'
-      );
-    }
-
-    async function searchAndAddOnlineSong() {
-      const inp = document.getElementById('online-song-search-input');
-      const term = (inp?.value || '').trim();
-      if (!term) {
-        showToast('검색할 노래 제목이나 가수 이름을 입력해 주세요!', 'warn');
-        return;
-      }
-      showToast(`🔍 "${term}" 음원 검색 중...`, 'info');
-      let results = await searchItunesJsonp(term, 'KR', 5);
-      if (!results.length) results = await searchItunesJsonp(term, 'US', 5);
-      const valid = results.filter((r) => r.previewUrl && !/instrumental|\bmr\b|inst\./i.test(r.trackName || ''));
-      const picked = valid[0] || results.find((r) => r.previewUrl);
-
-      if (!picked || !picked.previewUrl) {
-        showToast(`"${term}"의 미리듣기 음원을 찾지 못했습니다. 가수명+제목으로 다시 검색해 보세요.`, 'error');
-        return;
-      }
-
-      const rec = {
-        id: `itunes_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        title: `${picked.artistName} - ${picked.trackName}`,
-        fileName: `${picked.artistName} - ${picked.trackName}`,
-        source: 'itunes',
-        query: term,
-        fallback: '',
-        previewUrl: picked.previewUrl,
-        artwork: picked.artworkUrl100 ? picked.artworkUrl100.replace('100x100', '300x300') : '',
-        blob: null,
-        url: picked.previewUrl,
-        duration: 29.8,
-        played: false,
-        isDemo: false,
-        createdAt: Date.now(),
-      };
-      state.songs.unshift(rec);
-      await idbSaveSong(rec);
-      if (inp) inp.value = '';
-      if (!state.currentSongId) state.currentSongId = rec.id;
-      sfx.pop();
-      renderSongListModalBody();
-      renderFull();
-      showToast(`🎵 [${rec.title}] 추가 완료!`, 'success');
-    }
-
-    // =========================================================================
-    // 6. Web Audio SFX & Confetti Engine
+    // 5. Web Audio SFX & Confetti Engine
     // =========================================================================
     let audioCtx = null;
     function getAudioCtx() {
@@ -621,9 +454,9 @@
     }
 
     const sfx = {
-      pop: () => playTone(560, 0.08, 'triangle', 0.11),
-      open: () => { playTone(440, 0.08, 'triangle', 0.11, 0); playTone(660, 0.14, 'triangle', 0.13, 0.06); },
-      fanfare: () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, 'triangle', 0.13, i * 0.08)); },
+      pop: () => playTone(560, 0.08, 'triangle', 0.1),
+      open: () => { playTone(440, 0.09, 'triangle', 0.12, 0); playTone(660, 0.14, 'triangle', 0.13, 0.08); },
+      fanfare: () => { [523, 659, 784, 1046].forEach((f, idx) => playTone(f, 0.22, 'triangle', 0.14, idx * 0.08)); },
     };
 
     let confettiPieces = [];
@@ -673,7 +506,7 @@
     }
 
     // =========================================================================
-    // 7. General Helpers
+    // 6. Common Utilities (Toast, Confirm, Modals, Time & Title Helpers)
     // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
@@ -731,51 +564,279 @@
       if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
     }
 
-    function shuffleArray(arr) {
-      const a = [...arr];
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    function formatTimeMMSS(sec) {
-      const s = Math.max(0, Math.floor(Number(sec || 0)));
-      const m = Math.floor(s / 60);
-      const r = s % 60;
-      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-    }
-
     function cleanSongTitle(fileName) {
-      return String(fileName || '제목 없는 노래')
+      return String(fileName || '제목 없는 곡')
         .replace(/\.[^/.]+$/, '')
         .replace(/[_]+/g, ' ')
         .trim();
     }
 
+    function formatTimeMMSS(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, '0')}`;
+    }
+
     // =========================================================================
-    // 8. Board Logic (10 Cards · Editable Names & Games · Firebase Sync)
+    // 7. iTunes & Deezer JSONP Multi-Fallback Loader (CORS 100% 우회!)
+    // =========================================================================
+    let jsonpSeq = 0;
+    function fetchJsonp(url, callbackParam = 'callback', timeoutMs = 6500) {
+      return new Promise((resolve) => {
+        const cbName = `__songJsonpCb_${Date.now()}_${++jsonpSeq}`;
+        let finished = false;
+        const script = document.createElement('script');
+
+        const cleanup = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve(null);
+        }, timeoutMs);
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          cleanup();
+          resolve(null);
+        };
+
+        const sep = url.includes('?') ? '&' : '?';
+        script.src = `${url}${sep}${callbackParam}=${cbName}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function queryItunesJsonp(term, country = 'KR') {
+      if (!term) return null;
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=${country}&media=music&entity=song&limit=6`;
+      const data = await fetchJsonp(url, 'callback', 6000);
+      const found = (data?.results || []).find((r) => r && r.previewUrl);
+      if (!found) return null;
+      return {
+        previewUrl: found.previewUrl,
+        artwork: (found.artworkUrl100 || '').replace('100x100', '300x300'),
+        trackName: found.trackName || '',
+        artistName: found.artistName || '',
+        year: found.releaseDate ? String(found.releaseDate).slice(0, 4) : '',
+      };
+    }
+
+    async function queryDeezerJsonp(term) {
+      if (!term) return null;
+      const url = `https://api.deezer.com/search?q=${encodeURIComponent(term)}&limit=6&output=jsonp`;
+      const data = await fetchJsonp(url, 'callback', 6000);
+      const found = (data?.data || []).find((r) => r && r.preview);
+      if (!found) return null;
+      return {
+        previewUrl: found.preview,
+        artwork: found.album?.cover_medium || found.album?.cover || '',
+        trackName: found.title || '',
+        artistName: found.artist?.name || '',
+        year: '',
+      };
+    }
+
+    async function queryItunesTrack(term, fallbackTerm = '') {
+      // 1순위: iTunes KR (JSONP) -> 2순위: iTunes US (JSONP) -> 3순위: 영문명 iTunes -> 4순위: Deezer (JSONP)
+      let track = await queryItunesJsonp(term, 'KR');
+      if (!track && fallbackTerm) track = await queryItunesJsonp(fallbackTerm, 'KR');
+      if (!track) track = await queryItunesJsonp(fallbackTerm || term, 'US');
+      if (!track) track = await queryDeezerJsonp(fallbackTerm || term);
+      if (!track && fallbackTerm && fallbackTerm !== term) track = await queryDeezerJsonp(term);
+      return track;
+    }
+
+    const resolvingSongMap = new Map();
+    async function resolveOnlineSongPreview(song) {
+      if (!song) return false;
+      if (song.url) return true;
+      if (resolvingSongMap.has(song.id)) {
+        return resolvingSongMap.get(song.id);
+      }
+
+      const task = (async () => {
+        const track = await queryItunesTrack(song.query || song.title, song.fallback || '');
+        if (!track || !track.previewUrl) return false;
+
+        song.previewUrl = track.previewUrl;
+        song.url = track.previewUrl;
+        if (track.artwork) song.artwork = track.artwork;
+        if (!song.duration) song.duration = 29.8;
+        await idbSaveSong(song);
+        return true;
+      })();
+
+      resolvingSongMap.set(song.id, task);
+      try {
+        return await task;
+      } finally {
+        resolvingSongMap.delete(song.id);
+      }
+    }
+
+    // 백그라운드에서 미로딩 온라인 곡들의 음원 URL을 순차적으로 미리 캐싱 (재생 클릭 시 0초 즉시 재생!)
+    let prefetchRunning = false;
+    async function prefetchOnlineSongsInBackground() {
+      if (prefetchRunning) return;
+      prefetchRunning = true;
+      try {
+        const targets = state.songs.filter((s) => s.source === 'itunes' && !s.url);
+        for (const s of targets) {
+          if (state.view !== 'song_quiz' && state.songs.length === 0) break;
+          await resolveOnlineSongPreview(s);
+          // 현재 선택된 곡이 막 로딩 완료되었으면 화면 갱신
+          if (state.currentSongId === s.id && state.view === 'song_quiz') {
+            renderFull();
+          }
+          await new Promise((r) => setTimeout(r, 140));
+        }
+      } finally {
+        prefetchRunning = false;
+      }
+    }
+
+    async function load2010HitSongsPreset() {
+      stopAudioPlayback(false);
+
+      // 구버전 2010 단일 연도 항목이 남아 있다면 새 2010~2019 목록으로 깔끔하게 교체
+      const oldSingleYear = state.songs.filter((s) => String(s.id).startsWith('2010_'));
+      for (const old of oldSingleYear) {
+        await idbDeleteSong(old.id);
+      }
+      if (oldSingleYear.length > 0) {
+        state.songs = state.songs.filter((s) => !String(s.id).startsWith('2010_'));
+      }
+
+      const existingIds = new Set(state.songs.map((s) => s.id));
+      let added = 0;
+      const now = Date.now();
+
+      for (let i = 0; i < CURATED_2010S_SONGS.length; i++) {
+        const item = CURATED_2010S_SONGS[i];
+        if (existingIds.has(item.key)) continue;
+        const rec = {
+          id: item.key,
+          title: item.title,
+          year: item.year,
+          fileName: '',
+          source: 'itunes',
+          query: item.query,
+          fallback: item.fallback,
+          previewUrl: '',
+          artwork: '',
+          blob: null,
+          url: '',
+          duration: 29.8,
+          played: false,
+          isDemo: false,
+          createdAt: now + i,
+        };
+        state.songs.push(rec);
+        await idbSaveSong(rec);
+        added++;
+      }
+
+      if (!state.currentSongId || !state.songs.some((s) => s.id === state.currentSongId)) {
+        const pick = state.songs[Math.floor(Math.random() * state.songs.length)];
+        if (pick) {
+          state.currentSongId = pick.id;
+          state.lastStartSec = null;
+          state.songAnswerRevealed = false;
+          state.currentSongScored = false;
+        }
+      }
+
+      sfx.fanfare();
+      renderFull();
+      const sm = document.getElementById('song-list-modal');
+      if (sm && !sm.classList.contains('hidden')) renderSongListModalBody();
+      showToast(
+        added > 0
+          ? `🔥 2010~2019년 국민 히트곡 ${added}곡 추가 완료! 음원을 백그라운드에서 준비 중입니다...`
+          : '🔥 2010~2019년 국민 히트곡 30선 준비 완료! 음원을 확인 중입니다...',
+        'success'
+      );
+
+      // 현재 곡 최우선 로딩 후 나머지 29곡도 순차 선로딩!
+      const cur = getCurrentSong();
+      if (cur && !cur.url && cur.source === 'itunes') {
+        await resolveOnlineSongPreview(cur);
+        if (state.view === 'song_quiz') renderFull();
+      }
+      prefetchOnlineSongsInBackground();
+    }
+
+    async function searchAndAddOnlineSong() {
+      const inp = document.getElementById('online-song-search-input');
+      const keyword = (inp?.value || '').trim();
+      if (!keyword) {
+        showToast('검색할 노래 제목이나 가수 이름을 입력해 주세요!', 'warn');
+        return;
+      }
+
+      showToast(`🔍 "${keyword}" 음원을 검색하는 중...`, 'info');
+      const track = await queryItunesTrack(keyword, '');
+      if (!track || !track.previewUrl) {
+        showToast(`"${keyword}"의 미리듣기 음원을 찾지 못했습니다. 가수+제목으로 다시 검색해 보세요!`, 'error');
+        return;
+      }
+
+      const rec = {
+        id: `online_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title: `${track.artistName} - ${track.trackName}`,
+        year: track.year || '',
+        fileName: '',
+        source: 'itunes',
+        query: keyword,
+        fallback: '',
+        previewUrl: track.previewUrl,
+        artwork: track.artwork || '',
+        blob: null,
+        url: track.previewUrl,
+        duration: 29.8,
+        played: false,
+        isDemo: false,
+        createdAt: Date.now(),
+      };
+      state.songs.push(rec);
+      await idbSaveSong(rec);
+      if (!state.currentSongId) state.currentSongId = rec.id;
+      if (inp) inp.value = '';
+      sfx.pop();
+      renderSongListModalBody();
+      renderFull();
+      showToast(`🎵 [${rec.title}] 곡이 출제 목록에 추가되었습니다!`, 'success');
+    }
+
+    // =========================================================================
+    // 8. Board Logic (10 Cards · 1:1 Fixed Mapping · Editable Names & Games)
     // =========================================================================
     function isSongQuizGameTitle(title, slotIdx) {
       const t = String(title || '');
       return slotIdx === 0 || t.includes('노래') || t.includes('1~2초');
     }
 
-    function buildBoardCards(shuffleGames = true) {
-      const slotOrder = shuffleGames
-        ? shuffleArray([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
-        : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-
+    // 1번 카드 -> 1번 게임(노래 맞히기), 2번 카드 -> 2번 게임 ... 10번 카드 -> 10번 게임 1:1 고정 매칭
+    function buildBoardCards() {
       state.boardCards = Array.from({ length: 10 }, (_, idx) => {
-        const gameSlotIdx = slotOrder[idx];
-        const gameTitle = state.gameTitles[gameSlotIdx] || DEFAULT_GAMES[gameSlotIdx].title;
+        const gameTitle = state.gameTitles[idx] || DEFAULT_GAMES[idx].title;
         return {
           idx,
           name: state.cardNames[idx] || `참가자 ${idx + 1}`,
-          gameSlotIdx,
+          gameSlotIdx: idx,
           gameTitle,
-          playable: isSongQuizGameTitle(gameTitle, gameSlotIdx),
+          playable: isSongQuizGameTitle(gameTitle, idx),
           used: false,
         };
       });
@@ -784,13 +845,14 @@
 
     function syncBoardCardLabelsOnly() {
       if (state.boardCards.length !== 10) {
-        buildBoardCards(true);
+        buildBoardCards();
         return;
       }
       state.boardCards.forEach((c, idx) => {
         c.name = state.cardNames[idx] || `참가자 ${idx + 1}`;
-        c.gameTitle = state.gameTitles[c.gameSlotIdx] || DEFAULT_GAMES[c.gameSlotIdx].title;
-        c.playable = isSongQuizGameTitle(c.gameTitle, c.gameSlotIdx);
+        c.gameSlotIdx = idx;
+        c.gameTitle = state.gameTitles[idx] || DEFAULT_GAMES[idx].title;
+        c.playable = isSongQuizGameTitle(c.gameTitle, idx);
       });
     }
 
@@ -1339,10 +1401,13 @@
         <div class="flex-1 min-h-0 w-full max-w-[1720px] mx-auto flex flex-col gap-2.5 overflow-hidden">
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-gold/35 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h1 class="text-lg sm:text-2xl font-black text-white">⚔️ 순위 결정전 & <span class="text-gold">10개 미니게임판</span></h1>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-lg sm:text-2xl font-black text-white">⚔️ 순위 결정전 & <span class="text-gold">10개 미니게임판</span></h1>
+                <span class="px-2 py-0.5 rounded-full bg-emerald/20 border border-emerald/50 text-emerald text-[10px] font-black">📌 1:1 고정 매칭</span>
+              </div>
               <p class="text-[11px] sm:text-xs text-slate-300">
                 ${state.boardBlindMode
-                  ? '🔒 블라인드 모드: 이름 카드를 고르면 뒤에 숨겨진 게임이 공개됩니다!'
+                  ? '🔒 블라인드 모드: 이름 카드를 고르면 해당 번호에 고정된 게임이 공개됩니다!'
                   : '👁️ 오픈 모드: 10개 게임을 바로 보고 원하는 게임을 즉시 실행할 수 있습니다!'}
               </p>
             </div>
@@ -1351,9 +1416,8 @@
                 class="px-3.5 py-2 rounded-xl font-black text-xs transition ${state.boardBlindMode ? 'bg-gold text-bgDark glow-gold' : 'bg-sideB text-bgDark glow-b'}">
                 ${state.boardBlindMode ? '🔒 블라인드 (이름만 보기)' : '👁️ 게임 바로 보기'}
               </button>
-              <button onclick="window.__custom.shuffleBoard()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-white transition">🔀 게임 랜덤 섞기</button>
               <button onclick="window.__custom.resetUsedCards()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-300 transition">🔄 사용 초기화</button>
-              <button onclick="window.__custom.openBoardEditor()" class="px-3.5 py-2 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-xs font-black text-emerald transition">✏️ 이름·게임 수정</button>
+              <button onclick="window.__custom.openBoardEditor()" class="px-3.5 py-2 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-xs font-black text-emerald transition">✏️ 1~10번 이름·게임 수정</button>
             </div>
           </div>
 
@@ -1796,36 +1860,29 @@
       const body = document.getElementById('board-editor-body');
       if (!body) return;
       body.innerHTML = `
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-black text-gold">🏷️ 게임판 10개 카드 이름</h3>
-              ${state.roomPlayers.length > 0 ? `
-                <button type="button" onclick="window.__custom.fillNamesFromRoom()" class="px-2.5 py-1 rounded-lg bg-emerald/20 border border-emerald/50 text-[11px] font-black text-emerald">🔗 방 참가자 이름 채우기</button>
-              ` : ''}
-            </div>
-            <div class="space-y-1.5">
-              ${Array.from({ length: 10 }, (_, i) => `
-                <div class="flex items-center gap-2">
-                  <span class="w-7 text-center text-xs font-black text-slate-400">#${i + 1}</span>
-                  <input id="ed-card-name-${i}" value="${escapeHtml(state.cardNames[i] || '')}" maxlength="16" placeholder="카드 ${i + 1} 이름"
-                    class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-gold" />
-                </div>
-              `).join('')}
-            </div>
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 px-3.5 py-2.5 rounded-2xl border border-white/10">
+            <span class="text-xs font-black text-gold">📌 1번~10번 이름과 해당 번호의 게임이 1:1로 고정 연결됩니다! (1번 = 노래 맞히기)</span>
+            ${state.roomPlayers.length > 0 ? `
+              <button type="button" onclick="window.__custom.fillNamesFromRoom()" class="px-2.5 py-1 rounded-lg bg-emerald/20 border border-emerald/50 text-[11px] font-black text-emerald">🔗 방 참가자 이름 채우기</button>
+            ` : ''}
           </div>
 
-          <div class="space-y-2.5">
-            <h3 class="text-sm font-black text-sideB">🎮 카드 뒤에 숨겨질 10개 게임</h3>
-            <div class="space-y-1.5">
-              ${Array.from({ length: 10 }, (_, i) => `
-                <div class="flex items-center gap-2">
-                  <span class="w-7 text-center text-xs font-black ${i === 0 ? 'text-sideA' : 'text-slate-400'}">${i + 1}번</span>
-                  <input id="ed-game-title-${i}" value="${escapeHtml(state.gameTitles[i] || '')}" maxlength="32" placeholder="게임 ${i + 1} 이름"
-                    class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border ${i === 0 ? 'border-sideA/60' : 'border-white/15'} text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideB" />
+          <div class="space-y-2">
+            ${Array.from({ length: 10 }, (_, i) => `
+              <div class="grid grid-cols-12 items-center gap-2 bg-slate-900/60 p-2 rounded-2xl border ${i === 0 ? 'border-sideA/50' : 'border-white/10'}">
+                <div class="col-span-2 sm:col-span-1 text-center text-xs font-black ${i === 0 ? 'text-sideA' : 'text-gold'}">#${i + 1}</div>
+                <div class="col-span-10 sm:col-span-4">
+                  <input id="ed-card-name-${i}" value="${escapeHtml(state.cardNames[i] || '')}" maxlength="16" placeholder="${i + 1}번 이름 입력"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-gold" />
                 </div>
-              `).join('')}
-            </div>
+                <div class="hidden sm:block sm:col-span-1 text-center text-slate-500 font-black">→</div>
+                <div class="col-span-12 sm:col-span-6">
+                  <input id="ed-game-title-${i}" value="${escapeHtml(state.gameTitles[i] || '')}" maxlength="32" placeholder="${i + 1}번 고정 게임 이름"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-950 border ${i === 0 ? 'border-sideA/60' : 'border-white/15'} text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-sideB" />
+                </div>
+              </div>
+            `).join('')}
           </div>
         </div>
       `;
@@ -1856,7 +1913,7 @@
       const bodyHtml = state.view === 'song_quiz' ? renderSongQuizView() : renderBoardView();
       app.innerHTML = `
         ${renderHeader()}
-        <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full overflow-hidden">
+        <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full overflow-y-auto">
           ${bodyHtml}
         </main>
       `;
@@ -1943,12 +2000,6 @@
         state.selectedCardIdx = -1;
         sfx.pop();
         renderFull();
-      },
-      shuffleBoard: () => {
-        buildBoardCards(true);
-        sfx.pop();
-        renderFull();
-        showToast('🔀 10개 카드 뒤의 게임 위치를 랜덤으로 섞었습니다!', 'info');
       },
       resetUsedCards: () => {
         state.boardCards.forEach((c) => { c.used = false; });
@@ -2146,11 +2197,13 @@
 
     async function init() {
       bindStaticEvents();
-      buildBoardCards(true);
+      buildBoardCards();
 
       state.songs = await idbLoadAllSongs();
       if (state.songs.length > 0) {
         state.currentSongId = state.songs[0].id;
+        // 저장된 온라인 곡 중 아직 URL이 없는 곡은 자동 백그라운드 선로딩
+        prefetchOnlineSongsInBackground();
       }
 
       const params = new URLSearchParams(window.location.search);
