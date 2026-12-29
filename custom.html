@@ -98,7 +98,7 @@
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
         <div>
           <h2 class="text-lg sm:text-xl font-black text-gold">✎ 1~10번 고정 카드 이름 &amp; 미니게임 수정</h2>
-          <p class="text-xs text-slate-400 mt-0.5">각 번호 카드와 숨겨진 게임이 1:1 고정 매칭됩니다. (1번=노래, 2번=2000년대 아이돌, 3번=애니메이션)</p>
+          <p class="text-xs text-slate-400 mt-0.5">각 번호 카드와 숨겨진 게임이 1:1 고정 매칭됩니다. (1번=노래, 2번=최근 10년 아이돌, 3번=애니메이션)</p>
         </div>
         <button id="close-board-edit-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
@@ -155,12 +155,12 @@
     </div>
   </div>
 
-  <!-- 📜 2000년대 아이돌 문제 목록 & 인물 검색 추가 모달 -->
+  <!-- 📜 최근 10년 아이돌 문제 목록 & 인물 검색 추가 모달 -->
   <div id="idol-list-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
     <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-sideB/40 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
         <div>
-          <h2 class="text-lg sm:text-xl font-black text-sideB">🌟 2000년대 아이돌 문제 목록 &amp; 인물 검색 추가</h2>
+          <h2 class="text-lg sm:text-xl font-black text-sideB">🌟 최근 10년(2016~2026) 아이돌 문제 목록 &amp; 검색 추가</h2>
           <p class="text-xs text-slate-400 mt-0.5">위키피디아 인물 사진 검색 또는 직접 얼굴 이미지 업로드(파일명: 이름-그룹명.jpg)로 추가할 수 있습니다.</p>
         </div>
         <button id="close-idol-list-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
@@ -237,7 +237,8 @@
     const LS_BUZZER_ROOM = 'party2026_custom_buzzer_room_v1';
     const LS_USED_SONG_KEYS = 'party2026_used_2010s_song_keys_v1';
     const LS_USED_ANIME_KEYS = 'party2026_used_anime_keys_v1';
-    const LS_USED_IDOL_KEYS = 'party2026_used_2000s_idol_keys_v1';
+    const LS_USED_IDOL_KEYS = 'party2026_used_recent10y_idol_keys_v2';
+    const IDOL_POOL_VERSION = 'recent_2016_2026_v2';
 
     const BUZZER_COOLDOWN_MS = 10000; // 오답 시 10초 쿨타임
     const CONTESTANT_COLORS = [
@@ -252,7 +253,7 @@
 
     const DEFAULT_GAMES = [
       '🎵 2010년대 노래 1~2초 듣고 맞히기',
-      '🌟 2000년대 아이돌 얼굴 보고 이름 맞히기',
+      '🌟 최근 10년(2016~2026) 아이돌 얼굴 맞히기',
       '📺 애니메이션 캐릭터 보고 제목 맞히기',
       '미니게임 4 (준비 중)',
       '미니게임 5 (준비 중)',
@@ -327,80 +328,90 @@
       { year: 2019, artist: '태연', title: '사계', q: 'Taeyeon Four Seasons' },
     ];
 
-    // 2000년대 대표 K-POP 아이돌 60명 풀 (순수 얼굴 초상화 전용 · 중복 없는 30문제 × 2세트)
-    const CURATED_2000S_IDOL_POOL = [
-      // 솔로 & 레전드 (4)
-      { name: '보아 (BoA)', group: '솔로 (2000 데뷔)', wikiEn: 'BoA', wikiKo: '보아' },
-      { name: '비 (정지훈)', group: '솔로 (2002 데뷔)', wikiEn: 'Rain_(entertainer)', wikiKo: '비_(가수)' },
-      { name: '이효리', group: '핑클 / 솔로', wikiEn: 'Lee_Hyori', wikiKo: '이효리' },
-      { name: '아이유 (IU)', group: '솔로 (2008 데뷔)', wikiEn: 'IU_(singer)', wikiKo: '아이유' },
-      // 빅뱅 (4)
-      { name: '지드래곤 (권지용)', group: '빅뱅 (BIGBANG)', wikiEn: 'G-Dragon', wikiKo: '지드래곤' },
-      { name: '태양 (동영배)', group: '빅뱅 (BIGBANG)', wikiEn: 'Taeyang', wikiKo: '태양_(가수)' },
-      { name: '탑 (최승현)', group: '빅뱅 (BIGBANG)', wikiEn: 'T.O.P_(entertainer)', wikiKo: 'T.O.P' },
-      { name: '대성 (강대성)', group: '빅뱅 (BIGBANG)', wikiEn: 'Daesung', wikiKo: '대성_(가수)' },
-      // 동방신기 (4)
-      { name: '유노윤호 (정윤호)', group: '동방신기 (TVXQ)', wikiEn: 'U-Know_Yunho', wikiKo: '유노윤호' },
-      { name: '최강창민 (심창민)', group: '동방신기 (TVXQ)', wikiEn: 'Max_Changmin', wikiKo: '최강창민' },
-      { name: '김재중 (영웅재중)', group: '동방신기 / JYJ', wikiEn: 'Kim_Jae-joong', wikiKo: '김재중' },
-      { name: '김준수 (시아준수)', group: '동방신기 / JYJ', wikiEn: 'Kim_Junsu', wikiKo: '김준수' },
-      // 소녀시대 (8)
-      { name: '태연', group: '소녀시대', wikiEn: 'Taeyeon', wikiKo: '태연' },
-      { name: '윤아', group: '소녀시대', wikiEn: 'Im_Yoon-ah', wikiKo: '윤아' },
-      { name: '티파니', group: '소녀시대', wikiEn: 'Tiffany_Young', wikiKo: '티파니_영' },
-      { name: '유리', group: '소녀시대', wikiEn: 'Kwon_Yu-ri', wikiKo: '유리_(가수)' },
-      { name: '서현', group: '소녀시대', wikiEn: 'Seohyun', wikiKo: '서현' },
-      { name: '써니', group: '소녀시대', wikiEn: 'Sunny_(singer)', wikiKo: '써니_(가수)' },
-      { name: '효연', group: '소녀시대', wikiEn: 'Kim_Hyo-yeon', wikiKo: '효연' },
-      { name: '수영', group: '소녀시대', wikiEn: 'Choi_Soo-young', wikiKo: '수영_(가수)' },
-      // 원더걸스 (5)
-      { name: '선미', group: '원더걸스', wikiEn: 'Sunmi', wikiKo: '선미' },
-      { name: '안소희 (소희)', group: '원더걸스', wikiEn: 'Ahn_So-hee', wikiKo: '안소희' },
-      { name: '유빈', group: '원더걸스', wikiEn: 'Yubin', wikiKo: '유빈_(가수)' },
-      { name: '예은 (핫펠트)', group: '원더걸스', wikiEn: 'Ha:tfelt', wikiKo: '예은' },
-      { name: '선예', group: '원더걸스', wikiEn: 'Sunye', wikiKo: '선예' },
-      // 카라 (4)
-      { name: '박규리', group: '카라 (KARA)', wikiEn: 'Park_Gyu-ri', wikiKo: '박규리' },
-      { name: '한승연', group: '카라 (KARA)', wikiEn: 'Han_Seung-yeon', wikiKo: '한승연' },
-      { name: '니콜', group: '카라 (KARA)', wikiEn: 'Nicole_Jung', wikiKo: '니콜_(가수)' },
-      { name: '강지영', group: '카라 (KARA)', wikiEn: 'Kang_Ji-young', wikiKo: '강지영' },
-      // 2NE1 (4)
-      { name: '씨엘 (CL)', group: '2NE1', wikiEn: 'CL_(rapper)', wikiKo: 'CL_(가수)' },
-      { name: '산다라박', group: '2NE1', wikiEn: 'Sandara_Park', wikiKo: '산다라박' },
-      { name: '박봄', group: '2NE1', wikiEn: 'Park_Bom', wikiKo: '박봄' },
-      { name: '공민지', group: '2NE1', wikiEn: 'Minzy', wikiKo: '공민지' },
-      // 슈퍼주니어 (8)
-      { name: '이특', group: '슈퍼주니어', wikiEn: 'Leeteuk', wikiKo: '이특' },
-      { name: '김희철', group: '슈퍼주니어', wikiEn: 'Kim_Hee-chul', wikiKo: '김희철' },
-      { name: '신동', group: '슈퍼주니어', wikiEn: 'Shindong', wikiKo: '신동_(가수)' },
-      { name: '은혁', group: '슈퍼주니어', wikiEn: 'Eunhyuk', wikiKo: '은혁' },
-      { name: '동해', group: '슈퍼주니어', wikiEn: 'Lee_Dong-hae', wikiKo: '동해_(가수)' },
-      { name: '최시원', group: '슈퍼주니어', wikiEn: 'Choi_Si-won', wikiKo: '최시원' },
-      { name: '규현', group: '슈퍼주니어', wikiEn: 'Cho_Kyu-hyun', wikiKo: '규현' },
-      { name: '예성', group: '슈퍼주니어', wikiEn: 'Yesung', wikiKo: '예성' },
-      // 샤이니 (4)
-      { name: '온유', group: '샤이니 (SHINee)', wikiEn: 'Onew', wikiKo: '온유' },
-      { name: '키 (김기범)', group: '샤이니 (SHINee)', wikiEn: 'Key_(entertainer)', wikiKo: '키_(가수)' },
-      { name: '최민호 (민호)', group: '샤이니 (SHINee)', wikiEn: 'Choi_Min-ho', wikiKo: '민호_(가수)' },
-      { name: '태민', group: '샤이니 (SHINee)', wikiEn: 'Lee_Tae-min', wikiKo: '태민' },
-      // 2PM & 2AM (6)
-      { name: '닉쿤', group: '2PM', wikiEn: 'Nichkhun', wikiKo: '닉쿤' },
-      { name: '옥택연', group: '2PM', wikiEn: 'Ok_Taec-yeon', wikiKo: '옥택연' },
-      { name: '이준호', group: '2PM', wikiEn: 'Lee_Jun-ho', wikiKo: '이준호_(가수)' },
-      { name: '장우영', group: '2PM', wikiEn: 'Jang_Woo-young', wikiKo: '장우영' },
-      { name: '조권', group: '2AM', wikiEn: 'Jo_Kwon', wikiKo: '조권' },
-      { name: '임슬옹', group: '2AM', wikiEn: 'Lim_Seul-ong', wikiKo: '임슬옹' },
-      // 비스트 / 하이라이트 (3)
-      { name: '윤두준', group: '비스트 (하이라이트)', wikiEn: 'Yoon_Doo-joon', wikiKo: '윤두준' },
-      { name: '양요섭', group: '비스트 (하이라이트)', wikiEn: 'Yang_Yo-seob', wikiKo: '양요섭' },
-      { name: '이기광', group: '비스트 (하이라이트)', wikiEn: 'Lee_Gi-kwang', wikiKo: '이기광' },
-      // 포미닛 · 티아라 · 브아걸 · f(x) (6)
-      { name: '현아', group: '포미닛 / 원더걸스', wikiEn: 'Hyuna', wikiKo: '현아' },
-      { name: '박지연 (지연)', group: '티아라 (T-ara)', wikiEn: 'Park_Ji-yeon', wikiKo: '지연_(1993년)' },
-      { name: '효민', group: '티아라 (T-ara)', wikiEn: 'Hyomin', wikiKo: '효민' },
-      { name: '함은정 (은정)', group: '티아라 (T-ara)', wikiEn: 'Hahm_Eun-jung', wikiKo: '함은정' },
-      { name: '가인', group: '브라운 아이드 걸스', wikiEn: 'Gain_(singer)', wikiKo: '가인_(가수)' },
-      { name: '크리스탈 (정수정)', group: 'f(x)', wikiEn: 'Krystal_Jung', wikiKo: '크리스탈_(가수)' },
+    // 2026년 기준 최근 10년(2016~2026) 데뷔 K-POP 아이돌 64명 풀 (순수 얼굴 사진 전용 · 중복 없는 30문제 × 2세트+)
+    const CURATED_RECENT_IDOL_POOL = [
+      // 블랙핑크 (2016 데뷔)
+      { name: '지수', group: '블랙핑크 (2016 데뷔)', wikiEn: 'Jisoo', wikiKo: '지수_(가수)', commonsQ: 'Jisoo BLACKPINK' },
+      { name: '제니', group: '블랙핑크 (2016 데뷔)', wikiEn: 'Jennie_(singer)', wikiKo: '제니_(가수)', commonsQ: 'Jennie Kim BLACKPINK' },
+      { name: '로제', group: '블랙핑크 (2016 데뷔)', wikiEn: 'Rosé_(singer)', wikiKo: '로제_(가수)', commonsQ: 'Rose BLACKPINK' },
+      { name: '리사', group: '블랙핑크 (2016 데뷔)', wikiEn: 'Lisa_(rapper)', wikiKo: '리사_(가수)', commonsQ: 'Lisa BLACKPINK' },
+      // NCT (2016 데뷔)
+      { name: '태용', group: 'NCT (2016 데뷔)', wikiEn: 'Taeyong', wikiKo: '태용', commonsQ: 'Lee Taeyong NCT' },
+      { name: '마크', group: 'NCT (2016 데뷔)', wikiEn: 'Mark_(rapper)', wikiKo: '마크_(1999년)', commonsQ: 'Mark Lee NCT' },
+      { name: '재현', group: 'NCT (2016 데뷔)', wikiEn: 'Jaehyun', wikiKo: '재현_(가수)', commonsQ: 'Jaehyun NCT' },
+      { name: '도영', group: 'NCT (2016 데뷔)', wikiEn: 'Doyoung', wikiKo: '도영_(가수)', commonsQ: 'Doyoung NCT' },
+      { name: '해찬', group: 'NCT (2016 데뷔)', wikiEn: 'Haechan', wikiKo: '해찬', commonsQ: 'Haechan NCT' },
+      { name: '재민', group: 'NCT (2016 데뷔)', wikiEn: 'Jaemin_(singer)', wikiKo: '재민_(가수)', commonsQ: 'Na Jaemin NCT' },
+      // 아스트로 · 우주소녀 · I.O.I · 워너원 · 더보이즈 (2016~2017 데뷔)
+      { name: '차은우', group: '아스트로 (2016 데뷔)', wikiEn: 'Cha_Eun-woo', wikiKo: '차은우', commonsQ: 'Cha Eun-woo' },
+      { name: '보나 (김지연)', group: '우주소녀 (2016 데뷔)', wikiEn: 'Bona_(singer)', wikiKo: '보나_(가수)', commonsQ: 'Bona WJSN' },
+      { name: '김세정', group: '구구단 / I.O.I (2016 데뷔)', wikiEn: 'Kim_Se-jeong', wikiKo: '김세정', commonsQ: 'Kim Se-jeong' },
+      { name: '청하', group: '솔로 / I.O.I (2016 데뷔)', wikiEn: 'Chungha', wikiKo: '청하_(가수)', commonsQ: 'Chungha' },
+      { name: '전소미', group: '솔로 / I.O.I (2016 데뷔)', wikiEn: 'Jeon_Somi', wikiKo: '전소미', commonsQ: 'Jeon Somi' },
+      { name: '강다니엘', group: '솔로 / 워너원 (2017 데뷔)', wikiEn: 'Kang_Daniel', wikiKo: '강다니엘', commonsQ: 'Kang Daniel' },
+      { name: '박지훈', group: '솔로 / 워너원 (2017 데뷔)', wikiEn: 'Park_Ji-hoon', wikiKo: '박지훈_(1999년)', commonsQ: 'Park Ji-hoon' },
+      { name: '주연', group: '더보이즈 (2017 데뷔)', wikiEn: 'Juyeon_(singer)', wikiKo: '주연_(가수)', commonsQ: 'Juyeon The Boyz' },
+      { name: '영훈', group: '더보이즈 (2017 데뷔)', wikiEn: 'Younghoon_(singer)', wikiKo: '영훈_(가수)', commonsQ: 'Younghoon The Boyz' },
+      // (여자)아이들 (2018 데뷔)
+      { name: '미연', group: '(여자)아이들 (2018 데뷔)', wikiEn: 'Miyeon', wikiKo: '미연_(가수)', commonsQ: 'Cho Mi-yeon' },
+      { name: '민니', group: '(여자)아이들 (2018 데뷔)', wikiEn: 'Minnie_(singer)', wikiKo: '민니', commonsQ: 'Minnie G-Idle' },
+      { name: '전소연 (소연)', group: '(여자)아이들 (2018 데뷔)', wikiEn: 'Jeon_So-yeon', wikiKo: '전소연', commonsQ: 'Jeon So-yeon' },
+      { name: '우기', group: '(여자)아이들 (2018 데뷔)', wikiEn: 'Song_Yuqi', wikiKo: '우기_(가수)', commonsQ: 'Song Yuqi' },
+      { name: '슈화', group: '(여자)아이들 (2018 데뷔)', wikiEn: 'Yeh_Shuhua', wikiKo: '슈화', commonsQ: 'Yeh Shuhua' },
+      // 스트레이 키즈 (2018 데뷔)
+      { name: '방찬', group: '스트레이 키즈 (2018 데뷔)', wikiEn: 'Bang_Chan', wikiKo: '방찬', commonsQ: 'Bang Chan Stray Kids' },
+      { name: '현진', group: '스트레이 키즈 (2018 데뷔)', wikiEn: 'Hyunjin_(singer)', wikiKo: '현진_(2000년)', commonsQ: 'Hwang Hyunjin Stray Kids' },
+      { name: '필릭스', group: '스트레이 키즈 (2018 데뷔)', wikiEn: 'Felix_(rapper)', wikiKo: '필릭스_(가수)', commonsQ: 'Felix Stray Kids' },
+      { name: '리노', group: '스트레이 키즈 (2018 데뷔)', wikiEn: 'Lee_Know', wikiKo: '리노_(가수)', commonsQ: 'Lee Know Stray Kids' },
+      // 에이티즈 · 이달의 소녀 · 아이즈원 출신 (2018 데뷔)
+      { name: '홍중', group: '에이티즈 (2018 데뷔)', wikiEn: 'Kim_Hong-joong', wikiKo: '홍중', commonsQ: 'Hongjoong Ateez' },
+      { name: '산', group: '에이티즈 (2018 데뷔)', wikiEn: 'Choi_San', wikiKo: '산_(가수)', commonsQ: 'Choi San Ateez' },
+      { name: '츄', group: '솔로 / 이달의 소녀 (2018 데뷔)', wikiEn: 'Chuu', wikiKo: '츄_(가수)', commonsQ: 'Chuu Loona' },
+      { name: '권은비', group: '솔로 / 아이즈원 (2018 데뷔)', wikiEn: 'Kwon_Eun-bi', wikiKo: '권은비', commonsQ: 'Kwon Eun-bi' },
+      { name: '최예나', group: '솔로 / 아이즈원 (2018 데뷔)', wikiEn: 'Choi_Ye-na', wikiKo: '최예나', commonsQ: 'Choi Ye-na' },
+      // ITZY (2019 데뷔)
+      { name: '예지', group: 'ITZY (2019 데뷔)', wikiEn: 'Yeji', wikiKo: '예지_(가수)', commonsQ: 'Yeji ITZY' },
+      { name: '류진', group: 'ITZY (2019 데뷔)', wikiEn: 'Ryujin', wikiKo: '류진_(가수)', commonsQ: 'Ryujin ITZY' },
+      { name: '유나', group: 'ITZY (2019 데뷔)', wikiEn: 'Yuna_(singer,_born_2003)', wikiKo: '유나_(2003년)', commonsQ: 'Yuna ITZY' },
+      { name: '채령', group: 'ITZY (2019 데뷔)', wikiEn: 'Chaeryeong', wikiKo: '채령', commonsQ: 'Chaeryeong ITZY' },
+      // 투모로우바이투게더 (2019 데뷔)
+      { name: '연준', group: '투모로우바이투게더 (2019 데뷔)', wikiEn: 'Yeonjun', wikiKo: '연준', commonsQ: 'Yeonjun TXT' },
+      { name: '수빈', group: '투모로우바이투게더 (2019 데뷔)', wikiEn: 'Soobin_(singer)', wikiKo: '수빈_(2000년)', commonsQ: 'Soobin TXT' },
+      { name: '범규', group: '투모로우바이투게더 (2019 데뷔)', wikiEn: 'Beomgyu', wikiKo: '범규', commonsQ: 'Beomgyu TXT' },
+      // 에스파 (2020 데뷔)
+      { name: '카리나', group: '에스파 (2020 데뷔)', wikiEn: 'Karina_(South_Korean_singer)', wikiKo: '카리나_(가수)', commonsQ: 'Karina aespa' },
+      { name: '윈터', group: '에스파 (2020 데뷔)', wikiEn: 'Winter_(singer)', wikiKo: '윈터_(가수)', commonsQ: 'Winter aespa' },
+      { name: '지젤', group: '에스파 (2020 데뷔)', wikiEn: 'Giselle_(singer)', wikiKo: '지젤_(가수)', commonsQ: 'Giselle aespa' },
+      { name: '닝닝', group: '에스파 (2020 데뷔)', wikiEn: 'Ningning', wikiKo: '닝닝', commonsQ: 'Ningning aespa' },
+      // 엔하이픈 (2020 데뷔)
+      { name: '성훈', group: '엔하이픈 (2020 데뷔)', wikiEn: 'Sunghoon', wikiKo: '성훈_(2002년)', commonsQ: 'Sunghoon Enhypen' },
+      { name: '희승', group: '엔하이픈 (2020 데뷔)', wikiEn: 'Heeseung', wikiKo: '희승', commonsQ: 'Heeseung Enhypen' },
+      // 아이브 (2021 데뷔)
+      { name: '안유진', group: '아이브 (2021 데뷔)', wikiEn: 'An_Yu-jin', wikiKo: '안유진', commonsQ: 'An Yu-jin IVE' },
+      { name: '장원영', group: '아이브 (2021 데뷔)', wikiEn: 'Jang_Won-young', wikiKo: '장원영', commonsQ: 'Jang Won-young IVE' },
+      { name: '레이', group: '아이브 (2021 데뷔)', wikiEn: 'Rei_(singer)', wikiKo: '레이_(2004년)', commonsQ: 'Rei IVE' },
+      { name: '리즈', group: '아이브 (2021 데뷔)', wikiEn: 'Liz_(singer)', wikiKo: '리즈_(가수)', commonsQ: 'Liz IVE' },
+      { name: '가을', group: '아이브 (2021 데뷔)', wikiEn: 'Gaeul', wikiKo: '가을_(가수)', commonsQ: 'Gaeul IVE' },
+      // 르세라핌 (2022 데뷔)
+      { name: '김채원', group: '르세라핌 (2022 데뷔)', wikiEn: 'Kim_Chae-won', wikiKo: '김채원_(2000년)', commonsQ: 'Kim Chae-won' },
+      { name: '사쿠라', group: '르세라핌 (2022 데뷔)', wikiEn: 'Sakura_Miyawaki', wikiKo: '미야와키_사쿠라', commonsQ: 'Miyawaki Sakura' },
+      { name: '허윤진', group: '르세라핌 (2022 데뷔)', wikiEn: 'Huh_Yun-jin', wikiKo: '허윤진', commonsQ: 'Huh Yun-jin' },
+      { name: '카즈하', group: '르세라핌 (2022 데뷔)', wikiEn: 'Kazuha', wikiKo: '카즈하', commonsQ: 'Kazuha LE SSERAFIM' },
+      // 뉴진스 (2022 데뷔)
+      { name: '민지', group: '뉴진스 (2022 데뷔)', wikiEn: 'Minji_(singer)', wikiKo: '민지_(2004년)', commonsQ: 'Minji NewJeans' },
+      { name: '하니', group: '뉴진스 (2022 데뷔)', wikiEn: 'Hanni_(singer)', wikiKo: '하니_(2004년)', commonsQ: 'Hanni NewJeans' },
+      { name: '다니엘', group: '뉴진스 (2022 데뷔)', wikiEn: 'Danielle_(singer)', wikiKo: '다니엘_(2005년)', commonsQ: 'Danielle NewJeans' },
+      { name: '해린', group: '뉴진스 (2022 데뷔)', wikiEn: 'Haerin', wikiKo: '해린_(가수)', commonsQ: 'Haerin NewJeans' },
+      { name: '혜인', group: '뉴진스 (2022 데뷔)', wikiEn: 'Hyein', wikiKo: '혜인_(가수)', commonsQ: 'Hyein NewJeans' },
+      // 엔믹스 (2022 데뷔)
+      { name: '설윤', group: '엔믹스 (2022 데뷔)', wikiEn: 'Sullyoon', wikiKo: '설윤', commonsQ: 'Sullyoon NMIXX' },
+      { name: '해원', group: '엔믹스 (2022 데뷔)', wikiEn: 'Haewon', wikiKo: '해원_(가수)', commonsQ: 'Haewon NMIXX' },
+      // 제로베이스원 · 라이즈 · 키스오브라이프 · 아일릿 (2023~2024 데뷔)
+      { name: '성한빈', group: '제로베이스원 (2023 데뷔)', wikiEn: 'Sung_Han-bin', wikiKo: '성한빈', commonsQ: 'Sung Han-bin' },
+      { name: '장하오', group: '제로베이스원 (2023 데뷔)', wikiEn: 'Zhang_Hao', wikiKo: '장하오', commonsQ: 'Zhang Hao ZEROBASEONE' },
+      { name: '원빈', group: '라이즈 (2023 데뷔)', wikiEn: 'Wonbin_(singer)', wikiKo: '원빈_(2002년)', commonsQ: 'Wonbin RIIZE' },
+      { name: '나띠', group: '키스오브라이프 (2023 데뷔)', wikiEn: 'Natty_(singer)', wikiKo: '나띠', commonsQ: 'Natty Kiss of Life' },
+      { name: '원희', group: '아일릿 (2024 데뷔)', wikiEn: 'Wonhee', wikiKo: '원희_(가수)', commonsQ: 'Wonhee ILLIT' },
     ];
 
     // 대중 애니메이션 캐릭터 60명 풀 (일본/글로벌 42종 AniList 순수 초상화 + 디즈니/서구/한국 18종 캐릭터 단독)
@@ -576,9 +587,9 @@
           if (Array.isArray(parsed) && parsed.length === 10) list = [...parsed];
         }
       } catch (_) {}
-      // 구버전 placeholder 자동 업그레이드 (1번=노래, 2번=2000년대 아이돌, 3번=애니메이션)
+      // 구버전 placeholder 및 2000년대 아이돌 제목 자동 업그레이드 (1번=노래, 2번=최근 10년 아이돌, 3번=애니메이션)
       if (!list[0] || /^미니게임 1|^순위 결정전 게임 1/i.test(list[0])) list[0] = DEFAULT_GAMES[0];
-      if (!list[1] || /^미니게임 2|^순위 결정전 게임 2/i.test(list[1])) list[1] = DEFAULT_GAMES[1];
+      if (!list[1] || /^미니게임 2|^순위 결정전 게임 2|2000년대 아이돌/i.test(list[1])) list[1] = DEFAULT_GAMES[1];
       if (!list[2] || /^미니게임 3|^순위 결정전 게임 3/i.test(list[2])) list[2] = DEFAULT_GAMES[2];
       return list;
     }
@@ -707,27 +718,26 @@
 
     const sfx = {
       pop: () => playTone(560, 0.08, 'triangle', 0.11),
+      reveal: () => { playTone(523, 0.09, 'triangle', 0.12, 0); playTone(784, 0.16, 'triangle', 0.14, 0.08); },
       buzzer: () => {
-        playTone(880, 0.11, 'square', 0.16, 0);
-        playTone(1174, 0.2, 'square', 0.16, 0.09);
+        playTone(880, 0.12, 'sawtooth', 0.14, 0);
+        playTone(1174, 0.22, 'square', 0.12, 0.08);
+      },
+      correct: () => {
+        playTone(523, 0.1, 'triangle', 0.13, 0);
+        playTone(659, 0.1, 'triangle', 0.13, 0.08);
+        playTone(784, 0.18, 'triangle', 0.15, 0.16);
       },
       wrong: () => {
-        playTone(230, 0.14, 'sawtooth', 0.14, 0);
-        playTone(165, 0.24, 'sawtooth', 0.15, 0.12);
+        playTone(220, 0.18, 'sawtooth', 0.13, 0);
+        playTone(165, 0.28, 'sawtooth', 0.14, 0.14);
       },
-      reveal: () => {
-        playTone(523, 0.1, 'triangle', 0.14, 0);
-        playTone(659, 0.1, 'triangle', 0.14, 0.08);
-        playTone(784, 0.18, 'triangle', 0.16, 0.16);
-      },
-      fanfare: () => {
-        [523, 659, 784, 1046, 1318].forEach((f, idx) => playTone(f, 0.24, 'triangle', 0.15, idx * 0.08));
-      },
+      fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08)); },
     };
 
     let confettiPieces = [];
     let confettiRaf = null;
-    function launchConfetti(count = 110) {
+    function launchConfetti(count = 95) {
       const canvas = document.getElementById('confetti-canvas');
       if (!canvas) return;
       canvas.width = window.innerWidth;
@@ -772,7 +782,7 @@
     }
 
     // =========================================================================
-    // 6. Common Helpers (HTML Escape, Toast, Confirm, Shuffle, Clipboard)
+    // 6. Common Helpers, Board Helpers & Current Question Accessors
     // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
@@ -831,11 +841,6 @@
       if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
     }
 
-    function isModalOpen(id) {
-      const el = document.getElementById(id);
-      return !!(el && !el.classList.contains('hidden'));
-    }
-
     function copyTextSafe(text) {
       const ta = document.createElement('textarea');
       ta.value = text;
@@ -845,11 +850,18 @@
       ta.select();
       try {
         document.execCommand('copy');
-        showToast('링크가 클립보드에 복사되었습니다!', 'success');
+        showToast('접속 링크가 클립보드에 복사되었습니다!', 'success');
       } catch (_) {
         showToast('복사에 실패했습니다.', 'error');
       }
       ta.remove();
+    }
+
+    function genShortCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
     }
 
     function shuffleArray(arr) {
@@ -861,11 +873,15 @@
       return a;
     }
 
-    function genShortCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let out = '';
-      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
-      return out;
+    function buildBoardCards() {
+      const prevUsed = {};
+      state.boardCards.forEach((c) => { prevUsed[c.idx] = !!c.used; });
+      state.boardCards = Array.from({ length: 10 }, (_, idx) => ({
+        idx,
+        name: state.cardNames[idx] || DEFAULT_CARD_NAMES[idx],
+        gameTitle: state.gameTitles[idx] || DEFAULT_GAMES[idx],
+        used: !!prevUsed[idx],
+      }));
     }
 
     function isSongGameTitle(idx, title) {
@@ -880,28 +896,68 @@
       return idx === 2 || /애니|캐릭터|anime/i.test(String(title || ''));
     }
 
-    function buildBoardCards() {
-      const prevUsed = {};
-      state.boardCards.forEach((c) => { prevUsed[c.idx] = !!c.used; });
-      state.boardCards = Array.from({ length: 10 }, (_, idx) => ({
-        idx,
-        name: state.cardNames[idx] || DEFAULT_CARD_NAMES[idx],
-        gameTitle: state.gameTitles[idx] || DEFAULT_GAMES[idx],
-        used: !!prevUsed[idx],
-      }));
+    function getCurrentSong() {
+      return state.songs.find((s) => s.id === state.currentSongId) || state.songs[0] || null;
+    }
+
+    function getCurrentIdol() {
+      return state.idolItems.find((x) => x.id === state.currentIdolId) || state.idolItems[0] || null;
+    }
+
+    function getCurrentAnime() {
+      return state.animeItems.find((a) => a.id === state.currentAnimeId) || state.animeItems[0] || null;
+    }
+
+    function getCurrentAnswerSummary() {
+      if (state.view === 'song_quiz') {
+        const cur = getCurrentSong();
+        return cur ? `${cur.artist} - ${cur.title} (${cur.year})` : '곡 대기 중';
+      }
+      if (state.view === 'idol_quiz') {
+        const cur = getCurrentIdol();
+        return cur ? `${cur.name} (${cur.group})` : '아이돌 문제 대기 중';
+      }
+      if (state.view === 'anime_quiz') {
+        const cur = getCurrentAnime();
+        return cur ? `${cur.animeTitle} (캐릭터: ${cur.charName})` : '애니메이션 문제 대기 중';
+      }
+      return '게임 선택 대기 중';
     }
 
     // =========================================================================
-    // 7. Match Scoreboard Logic (5pt Song/Anime, 7pt Idol, Sudden Death)
+    // 7. Match Scoreboard, Party Room Sync & Real-Time Smartphone Buzzer/Remote
     // =========================================================================
-    function initDefaultMatchContestants(entries = []) {
-      const list = entries.length >= 1 ? entries.slice(0, 10) : state.cardNames.slice(0, 2);
-      state.matchContestants = list.map((item, idx) => {
-        const isObj = typeof item === 'object' && item !== null;
+    async function fetchRoomPlayersList(roomCode) {
+      if (!roomCode || connectionMode !== 'live' || !db) return [];
+      try {
+        const qs = await getDocs(collection(db, 'rooms', roomCode, 'players'));
+        const list = [];
+        qs.forEach((d) => {
+          const data = d.data();
+          list.push({
+            id: d.id,
+            pid: d.id,
+            name: data.name || '참가자',
+            joinedAt: Number(data.joinedAt || 0),
+          });
+        });
+        list.sort((a, b) => a.joinedAt - b.joinedAt || a.name.localeCompare(b.name, 'ko'));
+        state.roomPlayers = list;
+        return list;
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function initDefaultMatchContestants(members) {
+      const src = Array.isArray(members) && members.length > 0 ? members : state.cardNames.slice(0, 2);
+      state.matchContestants = src.slice(0, 10).map((m, idx) => {
+        const name = typeof m === 'string' ? m : (m.name || `참가자 ${idx + 1}`);
+        const pid = typeof m === 'object' ? (m.pid || m.id || '') : '';
         return {
           id: `c_${idx}`,
-          pid: isObj ? (item.pid || item.id || '') : '',
-          name: isObj ? (item.name || `참가자${idx + 1}`) : String(item),
+          pid,
+          name,
           score: 0,
           color: CONTESTANT_COLORS[idx % CONTESTANT_COLORS.length],
         };
@@ -918,155 +974,69 @@
       state.matchFinished = false;
       state.matchSuddenDeathIds = [];
       state.matchScoreHistory = [];
-      state.matchHostPeek = false; // 빔프로젝터 안전 기본 숨김
       state.matchContestants.forEach((c) => { c.score = 0; });
-      resetBuzzerForNewQuestion(false);
-    }
-
-    function getCurrentSong() {
-      return state.songs.find((s) => s.id === state.currentSongId) || state.songs[0] || null;
-    }
-
-    function getCurrentIdol() {
-      return state.idolItems.find((x) => x.id === state.currentIdolId) || state.idolItems[0] || null;
-    }
-
-    function getCurrentAnime() {
-      return state.animeItems.find((a) => a.id === state.currentAnimeId) || state.animeItems[0] || null;
-    }
-
-    function getCurrentAnswerSummary() {
-      if (state.view === 'idol_quiz') {
-        const cur = getCurrentIdol();
-        return cur ? `${cur.name} (${cur.group})` : '문제 대기 중';
-      }
-      if (state.view === 'anime_quiz') {
-        const cur = getCurrentAnime();
-        return cur ? `${cur.animeTitle} (캐릭터: ${cur.charName})` : '문제 대기 중';
-      }
-      if (state.view === 'song_quiz') {
-        const cur = getCurrentSong();
-        return cur ? `${cur.artist} - ${cur.title} (${cur.year})` : '곡 대기 중';
-      }
-      return '게임 선택 대기 중';
-    }
-
-    function getAllowedContestantIds() {
-      if (state.matchSuddenDeathIds.length > 0) return [...state.matchSuddenDeathIds];
-      return state.matchContestants.map((c) => c.id);
-    }
-
-    function checkMatchWinnerOrSuddenDeath() {
-      const target = state.matchTargetScore;
-      const reached = state.matchContestants.filter((c) => c.score >= target);
-      if (reached.length === 1 && state.matchSuddenDeathIds.length === 0) {
-        state.matchFinished = true;
-        sfx.fanfare();
-        launchConfetti(160);
-        showToast(`🏆 ${reached[0].name}님 ${target}점 선취 우승!!`, 'success');
-        return;
-      }
-      if (state.matchSuddenDeathIds.length > 0) {
-        const sdMembers = state.matchContestants.filter((c) => state.matchSuddenDeathIds.includes(c.id));
-        const maxSc = Math.max(...sdMembers.map((c) => c.score));
-        const topSd = sdMembers.filter((c) => c.score === maxSc);
-        if (topSd.length === 1) {
-          state.matchFinished = true;
-          state.matchSuddenDeathIds = [];
-          sfx.fanfare();
-          launchConfetti(160);
-          showToast(`⚡ 서든데스 승리! ${topSd[0].name}님 최종 우승!!`, 'success');
-        }
-        return;
-      }
-      if (state.matchQuestionCount >= state.matchMaxQuestions) {
-        const maxSc = Math.max(...state.matchContestants.map((c) => c.score));
-        const tiedTop = state.matchContestants.filter((c) => c.score === maxSc);
-        if (tiedTop.length === 1) {
-          state.matchFinished = true;
-          sfx.fanfare();
-          launchConfetti(160);
-          showToast(`🏆 ${tiedTop[0].name}님 최다 득점 우승!!`, 'success');
-        } else {
-          state.matchSuddenDeathIds = tiedTop.map((c) => c.id);
-          showToast(`🔥 30문제 동률! ${tiedTop.map((c) => c.name).join(', ')} 서든데스 연장전 돌입!`, 'warn');
-        }
-      }
-    }
-
-    function awardPointToContestant(cid) {
-      const c = state.matchContestants.find((x) => x.id === cid);
-      if (!c) return;
-      state.matchScoreHistory.push(cid);
-      c.score += 1;
       state.buzzerStatus = 'open';
       state.buzzerWinnerId = null;
       state.buzzerWinnerName = '';
-      if (state.view === 'song_quiz') state.songAnswerRevealed = true;
-      if (state.view === 'idol_quiz') state.idolAnswerRevealed = true;
-      if (state.view === 'anime_quiz') state.animeAnswerRevealed = true;
-
-      sfx.reveal();
-      launchConfetti(55);
-      checkMatchWinnerOrSuddenDeath();
-      syncBuzzerDocToFirestore();
-      renderFull();
-    }
-
-    function markBuzzerWrong() {
-      if (state.buzzerStatus !== 'locked' || !state.buzzerWinnerId) return;
-      const wrongId = state.buzzerWinnerId;
-      const wrongName = state.buzzerWinnerName;
-      state.buzzerCooldowns[wrongId] = Date.now() + BUZZER_COOLDOWN_MS;
-      state.buzzerStatus = 'open';
-      state.buzzerWinnerId = null;
-      state.buzzerWinnerName = '';
-      sfx.wrong();
-      syncBuzzerDocToFirestore();
-      renderFull();
-      showToast(`❌ ${wrongName}님 땡! (10초 쿨타임 적용 · 나머지 참가자 도전 가능!)`, 'error');
-    }
-
-    function undoLastScore() {
-      if (!state.matchScoreHistory.length) {
-        showToast('취소할 점수 기록이 없습니다.', 'info');
-        return;
-      }
-      const lastId = state.matchScoreHistory.pop();
-      const c = state.matchContestants.find((x) => x.id === lastId);
-      if (c && c.score > 0) c.score -= 1;
-      state.matchFinished = false;
-      sfx.pop();
-      syncBuzzerDocToFirestore();
-      renderFull();
-      showToast(`↩️ ${c?.name || '참가자'} 점수 1점 취소되었습니다.`, 'warn');
-    }
-
-    function resetMatchScores() {
-      state.matchContestants.forEach((c) => { c.score = 0; });
-      state.matchScoreHistory = [];
-      state.matchFinished = false;
-      state.matchSuddenDeathIds = [];
-      state.matchQuestionCount = 1;
-      resetBuzzerForNewQuestion(true);
-      sfx.pop();
-      renderFull();
-      showToast('🔄 점수가 초기화되었습니다.', 'info');
-    }
-
-    function resetBuzzerForNewQuestion(syncNow = true) {
-      state.buzzerStatus = 'open';
-      state.buzzerWinnerId = null;
-      state.buzzerWinnerName = '';
-      state.buzzerWinnerColor = '#ffd166';
       state.buzzerCooldowns = {};
       state.buzzerQuestionSeq = Date.now();
-      if (syncNow) syncBuzzerDocToFirestore();
     }
 
-    // =========================================================================
-    // 8. Firestore Real-Time Buzzer & Host Secret Remote Sync
-    // =========================================================================
+    function getConnectedPhonesList() {
+      const now = Date.now();
+      return Object.values(state.connectedPhonesMap || {}).filter(
+        (p) => p && !p.isRemote && (now - Number(p.lastSeen || 0) < 45000)
+      );
+    }
+
+    function isHostRemoteOnline() {
+      const now = Date.now();
+      if (now - Number(state.hostRemoteConnectedAt || 0) < 45000) return true;
+      return Object.values(state.connectedPhonesMap || {}).some(
+        (p) => p && p.isRemote && (now - Number(p.lastSeen || 0) < 45000)
+      );
+    }
+
+    async function syncBuzzerDocToFirestore(overrides = {}) {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      const allowedIds = state.matchSuddenDeathIds.length > 0
+        ? [...state.matchSuddenDeathIds]
+        : state.matchContestants.map((c) => c.id);
+
+      const payload = {
+        buzzerCode: state.buzzerCode,
+        activeGame: state.view,
+        status: state.buzzerStatus,
+        winnerId: state.buzzerWinnerId,
+        winnerName: state.buzzerWinnerName,
+        winnerColor: state.buzzerWinnerColor,
+        questionSeq: state.buzzerQuestionSeq,
+        cooldowns: state.buzzerCooldowns,
+        contestants: state.matchContestants.map((c) => ({
+          id: c.id,
+          pid: c.pid || '',
+          name: c.name,
+          score: c.score,
+          color: c.color,
+        })),
+        allowedIds,
+        answerSummary: getCurrentAnswerSummary(),
+        boardGames: state.boardCards.map((b) => ({
+          idx: b.idx + 1,
+          name: b.name,
+          gameTitle: b.gameTitle,
+          used: !!b.used,
+        })),
+        updatedAt: Date.now(),
+        ...overrides,
+      };
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), payload, { merge: true });
+      } catch (err) {
+        console.warn('부저 동기화 오류:', err);
+      }
+    }
+
     async function broadcastRoomBuzzerSignal(active) {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
       try {
@@ -1080,148 +1050,95 @@
           },
         }, { merge: true });
       } catch (err) {
-        console.warn('방 부저 호출 신호 송출 실패:', err);
+        console.warn('방 부저 신호 송출 오류:', err);
       }
     }
 
-    async function syncBuzzerDocToFirestore(extra = {}) {
-      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
-      const safeCode = String(state.buzzerCode).trim().toUpperCase();
-      if (!safeCode) return;
-      const payload = {
-        buzzerCode: safeCode,
-        activeGame: state.view,
-        answerSummary: getCurrentAnswerSummary(),
-        boardGames: state.boardCards.map((c) => ({ idx: c.idx + 1, name: c.name, gameTitle: c.gameTitle, used: !!c.used })),
-        status: state.buzzerStatus,
-        winnerId: state.buzzerWinnerId || null,
-        winnerName: state.buzzerWinnerName || '',
-        winnerColor: state.buzzerWinnerColor || '#ffd166',
-        questionSeq: state.buzzerQuestionSeq,
-        cooldowns: state.buzzerCooldowns || {},
-        contestants: state.matchContestants.map((c) => ({
-          id: c.id,
-          pid: c.pid || '',
-          name: c.name,
-          score: Number(c.score || 0),
-          color: c.color,
-        })),
-        allowedIds: getAllowedContestantIds(),
-        updatedAt: Date.now(),
-        ...extra,
-      };
-      try {
-        await setDoc(doc(db, 'custom_buzzers', safeCode), payload, { merge: true });
-      } catch (err) {
-        console.warn('부저 문서 동기화 실패:', err);
+    function handleIncomingHostRemoteCommand(rc) {
+      if (!rc || !rc.cmd) return;
+      const cmd = rc.cmd;
+      if (cmd === 'correct' && rc.cid) {
+        awardPointToContestant(rc.cid);
+      } else if (cmd === 'wrong') {
+        markBuzzerWrong();
+      } else if (cmd === 'undo') {
+        undoLastScore();
+      } else if (cmd === 'next') {
+        if (state.view === 'song_quiz') pickNextRandomSong();
+        else if (state.view === 'idol_quiz') pickNextRandomIdol();
+        else if (state.view === 'anime_quiz') pickNextRandomAnime();
+      } else if (cmd === 'reveal') {
+        if (state.view === 'song_quiz') revealCurrentSongAnswer();
+        else if (state.view === 'idol_quiz') { state.idolAnswerRevealed = true; sfx.reveal(); renderFull(); }
+        else if (state.view === 'anime_quiz') { state.animeAnswerRevealed = true; sfx.reveal(); renderFull(); }
+      } else if (cmd === 'hint') {
+        if (state.view === 'idol_quiz') { state.idolHintRevealed = true; sfx.pop(); renderFull(); }
+        else if (state.view === 'anime_quiz') { state.animeHintRevealed = true; sfx.pop(); renderFull(); }
+      } else if (cmd === 'mask') {
+        if (state.view === 'idol_quiz') { state.idolMaskText = !state.idolMaskText; sfx.pop(); renderFull(); }
+        else if (state.view === 'anime_quiz') { state.animeMaskText = !state.animeMaskText; sfx.pop(); renderFull(); }
+      } else if (cmd === 'play1') {
+        playCurrentSongDuration(1, false);
+      } else if (cmd === 'play2') {
+        playCurrentSongDuration(2, false);
+      } else if (cmd === 'play3') {
+        playCurrentSongDuration(3, false);
+      } else if (cmd === 'playHighlight') {
+        playCurrentSongDuration(15, true);
+      } else if (cmd === 'stopSong') {
+        stopSongAudio();
+      } else if (cmd === 'toBoard') {
+        window.__custom.backToBoard();
       }
-    }
-
-    async function fetchRoomPlayersList(roomCode) {
-      if (connectionMode !== 'live' || !db || !roomCode) return [];
-      try {
-        const qs = await getDocs(collection(db, 'rooms', roomCode, 'players'));
-        const list = [];
-        qs.forEach((d) => {
-          const dt = d.data();
-          list.push({ id: d.id, pid: d.id, name: dt.name || '참가자', joinedAt: Number(dt.joinedAt || 0) });
-        });
-        list.sort((a, b) => a.joinedAt - b.joinedAt);
-        state.roomPlayers = list;
-        return list;
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function getConnectedPhonesList() {
-      const now = Date.now();
-      return Object.values(state.connectedPhonesMap || {}).filter((x) => x && (now - Number(x.at || 0)) < 180000);
-    }
-
-    function isHostRemoteOnline() {
-      return (Date.now() - Number(state.hostRemoteConnectedAt || 0)) < 180000;
     }
 
     function attachHostBuzzerListener() {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.unsubBuzzerDoc) { state.unsubBuzzerDoc(); state.unsubBuzzerDoc = null; }
       const safeCode = String(state.buzzerCode).trim().toUpperCase();
       if (!safeCode) return;
-      if (state.unsubBuzzerDoc) { state.unsubBuzzerDoc(); state.unsubBuzzerDoc = null; }
+
       try {
         state.unsubBuzzerDoc = onSnapshot(
           doc(db, 'custom_buzzers', safeCode),
           (snap) => {
             if (!snap.exists()) return;
-            const data = snap.data();
+            const d = snap.data();
 
-            // 실시간 폰 연결 인원 & 방장 리모컨 연결 감지
-            state.connectedPhonesMap = data.connectedPhones || {};
-            const prevRemoteOnline = isHostRemoteOnline();
-            if (data.hostRemoteAt) {
-              state.hostRemoteConnectedAt = Number(data.hostRemoteAt || 0);
-              if (!prevRemoteOnline && isHostRemoteOnline() && isModalOpen('buzzer-qr-modal') && state.qrActiveTab === 'remote') {
+            // 1) 실시간 폰 & 방장 리모컨 접속 현황 반영
+            const wasRemoteOnline = isHostRemoteOnline();
+            if (d.connectedPhones && typeof d.connectedPhones === 'object') {
+              state.connectedPhonesMap = d.connectedPhones;
+            }
+            if (d.hostRemoteHeartbeatAt) {
+              state.hostRemoteConnectedAt = Number(d.hostRemoteHeartbeatAt);
+            }
+            const nowRemoteOnline = isHostRemoteOnline();
+            if (!wasRemoteOnline && nowRemoteOnline) {
+              sfx.reveal();
+              showToast('👑 방장 비밀 리모컨이 연결되었습니다!', 'success');
+              const qrModal = document.getElementById('buzzer-qr-modal');
+              if (qrModal && !qrModal.classList.contains('hidden') && state.qrActiveTab === 'remote') {
                 closeModal('buzzer-qr-modal');
-                sfx.reveal();
-                showToast('👑 방장 비밀 리모컨이 연결되었습니다! 이제 게임을 골라도 자동 유지됩니다!', 'success');
               }
             }
 
-            // 참가자 부저 선점 감지
-            if (
-              data.status === 'locked' &&
-              data.winnerId &&
-              Number(data.questionSeq) === Number(state.buzzerQuestionSeq) &&
-              state.buzzerStatus !== 'locked'
-            ) {
+            // 2) 부저 선점 알림 수신
+            if (d.status === 'locked' && d.winnerId && state.buzzerWinnerId !== d.winnerId) {
               state.buzzerStatus = 'locked';
-              state.buzzerWinnerId = data.winnerId;
-              state.buzzerWinnerName = data.winnerName || '참가자';
-              state.buzzerWinnerColor = data.winnerColor || '#ffd166';
-              if (state.view === 'song_quiz') stopSongAudio();
+              state.buzzerWinnerId = d.winnerId;
+              state.buzzerWinnerName = d.winnerName || '참가자';
+              state.buzzerWinnerColor = d.winnerColor || '#ffd166';
+              stopSongAudio();
               sfx.buzzer();
               showToast(`🔔 ${state.buzzerWinnerName}님 부저 선점!!`, 'warn');
             }
 
-            // 방장 스마트폰 비밀 리모컨 원격 명령 실행
-            const cmd = data.hostCmd;
-            if (cmd && Number(cmd.seq || 0) > state.lastProcessedRemoteSeq) {
-              state.lastProcessedRemoteSeq = Number(cmd.seq || 0);
-              if (cmd.action === 'correct' && cmd.cid) {
-                awardPointToContestant(cmd.cid);
-              } else if (cmd.action === 'wrong') {
-                markBuzzerWrong();
-              } else if (cmd.action === 'undo') {
-                undoLastScore();
-              } else if (cmd.action === 'next') {
-                if (state.view === 'idol_quiz') pickNextRandomIdol();
-                else if (state.view === 'anime_quiz') pickNextRandomAnime();
-                else if (state.view === 'song_quiz') pickNextRandomSong();
-              } else if (cmd.action === 'reveal') {
-                if (state.view === 'idol_quiz') { state.idolAnswerRevealed = true; sfx.reveal(); renderFull(); }
-                else if (state.view === 'anime_quiz') { state.animeAnswerRevealed = true; sfx.reveal(); renderFull(); }
-                else if (state.view === 'song_quiz') { revealCurrentSongAnswer(); }
-              } else if (cmd.action === 'hint' && state.view === 'idol_quiz') {
-                state.idolHintRevealed = true; sfx.pop(); renderFull();
-              } else if (cmd.action === 'mask' && state.view === 'idol_quiz') {
-                state.idolMaskText = !state.idolMaskText; sfx.pop(); renderFull();
-              } else if (cmd.action === 'hint' && state.view === 'anime_quiz') {
-                state.animeHintRevealed = true; sfx.pop(); renderFull();
-              } else if (cmd.action === 'mask' && state.view === 'anime_quiz') {
-                state.animeMaskText = !state.animeMaskText; sfx.pop(); renderFull();
-              } else if (cmd.action === 'play1' && state.view === 'song_quiz') {
-                playCurrentSongDuration(1);
-              } else if (cmd.action === 'play2' && state.view === 'song_quiz') {
-                playCurrentSongDuration(2);
-              } else if (cmd.action === 'play3' && state.view === 'song_quiz') {
-                playCurrentSongDuration(3);
-              } else if (cmd.action === 'playHighlight' && state.view === 'song_quiz') {
-                playCurrentSongDuration(15, true);
-              } else if (cmd.action === 'stopSong' && state.view === 'song_quiz') {
-                stopSongAudio();
-              } else if (cmd.action === 'toBoard') {
-                window.__custom.backToBoard();
-              }
+            // 3) 방장 리모컨 원격 명령 실행
+            const rc = d.remoteCmd;
+            if (rc && Number(rc.seq || 0) > state.lastProcessedRemoteSeq) {
+              state.lastProcessedRemoteSeq = Number(rc.seq);
+              handleIncomingHostRemoteCommand(rc);
             }
 
             renderFull();
@@ -1234,63 +1151,43 @@
 
       if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
       state.buzzerTickInterval = setInterval(() => {
-        if (state.view === 'song_quiz' || state.view === 'idol_quiz' || state.view === 'anime_quiz') {
-          const hasActiveCd = Object.values(state.buzzerCooldowns || {}).some((ts) => Number(ts) > Date.now());
-          if (hasActiveCd) renderFull();
-        }
-      }, 500);
+        const now = Date.now();
+        const hasCd = Object.values(state.buzzerCooldowns || {}).some((t) => Number(t) > now);
+        if (hasCd && state.view !== 'board') renderFull();
+      }, 1000);
     }
 
     async function sendPhonePresenceHeartbeat() {
       if (state.mode !== 'buzzer' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
       const safeCode = String(state.buzzerCode).trim().toUpperCase();
       if (!safeCode) return;
-      try {
-        if (state.hostRemoteOpen) {
-          await setDoc(doc(db, 'custom_buzzers', safeCode), {
-            hostRemoteAt: Date.now(),
-          }, { merge: true });
-        } else {
-          const key = (state.phonePid || state.phoneMyId || state.phoneMyName || 'guest').replace(/[^a-zA-Z0-9가-힣_-]/g, '_');
-          await setDoc(doc(db, 'custom_buzzers', safeCode), {
-            connectedPhones: {
-              [key]: {
-                name: state.phoneMyName || '참가자',
-                at: Date.now(),
-              },
-            },
-          }, { merge: true });
-        }
-      } catch (_) {}
-    }
+      const now = Date.now();
+      const key = state.hostRemoteOpen
+        ? 'host_remote'
+        : String(state.phonePid || state.phoneMyId || state.phoneMyName || 'guest').replace(/[.#$/\[\]]/g, '_');
 
-    async function sendHostRemoteCommand(action, extra = {}) {
-      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
-      const safeCode = String(state.buzzerCode).trim().toUpperCase();
-      state.hostRemoteSeq = Date.now();
-      try {
-        await setDoc(doc(db, 'custom_buzzers', safeCode), {
-          hostRemoteAt: Date.now(),
-          hostCmd: {
-            seq: state.hostRemoteSeq,
-            action,
-            ...extra,
+      const patch = {
+        connectedPhones: {
+          [key]: {
+            id: state.phoneMyId || key,
+            name: state.hostRemoteOpen ? '방장 리모컨' : (state.phoneMyName || '참가자'),
+            isRemote: !!state.hostRemoteOpen,
+            lastSeen: now,
           },
-        }, { merge: true });
-        sfx.pop();
-        if (navigator.vibrate) navigator.vibrate(40);
-      } catch (err) {
-        showToast('원격 명령 전송 실패: 네트워크를 확인해 주세요.', 'error');
-      }
+        },
+      };
+      if (state.hostRemoteOpen) patch.hostRemoteHeartbeatAt = now;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', safeCode), patch, { merge: true });
+      } catch (_) {}
     }
 
     function attachPhoneBuzzerListener() {
       if (state.mode !== 'buzzer' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
       const safeCode = String(state.buzzerCode).trim().toUpperCase();
       if (!safeCode) return;
-      if (state.unsubBuzzerDoc) { state.unsubBuzzerDoc(); state.unsubBuzzerDoc = null; }
 
-      sendPhonePresenceHeartbeat();
+      if (state.unsubBuzzerDoc) { state.unsubBuzzerDoc(); state.unsubBuzzerDoc = null; }
       try {
         state.unsubBuzzerDoc = onSnapshot(
           doc(db, 'custom_buzzers', safeCode),
@@ -1310,15 +1207,20 @@
             state.buzzerQuestionSeq = Number(data.questionSeq || 1);
             state.buzzerCooldowns = data.cooldowns || {};
 
-            // pid 우선 매칭 → 이름 매칭
-            let matched = null;
-            if (state.phonePid) {
-              matched = state.phoneContestants.find((c) => c.pid && c.pid === state.phonePid);
+            // 참가자 본인 매칭 (pid 우선 -> 이름 매칭)
+            if (!state.hostRemoteOpen && state.phoneContestants.length > 0) {
+              let matched = null;
+              if (state.phonePid) {
+                matched = state.phoneContestants.find((c) => c.pid && c.pid === state.phonePid);
+              }
+              if (!matched && state.phoneMyName) {
+                matched = state.phoneContestants.find((c) => c.name === state.phoneMyName);
+              }
+              if (matched) {
+                state.phoneMyId = matched.id;
+                state.phoneMyName = matched.name;
+              }
             }
-            if (!matched && state.phoneMyName) {
-              matched = state.phoneContestants.find((c) => c.name === state.phoneMyName);
-            }
-            state.phoneMyId = matched ? matched.id : '';
 
             if (state.buzzerQuestionSeq !== prevSeq) {
               state.phoneCooldownUntil = 0;
@@ -1326,6 +1228,7 @@
             if (state.phoneMyId && data.cooldowns && data.cooldowns[state.phoneMyId]) {
               state.phoneCooldownUntil = Math.max(state.phoneCooldownUntil, Number(data.cooldowns[state.phoneMyId]));
             }
+
             renderFull();
           },
           (err) => console.warn('참가자 부저 리스너 오류:', err)
@@ -1334,65 +1237,56 @@
         console.warn('참가자 부저 리스너 연결 실패:', err);
       }
 
-      // 허브/5번 게임에서 자동 진입한 참가자 폰: 방장이 복귀 버튼을 눌렀을 때만 원래 방으로 복귀!
+      // 방장이 실제로 허브/5번 게임 복귀를 눌렀을 때만 자동 복귀
       if (state.phoneAutoFromHub && !state.hostRemoteForced && safeCode) {
         if (state.phoneRoomUnsub) { state.phoneRoomUnsub(); state.phoneRoomUnsub = null; }
-        let seenActiveTrue = false;
+        let firstSnap = true;
         try {
           state.phoneRoomUnsub = onSnapshot(
             doc(db, 'rooms', safeCode),
             (snap) => {
               if (!snap.exists()) return;
               const rData = snap.data();
-              if (rData?.customBuzzer?.active === true) {
-                seenActiveTrue = true;
-              } else if (seenActiveTrue && rData?.customBuzzer && rData.customBuzzer.active === false) {
-                if (window.location.protocol !== 'blob:') {
-                  const destPage = state.phoneFromSource === 'game5' ? 'game5.html' : 'index.html';
-                  const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
-                  window.location.href = `${destPage}?room=${encodeURIComponent(safeCode)}${pidQs}`;
-                }
+              if (firstSnap) { firstSnap = false; return; }
+              if (rData?.customBuzzer && rData.customBuzzer.active === false && window.location.protocol !== 'blob:') {
+                const dest = state.phoneFromSource === 'game5' ? 'game5.html' : 'index.html';
+                const pidQs = state.phonePid ? `&role=player&pid=${encodeURIComponent(state.phonePid)}` : '';
+                window.location.href = `${dest}?room=${encodeURIComponent(safeCode)}${pidQs}`;
               }
             },
             (err) => console.warn('방 복귀 리스너 오류:', err)
           );
-        } catch (err) {
-          console.warn('방 복귀 리스너 연결 실패:', err);
-        }
+        } catch (_) {}
       }
 
+      sendPhonePresenceHeartbeat();
       if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
-      let hbCount = 0;
+      let tickCnt = 0;
       state.buzzerTickInterval = setInterval(() => {
-        hbCount++;
-        if (hbCount % 20 === 0) sendPhonePresenceHeartbeat();
-        if (state.phoneCooldownUntil > Date.now() || state.phoneCooldownUntil > Date.now() - 1200) {
-          renderFull();
-        }
-      }, 500);
+        tickCnt++;
+        if (tickCnt % 12 === 0) sendPhonePresenceHeartbeat();
+        if (state.phoneCooldownUntil > Date.now()) renderFull();
+      }, 1000);
     }
 
     async function pressPhoneBuzzer() {
       if (state.phonePressBusy || !db || !state.buzzerCode) return;
-      if (!state.phoneMyId) { showToast('먼저 본인 이름을 선택해 주세요!', 'warn'); return; }
-      const now = Date.now();
-      if (state.phoneCooldownUntil > now) {
-        const rem = Math.ceil((state.phoneCooldownUntil - now) / 1000);
-        showToast(`⏳ ${rem}초 뒤에 다시 누를 수 있습니다!`, 'warn');
+      if (!state.phoneMyId) {
+        showToast('먼저 본인 이름을 선택해 주세요!', 'warn');
         return;
       }
-      if (state.buzzerStatus === 'locked') return;
+      if (state.phoneCooldownUntil > Date.now()) return;
 
       state.phonePressBusy = true;
-      const safeCode = String(state.buzzerCode).trim().toUpperCase();
+      renderFull();
       try {
-        const ref = doc(db, 'custom_buzzers', safeCode);
-        let wonBuzz = false;
+        const ref = doc(db, 'custom_buzzers', String(state.buzzerCode).trim().toUpperCase());
+        let won = false;
         await runTransaction(db, async (tx) => {
           const snap = await tx.get(ref);
           if (!snap.exists()) return;
           const d = snap.data();
-          if (d.status === 'locked') return;
+          if (d.status === 'locked' && d.winnerId) return;
           const me = (d.contestants || []).find((c) => c.id === state.phoneMyId);
           if (!me) return;
           const cd = Number(d.cooldowns?.[me.id] || 0);
@@ -1402,16 +1296,16 @@
             winnerId: me.id,
             winnerName: me.name,
             winnerColor: me.color || '#ffd166',
-            lockedAt: Date.now(),
+            updatedAt: Date.now(),
           });
-          wonBuzz = true;
+          won = true;
         });
-        if (wonBuzz) {
+        if (won) {
           sfx.buzzer();
-          if (navigator.vibrate) navigator.vibrate([120, 50, 180]);
+          if (navigator.vibrate) navigator.vibrate([120, 40, 180]);
         }
       } catch (err) {
-        console.warn('부저 누르기 실패:', err);
+        console.warn('부저 입력 오류:', err);
         showToast('부저 전송에 실패했습니다. 다시 눌러주세요!', 'error');
       } finally {
         state.phonePressBusy = false;
@@ -1419,17 +1313,127 @@
       }
     }
 
+    async function sendHostRemoteCommand(cmd, extra = {}) {
+      if (!db || !state.buzzerCode) return;
+      const safeCode = String(state.buzzerCode).trim().toUpperCase();
+      state.hostRemoteSeq = Math.max(Date.now(), state.hostRemoteSeq + 1);
+      sfx.pop();
+      try {
+        await setDoc(doc(db, 'custom_buzzers', safeCode), {
+          remoteCmd: {
+            cmd,
+            seq: state.hostRemoteSeq,
+            at: Date.now(),
+            ...extra,
+          },
+          hostRemoteHeartbeatAt: Date.now(),
+        }, { merge: true });
+      } catch (err) {
+        console.warn('리모컨 명령 전송 오류:', err);
+        showToast('명령 전송에 실패했습니다.', 'error');
+      }
+    }
+
+    function resetBuzzerForNewQuestion(syncNow = true) {
+      state.buzzerStatus = 'open';
+      state.buzzerWinnerId = null;
+      state.buzzerWinnerName = '';
+      state.buzzerCooldowns = {};
+      state.buzzerQuestionSeq = Date.now();
+      if (syncNow) syncBuzzerDocToFirestore();
+    }
+
+    function awardPointToContestant(cid) {
+      const target = state.matchContestants.find((c) => c.id === cid);
+      if (!target) return;
+
+      state.matchScoreHistory.push({
+        scores: state.matchContestants.map((c) => ({ id: c.id, score: c.score })),
+        finished: state.matchFinished,
+        suddenDeathIds: [...state.matchSuddenDeathIds],
+      });
+
+      target.score += 1;
+      stopSongAudio();
+      if (state.view === 'song_quiz') state.songAnswerRevealed = true;
+      else if (state.view === 'idol_quiz') state.idolAnswerRevealed = true;
+      else if (state.view === 'anime_quiz') state.animeAnswerRevealed = true;
+
+      if (state.matchSuddenDeathIds.length > 0 && state.matchSuddenDeathIds.includes(cid)) {
+        state.matchSuddenDeathIds = [];
+        state.matchFinished = true;
+        sfx.fanfare();
+        launchConfetti(150);
+        showToast(`🏆 서든데스 승리! ${target.name}님 최종 우승!!`, 'success');
+      } else if (target.score >= state.matchTargetScore) {
+        state.matchFinished = true;
+        sfx.fanfare();
+        launchConfetti(150);
+        showToast(`🏆 ${target.name}님 ${state.matchTargetScore}점 선취 최종 승리!!`, 'success');
+      } else {
+        sfx.correct();
+        launchConfetti(55);
+        showToast(`🎉 ${target.name}님 정답! (+1점 → 현재 ${target.score}점)`, 'success');
+      }
+
+      resetBuzzerForNewQuestion(true);
+      renderFull();
+    }
+
+    function markBuzzerWrong() {
+      const wid = state.buzzerWinnerId;
+      const wName = state.buzzerWinnerName;
+      if (wid) {
+        state.buzzerCooldowns = {
+          ...(state.buzzerCooldowns || {}),
+          [wid]: Date.now() + BUZZER_COOLDOWN_MS,
+        };
+      }
+      state.buzzerStatus = 'open';
+      state.buzzerWinnerId = null;
+      state.buzzerWinnerName = '';
+      sfx.wrong();
+      syncBuzzerDocToFirestore();
+      renderFull();
+      if (wName) showToast(`❌ ${wName}님 땡! 10초 동안 부저가 잠깁니다. 다른 분 도전!`, 'error');
+    }
+
+    function undoLastScore() {
+      const prev = state.matchScoreHistory.pop();
+      if (!prev) {
+        showToast('취소할 직전 점수 기록이 없습니다.', 'info');
+        return;
+      }
+      prev.scores.forEach((s) => {
+        const c = state.matchContestants.find((x) => x.id === s.id);
+        if (c) c.score = s.score;
+      });
+      state.matchFinished = !!prev.finished;
+      state.matchSuddenDeathIds = [...(prev.suddenDeathIds || [])];
+      sfx.pop();
+      syncBuzzerDocToFirestore();
+      renderFull();
+      showToast('↩️ 직전 점수 부여를 취소했습니다.', 'info');
+    }
+
+    function resetMatchScores() {
+      state.matchContestants.forEach((c) => { c.score = 0; });
+      state.matchScoreHistory = [];
+      state.matchFinished = false;
+      state.matchSuddenDeathIds = [];
+      state.matchQuestionCount = 1;
+      resetBuzzerForNewQuestion(true);
+      sfx.pop();
+      renderFull();
+      showToast('🔄 점수를 모두 0점으로 초기화했습니다.', 'info');
+    }
+
     // =========================================================================
-    // 9-A. Song Quiz Audio Engine (1s / 2s / 3s / Highlight · No CORS Block)
+    // 8 & 9-A. Song Quiz Audio Engine & 2010~2019 Hit Songs Fast Loader
     // =========================================================================
     const audioEl = new Audio();
+    audioEl.preload = 'auto';
     let songStopTimer = null;
-
-    audioEl.addEventListener('ended', () => {
-      state.songIsPlaying = false;
-      state.songPlayModeLabel = '';
-      renderFull();
-    });
 
     function stopSongAudio() {
       if (songStopTimer) { clearTimeout(songStopTimer); songStopTimer = null; }
@@ -1437,86 +1441,71 @@
         audioEl.pause();
         audioEl.currentTime = 0;
       } catch (_) {}
-      state.songIsPlaying = false;
-      state.songPlayModeLabel = '';
-      renderFull();
-    }
-
-    async function fetchItunesPreviewUrl(queryStr) {
-      try {
-        const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 4500);
-        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(queryStr)}&entity=song&limit=4&country=KR`, { signal: ctrl.signal });
-        clearTimeout(tid);
-        if (!res.ok) return null;
-        const data = await res.json();
-        const hit = (data.results || []).find((r) => r.previewUrl);
-        if (!hit) return null;
-        return {
-          previewUrl: hit.previewUrl,
-          artworkUrl: hit.artworkUrl100 || '',
-          trackName: hit.trackName || '',
-          artistName: hit.artistName || '',
-        };
-      } catch (_) {
-        return null;
+      if (state.songIsPlaying) {
+        state.songIsPlaying = false;
+        state.songPlayModeLabel = '';
+        if (state.view === 'song_quiz') renderFull();
       }
     }
 
     async function resolveSingleSongPreview(song) {
       if (!song || song.previewUrl || song.blobDataUrl) return song?.previewUrl || song?.blobDataUrl || '';
-      const info = await fetchItunesPreviewUrl(song.q || `${song.artist} ${song.title}`);
-      if (info && info.previewUrl) {
-        song.previewUrl = info.previewUrl;
-        song.artworkUrl = info.artworkUrl || '';
-        await idbPut('songs', song);
-        return song.previewUrl;
-      }
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 4500);
+        const q = song.q || `${song.artist} ${song.title}`;
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=3&country=KR`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (!res.ok) return '';
+        const data = await res.json();
+        const found = (data.results || []).find((r) => r.previewUrl);
+        if (found?.previewUrl) {
+          song.previewUrl = found.previewUrl;
+          song.artworkUrl = found.artworkUrl100 || '';
+          await idbPut('songs', song);
+          return song.previewUrl;
+        }
+      } catch (_) {}
       return '';
     }
 
     async function prefetchOnlineSongsInBackground() {
       const missing = state.songs.filter((s) => !s.previewUrl && !s.blobDataUrl);
-      if (!missing.length) return;
-      const chunkSize = 5;
-      for (let i = 0; i < missing.length; i += chunkSize) {
-        const chunk = missing.slice(i, i + chunkSize);
+      for (let i = 0; i < missing.length; i += 4) {
+        const chunk = missing.slice(i, i + 4);
         await Promise.all(chunk.map((s) => resolveSingleSongPreview(s)));
-        if (state.view === 'song_quiz') renderFull();
       }
     }
 
-    async function playCurrentSongDuration(sec, fromMiddle = false) {
+    async function playCurrentSongDuration(sec = 2, isHighlight = false) {
       const cur = getCurrentSong();
-      if (!cur) { showToast('재생할 노래가 없습니다.', 'warn'); return; }
+      if (!cur) { showToast('재생할 곡이 없습니다!', 'warn'); return; }
       stopSongAudio();
 
       let srcUrl = cur.blobDataUrl || cur.previewUrl || '';
       if (!srcUrl) {
-        showToast('🎵 음원을 불러오는 중입니다...', 'info');
+        showToast('🎵 음원 미리듣기를 불러오는 중...', 'info');
         srcUrl = await resolveSingleSongPreview(cur);
       }
       if (!srcUrl) {
-        showToast('이 곡의 미리듣기 음원을 찾지 못했습니다. [다음 랜덤 곡]을 눌러주세요!', 'error');
+        showToast('이 곡의 미리듣기를 찾을 수 없습니다. [⏭️ 다음 랜덤 곡]을 눌러주세요!', 'error');
         return;
       }
 
       try {
         audioEl.src = srcUrl;
-        audioEl.currentTime = fromMiddle ? 10 : 0;
-        await audioEl.play();
+        audioEl.currentTime = isHighlight ? 8 : 0;
         state.songIsPlaying = true;
-        state.songPlayModeLabel = fromMiddle ? '🔥 하이라이트 재생 중' : `⚡ ${sec}초 듣기 재생 중`;
+        state.songPlayModeLabel = isHighlight ? '🔥 하이라이트 구간 재생 중 (15초)...' : `⚡ ${sec}초 집중 청취 중!!`;
         renderFull();
-
+        await audioEl.play();
         songStopTimer = setTimeout(() => {
           stopSongAudio();
         }, sec * 1000);
       } catch (err) {
         console.warn('오디오 재생 오류:', err);
-        showToast('브라우저에서 오디오 재생이 차단되었거나 음원 로딩에 실패했습니다. 다시 눌러주세요!', 'error');
-        state.songIsPlaying = false;
-        renderFull();
+        stopSongAudio();
+        showToast('오디오 재생에 실패했습니다. 화면을 한 번 클릭 후 다시 눌러주세요!', 'warn');
       }
     }
 
@@ -1559,15 +1548,14 @@
         const existingPresets = state.songs.filter((s) => s.isPreset);
         for (const old of existingPresets) await idbDelete('songs', old.id);
 
-        const newDocs = picked.map((s, idx) => ({
+        const newDocs = picked.map((item, idx) => ({
           id: `preset_song_${Date.now()}_${idx}`,
           isPreset: true,
-          year: s.year,
-          artist: s.artist,
-          title: s.title,
-          q: s.q,
+          year: item.year,
+          artist: item.artist,
+          title: item.title,
+          q: item.q,
           previewUrl: '',
-          artworkUrl: '',
           createdAt: Date.now() + idx,
         }));
         for (const d of newDocs) await idbPut('songs', d);
@@ -1577,14 +1565,15 @@
         state.songAnswerRevealed = false;
         state.currentSongId = state.songs[0]?.id || null;
         if (rotateNew30) {
+          stopSongAudio();
           state.matchQuestionCount = 1;
           resetBuzzerForNewQuestion(true);
         }
         if (state.songs[0]) await resolveSingleSongPreview(state.songs[0]);
         prefetchOnlineSongsInBackground();
-        showToast(`🔥 2010~2019년 히트곡 30선을 불러왔습니다! (남은 풀 ${getRemainingSongPoolCount()}곡)`, 'success');
+        showToast(`🔥 2010~2019년 새 히트곡 30곡을 불러왔습니다! (남은 풀 ${getRemainingSongPoolCount()}곡)`, 'success');
       } catch (err) {
-        console.warn('히트곡 30선 로드 오류:', err);
+        console.warn('히트곡 30곡 로드 오류:', err);
         showToast('곡을 불러오는 중 오류가 발생했습니다.', 'error');
       } finally {
         state.isLoadingSongPreset = false;
@@ -1593,8 +1582,8 @@
     }
 
     async function pickNextRandomSong() {
-      stopSongAudio();
       if (!state.songs.length) return;
+      stopSongAudio();
       if (state.currentSongId && !state.playedSongIds.includes(state.currentSongId)) {
         state.playedSongIds.push(state.currentSongId);
       }
@@ -1602,11 +1591,11 @@
       if (!pool.length) {
         state.playedSongIds = [];
         pool = [...state.songs];
-        showToast('30곡을 모두 풀었습니다! [🔄 새로운 30곡] 버튼으로 새 히트곡을 받을 수 있어요!', 'info');
+        showToast('30곡을 모두 풀었습니다! [🔄 새로운 30곡] 버튼으로 새 곡을 받을 수 있어요!', 'info');
       }
-      const ready = pool.filter((s) => !!(s.previewUrl || s.blobDataUrl));
-      const srcPool = ready.length ? ready : pool;
-      const next = srcPool[Math.floor(Math.random() * srcPool.length)];
+      const readyPool = pool.filter((s) => !!(s.previewUrl || s.blobDataUrl));
+      const sourcePool = readyPool.length > 0 ? readyPool : pool;
+      const next = sourcePool[Math.floor(Math.random() * sourcePool.length)];
       state.currentSongId = next.id;
       state.songAnswerRevealed = false;
       state.matchQuestionCount += 1;
@@ -1634,13 +1623,12 @@
         const clean = f.name.replace(/\.[^/.]+$/, '');
         const parts = clean.split('-').map((x) => x.trim());
         const item = {
-          id: `custom_song_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: `custom_mp3_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           isPreset: false,
-          year: 'MP3',
           artist: parts.length >= 2 ? parts[0] : '직접 업로드',
           title: parts.length >= 2 ? parts.slice(1).join(' - ') : clean,
+          year: 'MP3',
           blobDataUrl: dataUrl,
-          previewUrl: '',
           createdAt: Date.now(),
         };
         await idbPut('songs', item);
@@ -1653,40 +1641,102 @@
         sfx.reveal();
         syncBuzzerDocToFirestore();
         renderFull();
-        showToast(`🎵 MP3 ${added}곡이 추가되었습니다!`, 'success');
+        showToast(`📁 MP3 파일 ${added}곡이 추가되었습니다!`, 'success');
       }
     }
 
     // =========================================================================
-    // 9-B. 2000s Idol Portrait-Only Fast Loader (EN/KO Wikipedia + Text-Image Filter)
+    // 9-B. Recent 10-Year Idol Portrait Loader (Batch EN/KO Wiki + Commons Fallback!)
     // =========================================================================
     function isLikelyNonPortraitIdolUrl(url) {
       if (!url) return true;
       const lower = String(url).toLowerCase();
-      return /(\.svg($|\?)|logo|wordmark|signature|autograph|album|single_cover|cover|poster|flag|symbol|icon|discography|group_photo)/i.test(lower);
+      return /(\.svg($|\?)|logo|wordmark|signature|autograph|album|single_cover|cover|poster|flag|symbol|icon|discography|group_photo|banner)/i.test(lower);
     }
 
-    async function fetchWikiPortraitByLang(lang, wikiTitle) {
-      if (!wikiTitle) return '';
+    // 공식 MediaWiki API로 최대 15명씩 공식 썸네일 URL 한 번에 조회 (임의 px 치환 없이 100% 유효한 URL!)
+    async function fetchWikiBatchThumbnails(lang, items, titleField) {
+      const valid = items.filter((it) => it && it[titleField]);
+      if (!valid.length) return {};
+      const titleMap = {};
+      const titlesParam = valid.map((it) => {
+        const clean = String(it[titleField]).replace(/_/g, ' ').trim();
+        titleMap[clean.toLowerCase()] = it.id;
+        return clean;
+      }).join('|');
+
       try {
         const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 3500);
-        const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wikiTitle)}`, { signal: ctrl.signal });
+        const tid = setTimeout(() => ctrl.abort(), 5500);
+        const apiUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(titlesParam)}&prop=pageimages&piprop=thumbnail&pithumbsize=500&redirects=1&format=json&origin=*`;
+        const res = await fetch(apiUrl, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (!res.ok) return {};
+        const data = await res.json();
+
+        // normalized / redirects 매핑 추적
+        const aliasToOrig = {};
+        for (const n of (data?.query?.normalized || [])) {
+          aliasToOrig[String(n.to).toLowerCase()] = String(n.from).toLowerCase();
+        }
+        for (const r of (data?.query?.redirects || [])) {
+          const fromLow = String(r.from).toLowerCase();
+          aliasToOrig[String(r.to).toLowerCase()] = aliasToOrig[fromLow] || fromLow;
+        }
+
+        const out = {};
+        for (const page of Object.values(data?.query?.pages || {})) {
+          const src = page?.thumbnail?.source || '';
+          if (!src || isLikelyNonPortraitIdolUrl(src)) continue;
+          const pTitleLow = String(page.title || '').toLowerCase();
+          const origKey = aliasToOrig[pTitleLow] || pTitleLow;
+          const itemId = titleMap[origKey] || titleMap[pTitleLow];
+          if (itemId) out[itemId] = src;
+        }
+        return out;
+      } catch (_) {
+        return {};
+      }
+    }
+
+    // 3단계 폴백: Wikimedia Commons에서 직접 고화질 인물 사진 검색
+    async function fetchCommonsIdolPortrait(searchText) {
+      if (!searchText) return '';
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 4500);
+        const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(searchText)}&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=500&format=json&origin=*`;
+        const res = await fetch(apiUrl, { signal: ctrl.signal });
         clearTimeout(tid);
         if (!res.ok) return '';
         const data = await res.json();
-        const url = data?.thumbnail?.source || data?.originalimage?.source || '';
-        const upgraded = url ? url.replace(/\/\d+px-/, '/640px-') : '';
-        if (upgraded && !isLikelyNonPortraitIdolUrl(upgraded)) return upgraded;
+        const pages = Object.values(data?.query?.pages || {});
+        for (const p of pages) {
+          const info = p?.imageinfo?.[0];
+          const url = info?.thumburl || info?.url || '';
+          if (url && /\.(jpe?g|png|webp)(\?|$)/i.test(url) && !isLikelyNonPortraitIdolUrl(url)) {
+            return url;
+          }
+        }
       } catch (_) {}
       return '';
     }
 
-    async function resolveSingleIdolPortrait(item) {
-      if (!item || item.imageUrl) return item?.imageUrl || '';
+    async function resolveSingleIdolPortrait(item, forceCommonsOnly = false) {
+      if (!item) return '';
+      if (!forceCommonsOnly && item.imageUrl) return item.imageUrl;
       let url = '';
-      if (item.wikiEn) url = await fetchWikiPortraitByLang('en', item.wikiEn);
-      if (!url && item.wikiKo) url = await fetchWikiPortraitByLang('ko', item.wikiKo);
+      if (!forceCommonsOnly && item.wikiEn) {
+        const enMap = await fetchWikiBatchThumbnails('en', [item], 'wikiEn');
+        url = enMap[item.id] || '';
+      }
+      if (!forceCommonsOnly && !url && item.wikiKo) {
+        const koMap = await fetchWikiBatchThumbnails('ko', [item], 'wikiKo');
+        url = koMap[item.id] || '';
+      }
+      if (!url) {
+        url = await fetchCommonsIdolPortrait(item.commonsQ || item.name);
+      }
       if (url) {
         item.imageUrl = url;
         await idbPut('idols', item);
@@ -1697,23 +1747,63 @@
     async function prefetchIdolImagesInBackground() {
       const missing = state.idolItems.filter((it) => !it.imageUrl);
       if (!missing.length) return;
-      const chunkSize = 6;
-      for (let i = 0; i < missing.length; i += chunkSize) {
-        const chunk = missing.slice(i, i + chunkSize);
+
+      // 1단계: 영문 위키 15명씩 배치 초고속 조회
+      for (let i = 0; i < missing.length; i += 15) {
+        const chunk = missing.slice(i, i + 15);
+        const enMap = await fetchWikiBatchThumbnails('en', chunk, 'wikiEn');
+        for (const it of chunk) {
+          if (enMap[it.id]) {
+            it.imageUrl = enMap[it.id];
+            await idbPut('idols', it);
+            if (state.currentIdolId === it.id && state.view === 'idol_quiz') renderFull();
+          }
+        }
+      }
+
+      // 2단계: 영문 위키에 없는 아이돌만 한글 위키 15명씩 배치 조회
+      const stillMissing1 = state.idolItems.filter((it) => !it.imageUrl);
+      for (let i = 0; i < stillMissing1.length; i += 15) {
+        const chunk = stillMissing1.slice(i, i + 15);
+        const koMap = await fetchWikiBatchThumbnails('ko', chunk, 'wikiKo');
+        for (const it of chunk) {
+          if (koMap[it.id]) {
+            it.imageUrl = koMap[it.id];
+            await idbPut('idols', it);
+            if (state.currentIdolId === it.id && state.view === 'idol_quiz') renderFull();
+          }
+        }
+      }
+
+      // 3단계: 그래도 없는 최신 아이돌만 Wikimedia Commons에서 병렬 검색
+      const stillMissing2 = state.idolItems.filter((it) => !it.imageUrl);
+      for (let i = 0; i < stillMissing2.length; i += 4) {
+        const chunk = stillMissing2.slice(i, i + 4);
         await Promise.all(chunk.map(async (it) => {
-          const url = await resolveSingleIdolPortrait(it);
-          if (url && state.currentIdolId === it.id && state.view === 'idol_quiz') {
-            renderFull();
+          const url = await fetchCommonsIdolPortrait(it.commonsQ || it.name);
+          if (url) {
+            it.imageUrl = url;
+            await idbPut('idols', it);
+            if (state.currentIdolId === it.id && state.view === 'idol_quiz') renderFull();
           }
         }));
       }
+
       if (state.view === 'idol_quiz') renderFull();
     }
 
     async function sanitizeCachedIdolItems() {
+      // 구버전(2000년대 아이돌) 프리셋이 캐시에 남아 있으면 자동으로 최근 10년(2016~2026) 아이돌 30명으로 업그레이드!
+      const presetItems = state.idolItems.filter((it) => it.isPreset);
+      const hasOldPool = presetItems.length > 0 && presetItems.some((it) => it.poolVersion !== IDOL_POOL_VERSION);
+      if (hasOldPool) {
+        await loadCuratedIdolPreset(false);
+        return;
+      }
+
       let cleaned = false;
       for (const item of state.idolItems) {
-        if (item.isPreset && item.imageUrl && isLikelyNonPortraitIdolUrl(item.imageUrl)) {
+        if (item.isPreset && item.imageUrl && (isLikelyNonPortraitIdolUrl(item.imageUrl) || /\/640px-/i.test(item.imageUrl))) {
           item.imageUrl = '';
           await idbPut('idols', item);
           cleaned = true;
@@ -1736,7 +1826,7 @@
 
     function getRemainingIdolPoolCount() {
       const used = getUsedIdolKeysSet();
-      return CURATED_2000S_IDOL_POOL.filter((it) => !used.has(`${it.name}_${it.group}`)).length;
+      return CURATED_RECENT_IDOL_POOL.filter((it) => !used.has(`${it.name}_${it.group}`)).length;
     }
 
     async function loadCuratedIdolPreset(rotateNew30 = false) {
@@ -1746,7 +1836,7 @@
       try {
         let used = getUsedIdolKeysSet();
         if (getRemainingIdolPoolCount() < 30) used = new Set();
-        const avail = shuffleArray(CURATED_2000S_IDOL_POOL.filter((it) => !used.has(`${it.name}_${it.group}`)));
+        const avail = shuffleArray(CURATED_RECENT_IDOL_POOL.filter((it) => !used.has(`${it.name}_${it.group}`)));
         const picked = avail.slice(0, 30);
         picked.forEach((it) => used.add(`${it.name}_${it.group}`));
         saveUsedIdolKeysSet(used);
@@ -1758,10 +1848,12 @@
         const newDocs = picked.map((item, idx) => ({
           id: `preset_idol_${Date.now()}_${idx}`,
           isPreset: true,
+          poolVersion: IDOL_POOL_VERSION,
           name: item.name,
           group: item.group,
           wikiEn: item.wikiEn,
           wikiKo: item.wikiKo,
+          commonsQ: item.commonsQ || item.name,
           imageUrl: '',
           createdAt: Date.now() + idx,
         }));
@@ -1776,11 +1868,22 @@
           state.matchQuestionCount = 1;
           resetBuzzerForNewQuestion(true);
         }
-        if (state.idolItems[0]) await resolveSingleIdolPortrait(state.idolItems[0]);
+        // 첫 5명 먼저 즉시 배치 로드 → 첫 화면 사진 바로 표시!
+        const firstBatch = state.idolItems.slice(0, 5);
+        const firstMap = await fetchWikiBatchThumbnails('en', firstBatch, 'wikiEn');
+        for (const it of firstBatch) {
+          if (firstMap[it.id]) {
+            it.imageUrl = firstMap[it.id];
+            await idbPut('idols', it);
+          }
+        }
+        if (state.idolItems[0] && !state.idolItems[0].imageUrl) {
+          await resolveSingleIdolPortrait(state.idolItems[0]);
+        }
         prefetchIdolImagesInBackground();
-        showToast(`🌟 2000년대 아이돌 30명을 불러왔습니다! (남은 풀 ${getRemainingIdolPoolCount()}명)`, 'success');
+        showToast(`🌟 최근 10년(2016~2026) 데뷔 아이돌 30명을 불러왔습니다! (남은 풀 ${getRemainingIdolPoolCount()}명)`, 'success');
       } catch (err) {
-        console.warn('2000년대 아이돌 30명 로드 오류:', err);
+        console.warn('최근 10년 아이돌 30명 로드 오류:', err);
         showToast('아이돌 문제를 불러오는 중 오류가 발생했습니다.', 'error');
       } finally {
         state.isLoadingIdolPreset = false;
@@ -1833,7 +1936,7 @@
           id: `custom_idol_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           isPreset: false,
           name: parts[0] || cleanName,
-          group: parts[1] || '2000년대 아이돌',
+          group: parts[1] || '최근 10년 아이돌',
           imageUrl: dataUrl,
           createdAt: Date.now(),
         };
@@ -2253,7 +2356,7 @@
                         </button>
                       ` : (isIdol ? `
                         <button onclick="window.__custom.enterIdolQuiz(${picked.idx})" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideB via-cyan-400 to-emerald hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-b transition">
-                          🌟 2000년대 아이돌 맞히기 바로 시작! →
+                          🌟 최근 10년 아이돌 맞히기 바로 시작! →
                         </button>
                       ` : (isAnime ? `
                         <button onclick="window.__custom.enterAnimeQuiz(${picked.idx})" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideB hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-gold transition">
@@ -2471,7 +2574,7 @@
       `;
     }
 
-    // GAME #2: 🌟 2000년대 아이돌 얼굴 보고 이름 맞히기 (7점 내기 · 순수 얼굴 사진만 노출!)
+    // GAME #2: 🌟 최근 10년(2016~2026) 아이돌 얼굴 보고 이름 맞히기 (7점 내기 · 순수 얼굴 사진만 노출!)
     function renderIdolQuizView() {
       const cur = getCurrentIdol();
       const remPool = getRemainingIdolPoolCount();
@@ -2484,7 +2587,7 @@
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-sideB/45 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2.5 py-0.5 rounded-lg bg-sideB/20 border border-sideB/60 text-sideB text-[11px] font-black">GAME #2</span>
-              <h1 class="text-base sm:text-lg font-black text-white">🌟 2000년대 아이돌 얼굴 보고 이름 맞히기</h1>
+              <h1 class="text-base sm:text-lg font-black text-white">🌟 최근 10년(2016~2026) 아이돌 얼굴 맞히기</h1>
               <span class="px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold text-[11px] font-black">문제 ${state.matchQuestionCount} / ${state.matchMaxQuestions} · 목표 ${state.matchTargetScore}점</span>
               <span class="px-2.5 py-0.5 rounded-full bg-sideB/15 border border-sideB/40 text-sideB text-[11px] font-black">보유 ${state.idolItems.length}명 (미출제 ${unplayedCount})</span>
             </div>
@@ -2504,7 +2607,7 @@
             <div class="lg:col-span-7 h-full min-h-0 neon-card rounded-3xl p-4 sm:p-5 border border-white/15 flex flex-col justify-between gap-3 overflow-hidden">
               <div class="shrink-0 flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
-                  <span class="px-3 py-1 rounded-full bg-sideB/20 text-sideB text-xs font-black">🌟 2000년대 아이돌</span>
+                  <span class="px-3 py-1 rounded-full bg-sideB/20 text-sideB text-xs font-black">🌟 2016~2026 데뷔 아이돌</span>
                   <span class="px-3 py-1 rounded-full bg-sideA/20 text-pink-200 text-xs font-black">❓ QUESTION ${state.matchQuestionCount} / ${state.matchMaxQuestions}</span>
                 </div>
                 <button onclick="window.__custom.nextRandomIdol()" class="px-5 py-2 rounded-xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-xs sm:text-sm shadow-lg transition">
@@ -2512,16 +2615,16 @@
                 </button>
               </div>
 
-              <!-- 중앙 순수 얼굴 사진 컨테이너 -->
+              <!-- 중앙 순수 얼굴 사진 컨테이너 (referrerpolicy="no-referrer" + 로드 실패 시 자동 재검색!) -->
               <div class="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
                 <div class="relative h-full max-h-[52vh] w-full max-w-2xl rounded-2xl bg-slate-950/90 border border-white/15 flex items-center justify-center overflow-hidden p-2">
                   ${cur?.imageUrl ? `
-                    <img src="${escapeHtml(cur.imageUrl)}" alt="2000년대 아이돌 얼굴"
+                    <img src="${escapeHtml(cur.imageUrl)}" referrerpolicy="no-referrer" alt="아이돌 얼굴"
                       class="max-h-full max-w-full object-contain rounded-xl shadow-2xl"
-                      onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+                      onerror="window.__custom.onIdolImgError('${cur.id}', this)" />
                     <div class="hidden flex-col items-center justify-center gap-2 text-slate-400">
-                      <span class="text-4xl">🖼️</span>
-                      <span class="text-xs font-bold">이미지를 불러올 수 없습니다. [다음 랜덤 문제]를 눌러주세요.</span>
+                      <span class="text-4xl animate-pulse">🔄</span>
+                      <span class="text-xs font-bold">다른 얼굴 사진을 자동으로 찾는 중...</span>
                     </div>
                   ` : `
                     <div class="flex flex-col items-center justify-center gap-2 text-slate-300">
@@ -2681,7 +2784,7 @@
       const activeGameLabel = state.phoneActiveGame === 'song_quiz'
         ? '🎵 노래 1~2초 맞히기'
         : (state.phoneActiveGame === 'idol_quiz'
-            ? '🌟 2000년대 아이돌 맞히기'
+            ? '🌟 최근 10년 아이돌 맞히기'
             : (state.phoneActiveGame === 'anime_quiz' ? '📺 애니메이션 맞히기' : '🎴 게임판 선택 대기 중'));
 
       // 이름 미선택 참가자 (단독 부저 QR 스캔 시 · 방장 리모컨 모드면 건너뜀)
@@ -3437,7 +3540,7 @@
           title: pick.title,
           year: pick.year,
           previewUrl: pick.previewUrl,
-          artworkUrl: pick.artworkUrl,
+          artworkUrl: pick.artworkUrl || '',
           createdAt: Date.now(),
         };
         await idbPut('songs', docItem);
@@ -3447,11 +3550,25 @@
         sfx.reveal();
         renderSongListModalBody();
         renderFull();
-        showToast(`🎵 [${pick.artist} - ${pick.title}] 추가 완료!`, 'success');
+        showToast(`🎵 [${pick.artist} - ${pick.title}] 곡이 추가되었습니다!`, 'success');
       },
 
-      // Idol Quiz Controls (Game #2 · 2000s Idol Face Quiz · 7 Points)
+      // Idol Quiz Controls (Game #2 · Recent 10-Year Idol Face Quiz · 7 Points)
       nextRandomIdol: pickNextRandomIdol,
+      onIdolImgError: async (id, imgEl) => {
+        if (imgEl) {
+          imgEl.style.display = 'none';
+          if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'flex';
+        }
+        const item = state.idolItems.find((x) => x.id === id);
+        if (!item || item._retriedCommons) return;
+        item._retriedCommons = true;
+        item.imageUrl = '';
+        const newUrl = await resolveSingleIdolPortrait(item, true);
+        if (newUrl && state.currentIdolId === id) {
+          renderFull();
+        }
+      },
       revealIdolHint: () => { state.idolHintRevealed = true; sfx.pop(); renderFull(); },
       revealIdolAnswer: () => { state.idolAnswerRevealed = true; sfx.reveal(); renderFull(); },
       toggleIdolMask: () => { state.idolMaskText = !state.idolMaskText; sfx.pop(); renderFull(); },
@@ -3488,7 +3605,7 @@
             .filter((p) => p.thumbnail?.source && !isLikelyNonPortraitIdolUrl(p.thumbnail.source))
             .map((p) => ({
               name: String(p.title || q).replace(/\s*\([^)]*\)\s*/g, ''),
-              group: p.description || '2000년대 아이돌',
+              group: p.description || '최근 10년 아이돌',
               imageUrl: p.thumbnail.source,
             }));
         } catch (_) {
