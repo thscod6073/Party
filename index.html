@@ -1804,7 +1804,13 @@
         window.location.href = `game5.html?room=${encodeURIComponent(state.roomCode)}&role=player&pid=${encodeURIComponent(state.playerId || '')}`;
         return;
       }
-
+      
+      // [미니게임판 부저 자동 연동] 방장이 노래/애니 맞히기를 열면 QR 재스캔 없이 참가자 폰에 부저 자동 오픈!
+      if (state.role === 'player' && newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
+        const myName = state.players[state.playerId]?.name || '';
+        window.location.href = `custom.html?mode=buzzer&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${encodeURIComponent(state.playerId || '')}&name=${encodeURIComponent(myName)}`;
+        return;
+      }
       renderFull();
       updateOpenModals();
 
