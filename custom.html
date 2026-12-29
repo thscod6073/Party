@@ -168,14 +168,14 @@
 
   <script type="module">
     // =========================================================================
-    // 1. Firebase Modular SDK v11 (기존 파티 허브 방 참가자 이름 자동 연동)
+    // 1. Firebase Modular SDK v11 (기존 파티 방 참가자 목록 연동)
     // =========================================================================
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import {
       getFirestore,
       doc,
-      getDoc,
       collection,
+      getDoc,
       getDocs
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -192,16 +192,17 @@
     try {
       const app = initializeApp(firebaseConfig);
       db = getFirestore(app);
-    } catch (err) {
-      console.warn('Firebase 초기화 실패 - 단독 모드로 동작:', err);
+    } catch (_) {
+      db = null;
     }
 
     // =========================================================================
-    // 2. Constants & 2010~2019년(2010년대) 대한민국 국민 히트곡 30선
+    // 2. Constants & 2010~2019년(2010년대) 대한민국 국민 히트곡 120곡 풀 (4세트)
     // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const LS_CARD_NAMES = 'party2026_custom_card_names_v1';
     const LS_TIEBREAK_GAMES = 'party2026_g5_tiebreak_games_v1';
+    const LS_USED_CURATED_KEYS = 'party2026_used_curated_2010s_v1';
 
     const CARD_COLORS = [
       '#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7',
@@ -223,48 +224,147 @@
       { title: '순위 결정전 게임 10' },
     ];
 
-    // 2010년 ~ 2019년 각 연도별 대표 국민 대중 히트곡 3곡씩 총 30선
-    const CURATED_2010S_SONGS = [
-      // 2010
-      { key: '2010s_01', year: '2010', title: '미쓰에이 (miss A) - Bad Girl Good Girl', query: 'miss A Bad Girl Good Girl', fallback: 'Bad Girl Good Girl miss A' },
-      { key: '2010s_02', year: '2010', title: '아이유 (IU) - 좋은 날', query: '아이유 좋은 날', fallback: 'IU Good Day' },
-      { key: '2010s_03', year: '2010', title: '씨엔블루 (CNBLUE) - 외톨이야', query: '씨엔블루 외톨이야', fallback: 'CNBLUE Alone' },
-      // 2011
-      { key: '2010s_04', year: '2011', title: '티아라 (T-ARA) - Roly-Poly', query: '티아라 Roly-Poly', fallback: 'T-ARA Roly-Poly' },
-      { key: '2010s_05', year: '2011', title: '2NE1 - 내가 제일 잘 나가', query: '2NE1 내가 제일 잘 나가', fallback: '2NE1 I Am The Best' },
-      { key: '2010s_06', year: '2011', title: '아이유 (IU) - 너랑 나', query: '아이유 너랑 나', fallback: 'IU You and I' },
-      // 2012
-      { key: '2010s_07', year: '2012', title: '싸이 (PSY) - 강남스타일', query: '싸이 강남스타일', fallback: 'PSY Gangnam Style' },
-      { key: '2010s_08', year: '2012', title: '버스커 버스커 - 벚꽃 엔딩', query: '버스커 버스커 벚꽃 엔딩', fallback: 'Busker Busker Cherry Blossom Ending' },
-      { key: '2010s_09', year: '2012', title: '빅뱅 (BIGBANG) - FANTASTIC BABY', query: '빅뱅 FANTASTIC BABY', fallback: 'BIGBANG FANTASTIC BABY' },
-      // 2013
-      { key: '2010s_10', year: '2013', title: '엑소 (EXO) - 으르렁 (Growl)', query: 'EXO 으르렁', fallback: 'EXO Growl' },
-      { key: '2010s_11', year: '2013', title: '크레용팝 - 빠빠빠', query: '크레용팝 빠빠빠', fallback: 'Crayon Pop Bar Bar Bar' },
-      { key: '2010s_12', year: '2013', title: '에이핑크 (Apink) - NoNoNo', query: '에이핑크 NoNoNo', fallback: 'Apink NoNoNo' },
-      // 2014
-      { key: '2010s_13', year: '2014', title: '소유 X 정기고 - 썸 (Some)', query: '소유 정기고 썸', fallback: 'Soyou Junggigo Some' },
-      { key: '2010s_14', year: '2014', title: '태양 (TAEYANG) - 눈, 코, 입', query: '태양 눈 코 입', fallback: 'TAEYANG Eyes Nose Lips' },
-      { key: '2010s_15', year: '2014', title: 'EXID - 위아래', query: 'EXID 위아래', fallback: 'EXID Up and Down' },
-      // 2015
-      { key: '2010s_16', year: '2015', title: '빅뱅 (BIGBANG) - 뱅뱅뱅 (BANG BANG BANG)', query: '빅뱅 뱅뱅뱅', fallback: 'BIGBANG BANG BANG BANG' },
-      { key: '2010s_17', year: '2015', title: '여자친구 (GFRIEND) - 오늘부터 우리는', query: '여자친구 오늘부터 우리는', fallback: 'GFRIEND Me Gustas Tu' },
-      { key: '2010s_18', year: '2015', title: '아이콘 (iKON) - 취향저격', query: '아이콘 취향저격', fallback: 'iKON My Type' },
-      // 2016
-      { key: '2010s_19', year: '2016', title: '트와이스 (TWICE) - CHEER UP', query: '트와이스 CHEER UP', fallback: 'TWICE CHEER UP' },
-      { key: '2010s_20', year: '2016', title: '트와이스 (TWICE) - TT', query: '트와이스 TT', fallback: 'TWICE TT' },
-      { key: '2010s_21', year: '2016', title: '볼빨간사춘기 - 우주를 줄게', query: '볼빨간사춘기 우주를 줄게', fallback: 'BOL4 Galaxy' },
-      // 2017
-      { key: '2010s_22', year: '2017', title: '에일리 (Ailee) - 첫눈처럼 너에게 가겠다', query: '에일리 첫눈처럼 너에게 가겠다', fallback: 'Ailee I Will Go to You Like the First Snow' },
-      { key: '2010s_23', year: '2017', title: '레드벨벳 (Red Velvet) - 빨간 맛', query: '레드벨벳 빨간 맛', fallback: 'Red Velvet Red Flavor' },
-      { key: '2010s_24', year: '2017', title: '윤종신 - 좋니', query: '윤종신 좋니', fallback: 'Yoon Jong Shin Like It' },
-      // 2018
-      { key: '2010s_25', year: '2018', title: '아이콘 (iKON) - 사랑을 했다', query: '아이콘 사랑을 했다', fallback: 'iKON Love Scenario' },
-      { key: '2010s_26', year: '2018', title: '블랙핑크 (BLACKPINK) - 뚜두뚜두', query: '블랙핑크 뚜두뚜두', fallback: 'BLACKPINK DDU-DU DDU-DU' },
-      { key: '2010s_27', year: '2018', title: '모모랜드 (MOMOLAND) - 뿜뿜', query: '모모랜드 뿜뿜', fallback: 'MOMOLAND BBoom BBoom' },
-      // 2019
-      { key: '2010s_28', year: '2019', title: '방탄소년단 (BTS) - 작은 것들을 위한 시', query: '방탄소년단 작은 것들을 위한 시', fallback: 'BTS Boy With Luv' },
-      { key: '2010s_29', year: '2019', title: '장범준 - 흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야', query: '장범준 흔들리는 꽃들 속에서', fallback: 'Jang Beom June Your Shampoo Scent in the Flowers' },
-      { key: '2010s_30', year: '2019', title: '악뮤 (AKMU) - 어떻게 이별까지 사랑하겠어, 널 사랑하는 거지', query: '악뮤 어떻게 이별까지 사랑하겠어', fallback: 'AKMU How can I love the heartbreak' },
+    // 2010년 ~ 2019년 각 연도별 대표 국민 대중 히트곡 12곡씩 총 120곡 (30곡씩 4세트 분량!)
+    const CURATED_2010S_POOL = [
+      // ==================== 2010 (12곡) ====================
+      { key: '2010s_001', year: '2010', title: '미쓰에이 (miss A) - Bad Girl Good Girl', query: 'miss A Bad Girl Good Girl', fallback: 'Bad Girl Good Girl miss A' },
+      { key: '2010s_002', year: '2010', title: '아이유 (IU) - 좋은 날', query: '아이유 좋은 날', fallback: 'IU Good Day' },
+      { key: '2010s_003', year: '2010', title: '씨엔블루 (CNBLUE) - 외톨이야', query: '씨엔블루 외톨이야', fallback: 'CNBLUE Alone' },
+      { key: '2010s_004', year: '2010', title: '소녀시대 - Oh!', query: '소녀시대 Oh!', fallback: 'Girls Generation Oh!' },
+      { key: '2010s_005', year: '2010', title: '2AM - 죽어도 못 보내', query: '2AM 죽어도 못 보내', fallback: '2AM Cant Let You Go Even If I Die' },
+      { key: '2010s_006', year: '2010', title: '카라 (KARA) - 루팡 (Lupin)', query: '카라 루팡', fallback: 'KARA Lupin' },
+      { key: '2010s_007', year: '2010', title: '2NE1 - Go Away', query: '2NE1 Go Away', fallback: '2NE1 Go Away' },
+      { key: '2010s_008', year: '2010', title: '티아라 (T-ARA) - 너 때문에 미쳐', query: '티아라 너 때문에 미쳐', fallback: 'T-ARA I Go Crazy Because of You' },
+      { key: '2010s_009', year: '2010', title: '샤이니 (SHINee) - Lucifer', query: '샤이니 Lucifer', fallback: 'SHINee Lucifer' },
+      { key: '2010s_010', year: '2010', title: '아이유 & 임슬옹 - 잔소리', query: '아이유 잔소리', fallback: 'IU Nagging' },
+      { key: '2010s_011', year: '2010', title: '옴므 (Homme) - 밥만 잘 먹더라', query: '옴므 밥만 잘 먹더라', fallback: 'Homme I Was Able To Eat Well' },
+      { key: '2010s_012', year: '2010', title: '시크릿 (Secret) - Magic', query: '시크릿 Magic', fallback: 'Secret Magic' },
+
+      // ==================== 2011 (12곡) ====================
+      { key: '2010s_013', year: '2011', title: '티아라 (T-ARA) - Roly-Poly', query: '티아라 Roly-Poly', fallback: 'T-ARA Roly-Poly' },
+      { key: '2010s_014', year: '2011', title: '2NE1 - 내가 제일 잘 나가', query: '2NE1 내가 제일 잘 나가', fallback: '2NE1 I Am The Best' },
+      { key: '2010s_015', year: '2011', title: '아이유 (IU) - 너랑 나', query: '아이유 너랑 나', fallback: 'IU You and I' },
+      { key: '2010s_016', year: '2011', title: '소녀시대 - The Boys', query: '소녀시대 The Boys', fallback: 'Girls Generation The Boys' },
+      { key: '2010s_017', year: '2011', title: '빅뱅 (BIGBANG) - TONIGHT', query: '빅뱅 TONIGHT', fallback: 'BIGBANG TONIGHT' },
+      { key: '2010s_018', year: '2011', title: '비스트 (BEAST) - Fiction', query: '비스트 Fiction', fallback: 'BEAST Fiction' },
+      { key: '2010s_019', year: '2011', title: '씨스타 (SISTAR) - So Cool', query: '씨스타 So Cool', fallback: 'SISTAR So Cool' },
+      { key: '2010s_020', year: '2011', title: '트러블메이커 - Trouble Maker', query: '트러블메이커 Trouble Maker', fallback: 'Trouble Maker' },
+      { key: '2010s_021', year: '2011', title: '시크릿 (Secret) - 별빛달빛', query: '시크릿 별빛달빛', fallback: 'Secret Starlight Moonlight' },
+      { key: '2010s_022', year: '2011', title: '포미닛 (4MINUTE) - 거울아 거울아', query: '포미닛 거울아 거울아', fallback: '4MINUTE Mirror Mirror' },
+      { key: '2010s_023', year: '2011', title: '허각 - Hello', query: '허각 Hello', fallback: 'Huh Gak Hello' },
+      { key: '2010s_024', year: '2011', title: '다비치 (DAVICHI) - 안녕이라고 말하지마', query: '다비치 안녕이라고 말하지마', fallback: 'DAVICHI Dont Say Goodbye' },
+
+      // ==================== 2012 (12곡) ====================
+      { key: '2010s_025', year: '2012', title: '싸이 (PSY) - 강남스타일', query: '싸이 강남스타일', fallback: 'PSY Gangnam Style' },
+      { key: '2010s_026', year: '2012', title: '버스커 버스커 - 벚꽃 엔딩', query: '버스커 버스커 벚꽃 엔딩', fallback: 'Busker Busker Cherry Blossom Ending' },
+      { key: '2010s_027', year: '2012', title: '빅뱅 (BIGBANG) - FANTASTIC BABY', query: '빅뱅 FANTASTIC BABY', fallback: 'BIGBANG FANTASTIC BABY' },
+      { key: '2010s_028', year: '2012', title: '씨스타 (SISTAR) - 나혼자 (Alone)', query: '씨스타 나혼자', fallback: 'SISTAR Alone' },
+      { key: '2010s_029', year: '2012', title: '씨스타 (SISTAR) - Loving U', query: '씨스타 Loving U', fallback: 'SISTAR Loving U' },
+      { key: '2010s_030', year: '2012', title: '티아라 (T-ARA) - Lovey-Dovey', query: '티아라 Lovey-Dovey', fallback: 'T-ARA Lovey-Dovey' },
+      { key: '2010s_031', year: '2012', title: '에일리 (Ailee) - 보여줄게', query: '에일리 보여줄게', fallback: 'Ailee I Will Show You' },
+      { key: '2010s_032', year: '2012', title: '2NE1 - I Love You', query: '2NE1 I Love You', fallback: '2NE1 I Love You' },
+      { key: '2010s_033', year: '2012', title: '이하이 (LeeHi) - 1,2,3,4', query: '이하이 1 2 3 4', fallback: 'LeeHi 1 2 3 4' },
+      { key: '2010s_034', year: '2012', title: '프라이머리 - 씨스루', query: '프라이머리 씨스루', fallback: 'Primary See Through' },
+      { key: '2010s_035', year: '2012', title: '버스커 버스커 - 여수 밤바다', query: '버스커 버스커 여수 밤바다', fallback: 'Busker Busker Yeosu Night Sea' },
+      { key: '2010s_036', year: '2012', title: '빅뱅 (BIGBANG) - BLUE', query: '빅뱅 BLUE', fallback: 'BIGBANG BLUE' },
+
+      // ==================== 2013 (12곡) ====================
+      { key: '2010s_037', year: '2013', title: '엑소 (EXO) - 으르렁 (Growl)', query: 'EXO 으르렁', fallback: 'EXO Growl' },
+      { key: '2010s_038', year: '2013', title: '크레용팝 - 빠빠빠', query: '크레용팝 빠빠빠', fallback: 'Crayon Pop Bar Bar Bar' },
+      { key: '2010s_039', year: '2013', title: '에이핑크 (Apink) - NoNoNo', query: '에이핑크 NoNoNo', fallback: 'Apink NoNoNo' },
+      { key: '2010s_040', year: '2013', title: '소녀시대 - I GOT A BOY', query: '소녀시대 I GOT A BOY', fallback: 'Girls Generation I GOT A BOY' },
+      { key: '2010s_041', year: '2013', title: '씨스타 (SISTAR) - Give It To Me', query: '씨스타 Give It To Me', fallback: 'SISTAR Give It To Me' },
+      { key: '2010s_042', year: '2013', title: '포미닛 (4MINUTE) - 이름이 뭐예요?', query: '포미닛 이름이 뭐예요', fallback: '4MINUTE Whats Your Name' },
+      { key: '2010s_043', year: '2013', title: '프라이머리 - 자니', query: '프라이머리 자니', fallback: 'Primary Johnny' },
+      { key: '2010s_044', year: '2013', title: '다이나믹 듀오 - BAAAM', query: '다이나믹 듀오 BAAAM', fallback: 'Dynamic Duo BAAAM' },
+      { key: '2010s_045', year: '2013', title: '윤미래 - Touch Love', query: '윤미래 Touch Love', fallback: 'Yoon Mirae Touch Love' },
+      { key: '2010s_046', year: '2013', title: '다비치 (DAVICHI) - 거북이', query: '다비치 거북이', fallback: 'DAVICHI Turtle' },
+      { key: '2010s_047', year: '2013', title: '로이킴 - 봄봄봄', query: '로이킴 봄봄봄', fallback: 'Roy Kim Bom Bom Bom' },
+      { key: '2010s_048', year: '2013', title: '걸스데이 (Girls Day) - 기대해', query: '걸스데이 기대해', fallback: 'Girls Day Expectation' },
+
+      // ==================== 2014 (12곡) ====================
+      { key: '2010s_049', year: '2014', title: '소유 X 정기고 - 썸 (Some)', query: '소유 정기고 썸', fallback: 'Soyou Junggigo Some' },
+      { key: '2010s_050', year: '2014', title: '태양 (TAEYANG) - 눈, 코, 입', query: '태양 눈 코 입', fallback: 'TAEYANG Eyes Nose Lips' },
+      { key: '2010s_051', year: '2014', title: 'EXID - 위아래', query: 'EXID 위아래', fallback: 'EXID Up and Down' },
+      { key: '2010s_052', year: '2014', title: '걸스데이 (Girls Day) - Something', query: '걸스데이 Something', fallback: 'Girls Day Something' },
+      { key: '2010s_053', year: '2014', title: '에이핑크 (Apink) - Mr. Chu', query: '에이핑크 Mr. Chu', fallback: 'Apink Mr. Chu' },
+      { key: '2010s_054', year: '2014', title: '악뮤 (AKMU) - 200%', query: '악동뮤지션 200%', fallback: 'AKMU 200%' },
+      { key: '2010s_055', year: '2014', title: '아이유 (IU) - 금요일에 만나요', query: '아이유 금요일에 만나요', fallback: 'IU Friday' },
+      { key: '2010s_056', year: '2014', title: '박효신 - 야생화', query: '박효신 야생화', fallback: 'Park Hyo Shin Wild Flower' },
+      { key: '2010s_057', year: '2014', title: '산이 & 레이나 - 한여름밤의 꿀', query: '산이 레이나 한여름밤의 꿀', fallback: 'San E Raina A Midsummer Nights Sweetness' },
+      { key: '2010s_058', year: '2014', title: 'AOA - 짧은 치마', query: 'AOA 짧은 치마', fallback: 'AOA Miniskirt' },
+      { key: '2010s_059', year: '2014', title: '위너 (WINNER) - 공허해', query: '위너 공허해', fallback: 'WINNER Empty' },
+      { key: '2010s_060', year: '2014', title: '하이포 & 아이유 - 봄 사랑 벚꽃 말고', query: '아이유 봄 사랑 벚꽃 말고', fallback: 'HIGH4 IU Not Spring Love or Cherry Blossoms' },
+
+      // ==================== 2015 (12곡) ====================
+      { key: '2010s_061', year: '2015', title: '빅뱅 (BIGBANG) - 뱅뱅뱅 (BANG BANG BANG)', query: '빅뱅 뱅뱅뱅', fallback: 'BIGBANG BANG BANG BANG' },
+      { key: '2010s_062', year: '2015', title: '여자친구 (GFRIEND) - 오늘부터 우리는', query: '여자친구 오늘부터 우리는', fallback: 'GFRIEND Me Gustas Tu' },
+      { key: '2010s_063', year: '2015', title: '아이콘 (iKON) - 취향저격', query: '아이콘 취향저격', fallback: 'iKON My Type' },
+      { key: '2010s_064', year: '2015', title: '빅뱅 (BIGBANG) - LOSER', query: '빅뱅 LOSER', fallback: 'BIGBANG LOSER' },
+      { key: '2010s_065', year: '2015', title: '레드벨벳 (Red Velvet) - Ice Cream Cake', query: '레드벨벳 Ice Cream Cake', fallback: 'Red Velvet Ice Cream Cake' },
+      { key: '2010s_066', year: '2015', title: 'AOA - 심쿵해 (Heart Attack)', query: 'AOA 심쿵해', fallback: 'AOA Heart Attack' },
+      { key: '2010s_067', year: '2015', title: '자이언티 (Zion.T) - 양화대교', query: '자이언티 양화대교', fallback: 'Zion.T Yanghwa BRDG' },
+      { key: '2010s_068', year: '2015', title: '혁오 (HYUKOH) - 위잉위잉', query: '혁오 위잉위잉', fallback: 'HYUKOH Wi Ing Wi Ing' },
+      { key: '2010s_069', year: '2015', title: '임창정 - 또 다시 사랑', query: '임창정 또 다시 사랑', fallback: 'Lim Chang Jung Love Again' },
+      { key: '2010s_070', year: '2015', title: '미쓰에이 (miss A) - 다른 남자 말고 너', query: '미쓰에이 다른 남자 말고 너', fallback: 'miss A Only You' },
+      { key: '2010s_071', year: '2015', title: '백아연 - 이럴거면 그러지말지', query: '백아연 이럴거면 그러지말지', fallback: 'Baek A Yeon Shouldnt Have' },
+      { key: '2010s_072', year: '2015', title: '지코 (ZICO) - Boys And Girls', query: '지코 Boys And Girls', fallback: 'ZICO Boys And Girls' },
+
+      // ==================== 2016 (12곡) ====================
+      { key: '2010s_073', year: '2016', title: '트와이스 (TWICE) - CHEER UP', query: '트와이스 CHEER UP', fallback: 'TWICE CHEER UP' },
+      { key: '2010s_074', year: '2016', title: '트와이스 (TWICE) - TT', query: '트와이스 TT', fallback: 'TWICE TT' },
+      { key: '2010s_075', year: '2016', title: '볼빨간사춘기 - 우주를 줄게', query: '볼빨간사춘기 우주를 줄게', fallback: 'BOL4 Galaxy' },
+      { key: '2010s_076', year: '2016', title: '여자친구 (GFRIEND) - 시간을 달려서', query: '여자친구 시간을 달려서', fallback: 'GFRIEND Rough' },
+      { key: '2010s_077', year: '2016', title: '마마무 (MAMAMOO) - 넌 is 뭔들', query: '마마무 넌 is 뭔들', fallback: 'MAMAMOO Youre the Best' },
+      { key: '2010s_078', year: '2016', title: '아이오아이 (I.O.I) - 너무너무너무', query: '아이오아이 너무너무너무', fallback: 'I.O.I Very Very Very' },
+      { key: '2010s_079', year: '2016', title: '블랙핑크 (BLACKPINK) - 휘파람', query: '블랙핑크 휘파람', fallback: 'BLACKPINK WHISTLE' },
+      { key: '2010s_080', year: '2016', title: '블랙핑크 (BLACKPINK) - 불장난', query: '블랙핑크 불장난', fallback: 'BLACKPINK PLAYING WITH FIRE' },
+      { key: '2010s_081', year: '2016', title: '한동근 - 이 소설의 끝을 다시 써보려 해', query: '한동근 이 소설의 끝을 다시 써보려 해', fallback: 'Han Dong Geun Making a new ending for this story' },
+      { key: '2010s_082', year: '2016', title: '엠씨더맥스 - 어디에도', query: '엠씨더맥스 어디에도', fallback: 'M.C the MAX No Matter Where' },
+      { key: '2010s_083', year: '2016', title: '어반자카파 - 널 사랑하지 않아', query: '어반자카파 널 사랑하지 않아', fallback: 'Urban Zakapa I Dont Love You' },
+      { key: '2010s_084', year: '2016', title: '레드벨벳 (Red Velvet) - 러시안 룰렛', query: '레드벨벳 러시안 룰렛', fallback: 'Red Velvet Russian Roulette' },
+
+      // ==================== 2017 (12곡) ====================
+      { key: '2010s_085', year: '2017', title: '에일리 (Ailee) - 첫눈처럼 너에게 가겠다', query: '에일리 첫눈처럼 너에게 가겠다', fallback: 'Ailee I Will Go to You Like the First Snow' },
+      { key: '2010s_086', year: '2017', title: '레드벨벳 (Red Velvet) - 빨간 맛', query: '레드벨벳 빨간 맛', fallback: 'Red Velvet Red Flavor' },
+      { key: '2010s_087', year: '2017', title: '윤종신 - 좋니', query: '윤종신 좋니', fallback: 'Yoon Jong Shin Like It' },
+      { key: '2010s_088', year: '2017', title: '아이유 (IU) - 밤편지', query: '아이유 밤편지', fallback: 'IU Through the Night' },
+      { key: '2010s_089', year: '2017', title: '아이유 (IU) - 팔레트 (Palette)', query: '아이유 팔레트', fallback: 'IU Palette' },
+      { key: '2010s_090', year: '2017', title: '위너 (WINNER) - REALLY REALLY', query: '위너 REALLY REALLY', fallback: 'WINNER REALLY REALLY' },
+      { key: '2010s_091', year: '2017', title: '헤이즈 (Heize) - 비도 오고 그래서', query: '헤이즈 비도 오고 그래서', fallback: 'Heize You Clouds Rain' },
+      { key: '2010s_092', year: '2017', title: '선미 (SUNMI) - 가시나', query: '선미 가시나', fallback: 'SUNMI Gashina' },
+      { key: '2010s_093', year: '2017', title: '방탄소년단 (BTS) - DNA', query: '방탄소년단 DNA', fallback: 'BTS DNA' },
+      { key: '2010s_094', year: '2017', title: '방탄소년단 (BTS) - 봄날', query: '방탄소년단 봄날', fallback: 'BTS Spring Day' },
+      { key: '2010s_095', year: '2017', title: '워너원 (Wanna One) - 에너제틱 (Energetic)', query: '워너원 에너제틱', fallback: 'Wanna One Energetic' },
+      { key: '2010s_096', year: '2017', title: '트와이스 (TWICE) - LIKEY', query: '트와이스 LIKEY', fallback: 'TWICE LIKEY' },
+
+      // ==================== 2018 (12곡) ====================
+      { key: '2010s_097', year: '2018', title: '아이콘 (iKON) - 사랑을 했다', query: '아이콘 사랑을 했다', fallback: 'iKON Love Scenario' },
+      { key: '2010s_098', year: '2018', title: '블랙핑크 (BLACKPINK) - 뚜두뚜두', query: '블랙핑크 뚜두뚜두', fallback: 'BLACKPINK DDU-DU DDU-DU' },
+      { key: '2010s_099', year: '2018', title: '모모랜드 (MOMOLAND) - 뿜뿜', query: '모모랜드 뿜뿜', fallback: 'MOMOLAND BBoom BBoom' },
+      { key: '2010s_100', year: '2018', title: '폴킴 (Paul Kim) - 모든 날, 모든 순간', query: '폴킴 모든 날 모든 순간', fallback: 'Paul Kim Every day Every Moment' },
+      { key: '2010s_101', year: '2018', title: '트와이스 (TWICE) - What is Love?', query: '트와이스 What is Love', fallback: 'TWICE What is Love' },
+      { key: '2010s_102', year: '2018', title: '트와이스 (TWICE) - Dance The Night Away', query: '트와이스 Dance The Night Away', fallback: 'TWICE Dance The Night Away' },
+      { key: '2010s_103', year: '2018', title: '멜로망스 - 선물', query: '멜로망스 선물', fallback: 'MeloMance Gift' },
+      { key: '2010s_104', year: '2018', title: '장덕철 - 그날처럼', query: '장덕철 그날처럼', fallback: 'Jang Deok Cheol Good old days' },
+      { key: '2010s_105', year: '2018', title: '마마무 (MAMAMOO) - 별이 빛나는 밤', query: '마마무 별이 빛나는 밤', fallback: 'MAMAMOO Starry Night' },
+      { key: '2010s_106', year: '2018', title: '숀 (SHAUN) - Way Back Home', query: '숀 Way Back Home', fallback: 'SHAUN Way Back Home' },
+      { key: '2010s_107', year: '2018', title: '로꼬 & 화사 - 주지마', query: '로꼬 화사 주지마', fallback: 'Loco HWASA Dont' },
+      { key: '2010s_108', year: '2018', title: '아이유 (IU) - 삐삐 (BBIBBI)', query: '아이유 삐삐', fallback: 'IU BBIBBI' },
+
+      // ==================== 2019 (12곡) ====================
+      { key: '2010s_109', year: '2019', title: '방탄소년단 (BTS) - 작은 것들을 위한 시', query: '방탄소년단 작은 것들을 위한 시', fallback: 'BTS Boy With Luv' },
+      { key: '2010s_110', year: '2019', title: '장범준 - 흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야', query: '장범준 흔들리는 꽃들 속에서', fallback: 'Jang Beom June Your Shampoo Scent in the Flowers' },
+      { key: '2010s_111', year: '2019', title: '악뮤 (AKMU) - 어떻게 이별까지 사랑하겠어, 널 사랑하는 거지', query: '악뮤 어떻게 이별까지 사랑하겠어', fallback: 'AKMU How can I love the heartbreak' },
+      { key: '2010s_112', year: '2019', title: '청하 (CHUNG HA) - 벌써 12시', query: '청하 벌써 12시', fallback: 'CHUNG HA Gotta Go' },
+      { key: '2010s_113', year: '2019', title: '있지 (ITZY) - 달라달라', query: '있지 달라달라', fallback: 'ITZY DALLA DALLA' },
+      { key: '2010s_114', year: '2019', title: '태연 (TAEYEON) - 사계 (Four Seasons)', query: '태연 사계', fallback: 'TAEYEON Four Seasons' },
+      { key: '2010s_115', year: '2019', title: '잔나비 (JANNABI) - 주저하는 연인들을 위해', query: '잔나비 주저하는 연인들을 위해', fallback: 'JANNABI for lovers who hesitate' },
+      { key: '2010s_116', year: '2019', title: '임재현 - 사랑에 연습이 있었다면', query: '임재현 사랑에 연습이 있었다면', fallback: 'Lim Jae Hyun If There Was Practice in Love' },
+      { key: '2010s_117', year: '2019', title: '송하예 - 니 소식', query: '송하예 니 소식', fallback: 'Song Ha Ye Your Regards' },
+      { key: '2010s_118', year: '2019', title: '폴킴 (Paul Kim) - 너를 만나', query: '폴킴 너를 만나', fallback: 'Paul Kim Me After You' },
+      { key: '2010s_119', year: '2019', title: '엠씨더맥스 - 넘쳐흘러', query: '엠씨더맥스 넘쳐흘러', fallback: 'M.C the MAX After Youve Gone' },
+      { key: '2010s_120', year: '2019', title: '화사 (HWASA) - 멍청이 (twit)', query: '화사 멍청이', fallback: 'HWASA twit' },
     ];
 
     // =========================================================================
@@ -297,6 +397,16 @@
 
       // GAME #1: 노래 1~2초 맞히기 플레이어 & 점수/연장전 상태
       songs: [],
+      usedCuratedKeys: (() => {
+        try {
+          const raw = localStorage.getItem(LS_USED_CURATED_KEYS);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (_) {}
+        return [];
+      })(),
       currentSongId: null,
       snippetSec: 2,
       lastStartSec: null,
@@ -686,45 +796,109 @@
     }
 
     // 백그라운드에서 미로딩 온라인 곡들의 음원 URL을 순차적으로 미리 캐싱 (재생 클릭 시 0초 즉시 재생!)
-    let prefetchRunning = false;
+    let prefetchSessionId = 0;
     async function prefetchOnlineSongsInBackground() {
-      if (prefetchRunning) return;
-      prefetchRunning = true;
-      try {
-        const targets = state.songs.filter((s) => s.source === 'itunes' && !s.url);
-        for (const s of targets) {
-          if (state.view !== 'song_quiz' && state.songs.length === 0) break;
-          await resolveOnlineSongPreview(s);
-          // 현재 선택된 곡이 막 로딩 완료되었으면 화면 갱신
-          if (state.currentSongId === s.id && state.view === 'song_quiz') {
-            renderFull();
-          }
-          await new Promise((r) => setTimeout(r, 140));
+      const mySession = ++prefetchSessionId;
+      const targets = state.songs.filter((s) => s.source === 'itunes' && !s.url);
+      for (const s of targets) {
+        if (prefetchSessionId !== mySession) return;
+        if (!state.songs.some((x) => x.id === s.id)) continue;
+        await resolveOnlineSongPreview(s);
+        if (prefetchSessionId !== mySession) return;
+        // 현재 선택된 곡이 막 로딩 완료되었으면 화면 갱신
+        if (state.currentSongId === s.id && state.view === 'song_quiz') {
+          renderFull();
         }
-      } finally {
-        prefetchRunning = false;
+        await new Promise((r) => setTimeout(r, 120));
       }
     }
 
-    async function load2010HitSongsPreset() {
+    function saveUsedCuratedKeys() {
+      try {
+        localStorage.setItem(LS_USED_CURATED_KEYS, JSON.stringify(state.usedCuratedKeys));
+      } catch (_) {}
+    }
+
+    function getRemainingCuratedPoolCount() {
+      const usedSet = new Set(state.usedCuratedKeys);
+      return CURATED_2010S_POOL.filter((item) => !usedSet.has(item.key)).length;
+    }
+
+    function shuffleCopy(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // 120곡 풀에서 이전에 뽑지 않았던 완전히 새로운 30곡을 연도별(2010~2019 각 3곡)로 균등하게 교체 출제!
+    async function loadNew30HitSongsPreset() {
       stopAudioPlayback(false);
 
-      // 구버전 2010 단일 연도 항목이 남아 있다면 새 2010~2019 목록으로 깔끔하게 교체
-      const oldSingleYear = state.songs.filter((s) => String(s.id).startsWith('2010_'));
-      for (const old of oldSingleYear) {
+      // 기존에 있던 프리셋 곡들만 정리 (사용자가 직접 올린 MP3 · 직접 검색 추가한 곡은 100% 보존!)
+      const oldPresetSongs = state.songs.filter((s) =>
+        String(s.id).startsWith('2010_') || String(s.id).startsWith('2010s_')
+      );
+      const oldTitles = new Set(oldPresetSongs.map((s) => s.title));
+      for (const old of oldPresetSongs) {
         await idbDeleteSong(old.id);
       }
-      if (oldSingleYear.length > 0) {
-        state.songs = state.songs.filter((s) => !String(s.id).startsWith('2010_'));
+      state.songs = state.songs.filter((s) =>
+        !String(s.id).startsWith('2010_') && !String(s.id).startsWith('2010s_')
+      );
+
+      // 과거 구버전 30곡(제목 일치)도 이미 들은 곡으로 자동 체크해서 처음 누를 때도 중복 방지!
+      if (state.usedCuratedKeys.length === 0 && oldTitles.size > 0) {
+        for (const item of CURATED_2010S_POOL) {
+          if (oldTitles.has(item.title)) {
+            state.usedCuratedKeys.push(item.key);
+          }
+        }
       }
 
-      const existingIds = new Set(state.songs.map((s) => s.id));
-      let added = 0;
-      const now = Date.now();
+      let usedSet = new Set(state.usedCuratedKeys);
+      let unusedPool = CURATED_2010S_POOL.filter((item) => !usedSet.has(item.key));
+      let cycledReset = false;
 
-      for (let i = 0; i < CURATED_2010S_SONGS.length; i++) {
-        const item = CURATED_2010S_SONGS[i];
-        if (existingIds.has(item.key)) continue;
+      // 120곡(4세트)을 모두 한 바퀴 다 돌았으면 자동 리셋 후 새 조합으로!
+      if (unusedPool.length < 30) {
+        state.usedCuratedKeys = [];
+        usedSet = new Set();
+        unusedPool = [...CURATED_2010S_POOL];
+        cycledReset = true;
+      }
+
+      // 2010~2019 각 연도별 3곡씩 균등 랜덤 선별 (총 30곡)
+      const picked = [];
+      const years = ['2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019'];
+      const pickedKeySet = new Set();
+
+      for (const y of years) {
+        const byYear = shuffleCopy(unusedPool.filter((item) => item.year === y));
+        for (const item of byYear.slice(0, 3)) {
+          picked.push(item);
+          pickedKeySet.add(item.key);
+        }
+      }
+
+      // 혹시 모자라는 칸이 있으면 남은 미사용 풀에서 마저 30곡 채우기
+      if (picked.length < 30) {
+        const rest = shuffleCopy(unusedPool.filter((item) => !pickedKeySet.has(item.key)));
+        for (const item of rest.slice(0, 30 - picked.length)) {
+          picked.push(item);
+          pickedKeySet.add(item.key);
+        }
+      }
+
+      const finalBatch = shuffleCopy(picked);
+      const now = Date.now();
+      const newRecords = [];
+
+      for (let i = 0; i < finalBatch.length; i++) {
+        const item = finalBatch[i];
+        state.usedCuratedKeys.push(item.key);
         const rec = {
           id: item.key,
           title: item.title,
@@ -743,28 +917,30 @@
           createdAt: now + i,
         };
         state.songs.push(rec);
+        newRecords.push(rec);
         await idbSaveSong(rec);
-        added++;
       }
 
-      if (!state.currentSongId || !state.songs.some((s) => s.id === state.currentSongId)) {
-        const pick = state.songs[Math.floor(Math.random() * state.songs.length)];
-        if (pick) {
-          state.currentSongId = pick.id;
-          state.lastStartSec = null;
-          state.songAnswerRevealed = false;
-          state.currentSongScored = false;
-        }
+      saveUsedCuratedKeys();
+
+      // 새로 뽑은 30곡 중 첫 곡을 바로 출제 대기 상태로 세팅!
+      if (newRecords.length > 0) {
+        state.currentSongId = newRecords[0].id;
+        state.lastStartSec = null;
+        state.songAnswerRevealed = false;
+        state.currentSongScored = false;
       }
 
+      const remainAfter = getRemainingCuratedPoolCount();
       sfx.fanfare();
       renderFull();
       const sm = document.getElementById('song-list-modal');
       if (sm && !sm.classList.contains('hidden')) renderSongListModalBody();
+
       showToast(
-        added > 0
-          ? `🔥 2010~2019년 국민 히트곡 ${added}곡 추가 완료! 음원을 백그라운드에서 준비 중입니다...`
-          : '🔥 2010~2019년 국민 히트곡 30선 준비 완료! 음원을 확인 중입니다...',
+        cycledReset
+          ? `🔄 120곡 1회전 완료! 다시 새로운 조합의 2010~2019 히트곡 30곡을 불러왔습니다! (남은 풀 ${remainAfter}곡)`
+          : `🔥 중복 없는 새로운 2010~2019 히트곡 30곡 교체 완료! (남은 새 노래 ${remainAfter}곡)`,
         'success'
       );
 
@@ -1189,7 +1365,15 @@
       if (candidates.length === 0) {
         candidates = state.songs.filter((s) => s.id !== state.currentSongId);
         if (candidates.length === 0) candidates = state.songs;
-        else showToast('모든 곡을 한 바퀴 다 출제했습니다! 전체 곡에서 랜덤 출제합니다.', 'info');
+        else {
+          const remPool = getRemainingCuratedPoolCount();
+          showToast(
+            remPool > 0
+              ? `현재 30곡을 모두 풀었습니다! 상단 [🔄 새로운 30곡] 버튼으로 새 노래 ${remPool}곡 중 30곡을 더 불러올 수 있어요!`
+              : '모든 곡을 한 바퀴 다 출제했습니다! [🔄 새로운 30곡]을 누르면 새 조합으로 다시 시작됩니다!',
+            'warn'
+          );
+        }
       }
       const next = candidates[Math.floor(Math.random() * candidates.length)];
       state.currentSongId = next.id;
@@ -1489,6 +1673,7 @@
       const song = getCurrentSong();
       const totalCount = state.songs.length;
       const unplayedCount = state.songs.filter((s) => !s.played).length;
+      const remainPoolCount = getRemainingCuratedPoolCount();
       const isPlaying = state.isPlayingSnippet || state.isPlayingFull;
       const startLabel = state.lastStartSec !== null
         ? `${formatTimeMMSS(state.lastStartSec)} ~ ${formatTimeMMSS(state.lastStartSec + state.snippetSec)}`
@@ -1528,8 +1713,10 @@
               <button onclick="window.__custom.openContestantsModal()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-emerald font-black text-xs transition">
                 👥 대결 참가자 (${state.matchContestants.length}명)
               </button>
-              <button onclick="window.__custom.load2010Hits()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-xs shadow-lg transition">
-                🔥 2010~2019 히트곡 30선
+              <button onclick="window.__custom.load2010Hits()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-xs shadow-lg transition ${totalCount > 0 && unplayedCount === 0 ? 'animate-bounce glow-gold' : ''}">
+                ${totalCount === 0
+                  ? '🔥 2010~2019 히트곡 30곡 뽑기'
+                  : `🔄 새로운 30곡 (${remainPoolCount > 0 ? `남은 ${remainPoolCount}곡` : '120곡 리셋'})`}
               </button>
               <label class="px-3 py-1.5 rounded-xl bg-sideA/25 hover:bg-sideA/35 border border-sideA/60 text-pink-100 font-black text-xs cursor-pointer transition">
                 📁 MP3 업로드
@@ -1626,12 +1813,12 @@
                 <div class="text-6xl">🎧</div>
                 <h2 class="text-2xl sm:text-3xl font-black text-white">노래를 불러오면 바로 대결이 시작됩니다!</h2>
                 <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  MP3 파일이 없어도 <b class="text-gold">2010년~2019년 대한민국 국민 히트곡 30선</b>의 실제 음원을<br/>
-                  바로 불러와 <b>7점 선취 노래 맞히기 승부</b>를 진행할 수 있습니다!
+                  MP3 파일이 없어도 <b class="text-gold">2010~2019년 국민 히트곡 120곡 풀</b>에서<br/>
+                  중복 없는 <b>새로운 30곡씩(4세트)</b> 계속 불러와 대결을 즐길 수 있습니다!
                 </p>
                 <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
                   <button onclick="window.__custom.load2010Hits()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-2xl glow-gold transition">
-                    🔥 2010~2019 히트곡 30선 바로 출제하기!
+                    🔥 2010~2019 히트곡 30곡 바로 출제하기!
                   </button>
                   <label class="px-5 py-3.5 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border-2 border-sideB text-sideB font-black text-sm cursor-pointer transition">
                     📁 내 MP3 파일 올리기
@@ -2056,7 +2243,7 @@
       },
 
       // 🎵 노래 1~2초 게임 제어
-      load2010Hits: load2010HitSongsPreset,
+      load2010Hits: loadNew30HitSongsPreset,
       searchAndAddOnlineSong,
       uploadMp3: (input) => {
         handleUploadMp3Files(input?.files);
