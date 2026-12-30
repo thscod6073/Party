@@ -257,8 +257,8 @@
       '📺 애니메이션 캐릭터 보고 제목 맞히기',
       '🎹 1990~2026 대중가요 전주만 듣고 맞히기',
       '🦵 허벅지 씨름 연타 대결 (2명·4명 전용)',
-      '🚩 순발력 청기 백기 서바이벌 (음성 TTS)',
-      '미니게임 7 (준비 중)',
+      '🚩 순발력 청기 백기 서바이벌',
+      '✊✌️✋ AI 대결 가위바위보 서바이벌',
       '미니게임 8 (준비 중)',
       '미니게임 9 (준비 중)',
       '미니게임 10 (준비 중)',
@@ -1198,7 +1198,7 @@
             if (!snap.exists()) { renderFull(); return; }
             const data = snap.data();
                     // [5·6번 게임 폰 자동 연결] 방장이 허벅지 씨름(custom5.html) 또는 청기 백기(custom6.html)를 열면 폰 자동 이동!
-        if ((data.targetPage === 'custom5.html' || data.targetPage === 'custom6.html') && window.location.protocol !== 'blob:') {
+                if (['custom5.html', 'custom6.html', 'custom7.html'].includes(data.targetPage) && window.location.protocol !== 'blob:')  {
           window.location.href = `${data.targetPage}?mode=phone&from=hub&room=${encodeURIComponent(state.buzzerCode)}&pid=${encodeURIComponent(state.phonePid || state.phoneMyId || '')}&name=${encodeURIComponent(state.phoneMyName || '')}`;
           return;
         }
@@ -2439,7 +2439,11 @@
   ${picked.idx === 5 ? `
   <button onclick="window.location.href='custom6.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource||'hub')}'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-500 via-sideB to-emerald hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-b transition">🚩 청기 백기 바로 시작! (음성 TTS) →</button>
 ` : `
+  ${picked.idx === 6 ? `
+  <button onclick="window.location.href='custom7.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource||'hub')}'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideA via-purple-500 to-sideB hover:brightness-110 text-white font-black text-base sm:text-lg shadow-xl glow-a transition">✊✌️✋ AI 가위바위보 서바이벌 바로 시작! →</button>
+` : `
   <button onclick="window.__custom.markCardUsed(${picked.idx})" class="px-8 py-4 rounded-2xl bg-emerald text-bgDark font-black text-base shadow-xl transition">✅ 게임 완료 처리</button>
+`}
 `}
 `}
                       `)))}
