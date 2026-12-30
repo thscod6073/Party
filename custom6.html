@@ -272,16 +272,16 @@
 
     function getStepDifficultySpec(stepNum) {
       if (stepNum <= 3) {
-        return { level: 1, label: 'Lv.1 쉬움 · 보통 속도', tiers: [1], rate: 1.0, windowMs: 2800, badgeCls: 'bg-emerald/20 border-emerald text-emerald' };
+        return { level: 1, label: 'Lv.1 쉬움 · 보통 속도', tiers: [1], rate: 1.0, windowMs: 1400, badgeCls: 'bg-emerald/20 border-emerald text-emerald' };
       }
       if (stepNum <= 7) {
         const rate = 1.12 + (stepNum - 4) * 0.04;
-        const windowMs = Math.max(2100, 2500 - (stepNum - 4) * 110);
+        const windowMs = Math.max(1050, 1250 - (stepNum - 4) * 60);
         return { level: 2, label: `Lv.2 보통 · 빠름 (${rate.toFixed(2)}x)`, tiers: [2, 2, 1, 3], rate, windowMs, badgeCls: 'bg-gold/20 border-gold text-gold' };
       }
       const extra = stepNum - 8;
       const rate = Math.min(1.55, 1.28 + extra * 0.045);
-      const windowMs = Math.max(1450, 2000 - extra * 85);
+      const windowMs = Math.max(800, 1020 - extra * 45);
       return { level: 3, label: `Lv.3 극한 페이크 · 초고속 (${rate.toFixed(2)}x)`, tiers: [3, 3, 3, 2], rate, windowMs, badgeCls: 'bg-sideA/25 border-sideA text-pink-200' };
     }
 
@@ -351,8 +351,8 @@
       currentCmdId: '',
       lastCmdText: '',
       windowEndAt: 0,
-      windowTotalMs: 2800,
-      windowRemainingMs: 2800,
+      windowTotalMs: 1400,
+      windowRemainingMs: 1400,
 
       // Mistake Info (누가 왜 틀렸는지)
       mistakeInfo: null, // { offenders: [{ id, name, reason, strikes, nowEliminated }], cmdText, targetLabel, isVoidTie }
@@ -375,6 +375,7 @@
       phoneBlueState: 'mid',
       phoneWhiteState: 'mid',
       phoneSyncedMatchNum: 0,
+      phoneSyncedCmdId: '',
     };
 
     // =========================================================================
@@ -717,7 +718,11 @@
       clearAllTimers();
 
       state.stepNumber += 1;
-      const cmd = pickNextFlagCommand(state.expectedBlue, state.expectedWhite, state.stepNumber, state.lastCmdText);
+      // 매 라운드(새 지령) 시작 시 깃발을 양옆 대기 자세('mid', 'mid')로 원상 복구!
+      state.expectedBlue = 'mid';
+      state.expectedWhite = 'mid';
+
+      const cmd = pickNextFlagCommand('mid', 'mid', state.stepNumber, state.lastCmdText);
       state.currentCmd = cmd;
       state.lastCmdText = cmd.text;
       state.currentCmdId = `cmd_${state.matchNumber}_${state.stepNumber}_${Date.now()}`;
@@ -726,8 +731,10 @@
       state.windowRemainingMs = cmd.windowMs;
       state.windowEndAt = 0;
 
-      // 이전 스텝 플래그 상태 유지, flinched만 초기화
+      // 모든 참가자 캐릭터 깃발을 양옆('mid')으로 원상 복구
       state.players.forEach((p) => {
+        p.blueState = 'mid';
+        p.whiteState = 'mid';
         p.flinched = false;
         p.flinchReason = '';
       });
@@ -928,7 +935,7 @@
       // AI 자동 테스트 모드: 1번 플레이어(PC 키보드 Q/A, P/L)를 제외한 나머지 생존자들이 자동 반응!
       const bots = getAlivePlayers().slice(1);
       for (const b of bots) {
-        const reactDelay = 650 + Math.random() * Math.min(1150, cmd.windowMs * 0.55);
+        const reactDelay = 280 + Math.random() * Math.min(620, cmd.windowMs * 0.55);
         const failChance = cmd.level === 1 ? 0.03 : (cmd.level === 2 ? 0.09 : 0.20);
         const t = setTimeout(() => {
           if (state.currentCmdId !== cmdId || (state.phase !== 'speaking' && state.phase !== 'waiting')) return;
@@ -976,6 +983,8 @@
             const data = d.data();
             if (!data || !data.playerId) return;
             if (Number(data.matchNumber || 0) !== state.matchNumber) return;
+            // 이전 라운드의 깃발 상태가 새 라운드 원상 복구를 덮어쓰지 않도록 현재 cmdId 일치 시에만 반영!
+            if (!state.currentCmdId || data.cmdId !== state.currentCmdId) return;
             if (state.phase === 'speaking' || state.phase === 'waiting') {
               applyPlayerFlagInput(data.playerId, data.blueState || 'mid', data.whiteState || 'mid', data.cmdId || '');
             }
@@ -1076,6 +1085,14 @@
         // 새 판(countdown) 시작 시 스마트폰 깃발 상태도 기본(양옆 대기 'mid')으로 초기화!
         if (data.phase === 'countdown' && (prevPhase !== 'countdown' || state.phoneSyncedMatchNum !== Number(data.matchNumber || 0))) {
           state.phoneSyncedMatchNum = Number(data.matchNumber || 0);
+          state.phoneSyncedCmdId = '';
+          state.phoneBlueState = 'mid';
+          state.phoneWhiteState = 'mid';
+        }
+
+        // 매 라운드(새 지령)가 시작될 때도 스마트폰 깃발 상태를 양옆 대기('mid')로 원상 복구!
+        if (data.currentCmdId && state.phoneSyncedCmdId !== data.currentCmdId) {
+          state.phoneSyncedCmdId = data.currentCmdId;
           state.phoneBlueState = 'mid';
           state.phoneWhiteState = 'mid';
         }
