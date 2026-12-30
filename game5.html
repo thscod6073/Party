@@ -359,6 +359,7 @@
       if (!list[0] || /^미니게임 1|^순위 결정전 게임 1/i.test(list[0])) list[0] = DEFAULT_TIEBREAK_GAMES[0];
       if (!list[1] || /^미니게임 2|^순위 결정전 게임 2|2000년대 아이돌/i.test(list[1])) list[1] = DEFAULT_TIEBREAK_GAMES[1];
       if (!list[2] || /^미니게임 3|^순위 결정전 게임 3/i.test(list[2])) list[2] = DEFAULT_TIEBREAK_GAMES[2];
+      if (!list[3] || /^미니게임 4|^순위 결정전 게임 4/i.test(list[3])) list[3] = DEFAULT_TIEBREAK_GAMES[3];
       return list;
     }
 
@@ -3123,7 +3124,7 @@
                             📺 애니메이션 맞히기 바로 시작! (폰 부저 자동 연결) ↗
                           </button>
                        ` : (pickedCard.idx === 3 ? `
-                          <button type="button" onclick="window.open('custom2.html?room='+encodeURIComponent(state.roomCode)+'&from=game5&contestants='+encodeURIComponent(grp.members.map(m=>m.id+'|'+m.name).join(',')), '_blank')"
+                                                    <button type="button" onclick="window.open('custom2.html?room=${encodeURIComponent(state.roomCode)}&from=game5&contestants=${encodeURIComponent(grp.members.map(m => m.id + '|' + m.name).join(','))}', '_blank')"
                             class="px-7 py-3 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-emerald transition">
                             🎹 1990~2026 전주 맞히기 바로 시작! (폰 부저 자동 연결) ↗
                           </button>
