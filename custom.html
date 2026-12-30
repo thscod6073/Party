@@ -255,7 +255,7 @@
       '🎵 2010년대 노래 1~2초 듣고 맞히기',
       '🌟 최근 10년(2016~2026) 아이돌 얼굴 맞히기',
       '📺 애니메이션 캐릭터 보고 제목 맞히기',
-      '미니게임 4 (준비 중)',
+      '🎹 1990~2026 대중가요 전주만 듣고 맞히기',
       '미니게임 5 (준비 중)',
       '미니게임 6 (준비 중)',
       '미니게임 7 (준비 중)',
@@ -2362,10 +2362,10 @@
                         <button onclick="window.__custom.enterAnimeQuiz(${picked.idx})" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideB hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-gold transition">
                           📺 애니메이션 맞히기 바로 시작! →
                         </button>
+                     ` : (isIntro ? `
+                        <button onclick="window.location.href='custom2.html?room='+encodeURIComponent(state.buzzerCode)+'&from='+encodeURIComponent(state.fromSource||'hub')" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-emerald transition">🎹 1990~2026 전주 맞히기 바로 시작! (7점) →</button>
                       ` : `
-                        <button onclick="window.__custom.markCardUsed(${picked.idx})" class="px-8 py-4 rounded-2xl bg-emerald text-bgDark font-black text-base shadow-xl transition">
-                          ✅ 게임 완료 처리
-                        </button>
+                        <button onclick="window.__custom.markCardUsed(${picked.idx})" class="px-8 py-4 rounded-2xl bg-emerald text-bgDark font-black text-base shadow-xl transition">✅ 게임 완료 처리</button>
                       `))}
                       <button onclick="window.__custom.cancelPickCard()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
                         ← 다른 카드 고르기
