@@ -591,6 +591,7 @@
       if (!list[0] || /^미니게임 1|^순위 결정전 게임 1/i.test(list[0])) list[0] = DEFAULT_GAMES[0];
       if (!list[1] || /^미니게임 2|^순위 결정전 게임 2|2000년대 아이돌/i.test(list[1])) list[1] = DEFAULT_GAMES[1];
       if (!list[2] || /^미니게임 3|^순위 결정전 게임 3/i.test(list[2])) list[2] = DEFAULT_GAMES[2];
+      if (!list[3] || /^미니게임 4|^순위 결정전 게임 4/i.test(list[3])) list[3] = DEFAULT_GAMES[3];
       return list;
     }
 
@@ -1431,49 +1432,80 @@
     // =========================================================================
     // 8 & 9-A. Song Quiz Audio Engine & 2010~2019 Hit Songs Fast Loader
     // =========================================================================
-    const audioEl = new Audio();
-    audioEl.preload = 'auto';
+        const audioEl = new Audio();
     let songStopTimer = null;
+
+    // CORS 차단을 완벽 우회하는 JSONP 로더 (iTunes & Deezer 공용)
+    function jsonpRequest(url, callbackParam = 'callback', timeoutMs = 4500) {
+      return new Promise((resolve) => {
+        const cbName = '__jp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        let done = false;
+        const script = document.createElement('script');
+        const cleanup = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+        const timer = setTimeout(() => { cleanup(); resolve(null); }, timeoutMs);
+        window[cbName] = (data) => { cleanup(); resolve(data); };
+        script.onerror = () => { cleanup(); resolve(null); };
+        const sep = url.includes('?') ? '&' : '?';
+        script.src = url + sep + callbackParam + '=' + cbName;
+        document.head.appendChild(script);
+      });
+    }
 
     function stopSongAudio() {
       if (songStopTimer) { clearTimeout(songStopTimer); songStopTimer = null; }
-      try {
-        audioEl.pause();
-        audioEl.currentTime = 0;
-      } catch (_) {}
-      if (state.songIsPlaying) {
-        state.songIsPlaying = false;
-        state.songPlayModeLabel = '';
-        if (state.view === 'song_quiz') renderFull();
-      }
+      try { audioEl.pause(); audioEl.currentTime = 0; } catch (_) {}
+      if (state.songIsPlaying) { state.songIsPlaying = false; renderFull(); }
     }
 
     async function resolveSingleSongPreview(song) {
-      if (!song || song.previewUrl || song.blobDataUrl) return song?.previewUrl || song?.blobDataUrl || '';
+      if (!song) return '';
+      if (song.blobDataUrl) return song.blobDataUrl;
+      if (song.previewUrl) return song.previewUrl;
+      const koQuery = (song.artist + ' ' + song.title).trim();
+      const enQuery = (song.q || koQuery).trim();
       try {
-        const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 4500);
-        const q = song.q || `${song.artist} ${song.title}`;
-        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=3&country=KR`, { signal: ctrl.signal });
-        clearTimeout(tid);
-        if (!res.ok) return '';
-        const data = await res.json();
-        const found = (data.results || []).find((r) => r.previewUrl);
-        if (found?.previewUrl) {
-          song.previewUrl = found.previewUrl;
-          song.artworkUrl = found.artworkUrl100 || '';
-          await idbPut('songs', song);
-          return song.previewUrl;
-        }
+        const d1 = await jsonpRequest('https://itunes.apple.com/search?term=' + encodeURIComponent(koQuery) + '&entity=song&limit=5&country=KR');
+        const f1 = (d1?.results || []).find((r) => r.previewUrl);
+        if (f1?.previewUrl) { song.previewUrl = f1.previewUrl; song.artworkUrl = f1.artworkUrl100 || ''; await idbPut('songs', song); return song.previewUrl; }
       } catch (_) {}
+      try {
+        const d2 = await jsonpRequest('https://api.deezer.com/search?q=' + encodeURIComponent(koQuery) + '&limit=5&output=jsonp');
+        const f2 = (d2?.data || []).find((r) => r.preview);
+        if (f2?.preview) { song.previewUrl = f2.preview; song.artworkUrl = f2.album?.cover_medium || ''; await idbPut('songs', song); return song.previewUrl; }
+      } catch (_) {}
+      if (enQuery && enQuery !== koQuery) {
+        try {
+          const d3 = await jsonpRequest('https://itunes.apple.com/search?term=' + encodeURIComponent(enQuery) + '&entity=song&limit=5&country=US');
+          const f3 = (d3?.results || []).find((r) => r.previewUrl);
+          if (f3?.previewUrl) { song.previewUrl = f3.previewUrl; song.artworkUrl = f3.artworkUrl100 || ''; await idbPut('songs', song); return song.previewUrl; }
+        } catch (_) {}
+        try {
+          const d4 = await jsonpRequest('https://api.deezer.com/search?q=' + encodeURIComponent(enQuery) + '&limit=5&output=jsonp');
+          const f4 = (d4?.data || []).find((r) => r.preview);
+          if (f4?.preview) { song.previewUrl = f4.preview; song.artworkUrl = f4.album?.cover_medium || ''; await idbPut('songs', song); return song.previewUrl; }
+        } catch (_) {}
+      }
       return '';
     }
 
-    async function prefetchOnlineSongsInBackground() {
-      const missing = state.songs.filter((s) => !s.previewUrl && !s.blobDataUrl);
-      for (let i = 0; i < missing.length; i += 4) {
-        const chunk = missing.slice(i, i + 4);
-        await Promise.all(chunk.map((s) => resolveSingleSongPreview(s)));
+    let songPrefetchRunning = false;
+    async function prefetchSongsInBackground() {
+      if (songPrefetchRunning) return;
+      songPrefetchRunning = true;
+      try {
+        const missing = state.songs.filter((s) => !s.previewUrl && !s.blobDataUrl && s.id !== state.currentSongId).slice(0, 3);
+        for (const s of missing) {
+          await resolveSingleSongPreview(s);
+          await new Promise((r) => setTimeout(r, 650));
+        }
+      } finally {
+        songPrefetchRunning = false;
       }
     }
 
@@ -2364,8 +2396,7 @@
                           📺 애니메이션 맞히기 바로 시작! →
                         </button>
                      ` : (isIntro ? `
-                        <button onclick="window.location.href='custom2.html?room='+encodeURIComponent(state.buzzerCode)+'&from='+encodeURIComponent(state.fromSource||'hub')" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-emerald transition">🎹 1990~2026 전주 맞히기 바로 시작! (7점) →</button>
-                      ` : `
+                        <button onclick="window.location.href='custom2.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource || 'hub')}'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-emerald transition">🎹 1990~2026 전주 맞히기 바로 시작! (7점) →</button>
                         <button onclick="window.__custom.markCardUsed(${picked.idx})" class="px-8 py-4 rounded-2xl bg-emerald text-bgDark font-black text-base shadow-xl transition">✅ 게임 완료 처리</button>
                       `)))}
                       <button onclick="window.__custom.cancelPickCard()" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
