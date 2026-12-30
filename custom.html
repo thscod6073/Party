@@ -2340,7 +2340,7 @@
               const isSong = isSongGameTitle(picked.idx, picked.gameTitle);
               const isIdol = isIdolGameTitle(picked.idx, picked.gameTitle);
               const isAnime = isAnimeGameTitle(picked.idx, picked.gameTitle);
-              const isIntro = isIntroGameTitle(picked.idx, picked.gameTitle);
+              const isIntro = picked.idx === 3;
               return `
                 <div class="absolute inset-0 z-30 bg-bgDark/88 backdrop-blur-md flex items-center justify-center p-4">
                   <div class="animate-pop w-full max-w-2xl rounded-[34px] p-6 sm:p-8 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-4 border-gold glow-gold shadow-2xl text-center space-y-5">
