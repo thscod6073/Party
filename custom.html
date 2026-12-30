@@ -257,7 +257,7 @@
       '📺 애니메이션 캐릭터 보고 제목 맞히기',
       '🎹 1990~2026 대중가요 전주만 듣고 맞히기',
       '🦵 허벅지 씨름 연타 대결 (2명·4명 전용)',
-      '미니게임 6 (준비 중)',
+      '🚩 순발력 청기 백기 서바이벌 (음성 TTS)',
       '미니게임 7 (준비 중)',
       '미니게임 8 (준비 중)',
       '미니게임 9 (준비 중)',
@@ -593,6 +593,7 @@
       if (!list[2] || /^미니게임 3|^순위 결정전 게임 3/i.test(list[2])) list[2] = DEFAULT_GAMES[2];
       if (!list[3] || /^미니게임 4|^순위 결정전 게임 4/i.test(list[3])) list[3] = DEFAULT_GAMES[3];
       if (!list[4] || /^미니게임 5|^순위 결정전 게임 5/i.test(list[4])) list[4] = DEFAULT_GAMES[4];
+      if (!list[5] || /^미니게임 6|^순위 결정전 게임 6/i.test(list[5])) list[5] = DEFAULT_GAMES[5];
       return list;
     }
 
@@ -2429,6 +2430,9 @@
                         ` : `
                         ${picked.idx === 4 ? `
   <button onclick="window.location.href='custom5.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource||'hub')}'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideA via-gold to-sideB hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-gold transition">🦵 허벅지 씨름 바로 시작! (2·4명) →</button>
+` : `
+  ${picked.idx === 5 ? `
+  <button onclick="window.location.href='custom6.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource||'hub')}'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-500 via-sideB to-emerald hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-b transition">🚩 청기 백기 바로 시작! (음성 TTS) →</button>
 ` : `
   <button onclick="window.__custom.markCardUsed(${picked.idx})" class="px-8 py-4 rounded-2xl bg-emerald text-bgDark font-black text-base shadow-xl transition">✅ 게임 완료 처리</button>
 `}
