@@ -1812,9 +1812,12 @@
       }
 
       // [순위결정전 부저 자동 연동] 방장이 custom.html을 열면 QR 재스캔 없이 참가자 폰에 부저 자동 오픈!
+            // [순위결정전 부저·5·6번 게임 자동 연동]
       if (state.role === 'player' && newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
         const myName = state.players[state.playerId]?.name || '';
-        window.location.href = `custom.html?mode=buzzer&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${encodeURIComponent(state.playerId || '')}&name=${encodeURIComponent(myName)}`;
+        const tp = (newRoom.customBuzzer.targetPage === 'custom5.html' || newRoom.customBuzzer.targetPage === 'custom6.html') ? newRoom.customBuzzer.targetPage : 'custom.html';
+        const modeParam = tp === 'custom.html' ? 'buzzer' : 'phone';
+        window.location.href = `${tp}?mode=${modeParam}&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${encodeURIComponent(state.playerId || '')}&name=${encodeURIComponent(myName)}`;
         return;
       }
      
