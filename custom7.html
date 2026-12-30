@@ -562,18 +562,23 @@
       const wrap = document.getElementById('ai-hand-svg-wrap');
       const lbl = document.getElementById('ai-hand-label');
       const meta = HAND_META[state.aiShuffleHand] || HAND_META.scissors;
-      if (wrap) wrap.innerHTML = renderHandSvg(state.aiShuffleHand, 'w-32 h-32 sm:w-40 sm:h-40');
+      if (wrap) wrap.innerHTML = renderHandSvg(state.aiShuffleHand, 'w-36 h-36 sm:w-44 sm:h-44');
       if (lbl) lbl.textContent = `${meta.emoji} ${meta.label}...?`;
     }
 
     function updatePlayerCardPickedDom(p) {
       const statusEl = document.getElementById(`rps-player-status-${p.id}`);
       const cardEl = document.getElementById(`rps-player-card-${p.id}`);
+      const centerIconEl = document.getElementById(`rps-player-center-icon-${p.id}`);
       if (statusEl && state.phase === 'choosing') {
         statusEl.textContent = p.choice ? '🔒 선택 완료!' : '📱 선택 중...';
         statusEl.className = p.choice
-          ? 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-emerald/25 border border-emerald text-emerald'
-          : 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-slate-800/90 border border-white/15 text-slate-400';
+          ? 'inline-block px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-emerald/25 border border-emerald text-emerald'
+          : 'inline-block px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-black bg-slate-800/90 border border-white/15 text-slate-400';
+      }
+      if (centerIconEl && state.phase === 'choosing') {
+        centerIconEl.textContent = p.choice ? '🔒' : '🤔';
+        centerIconEl.className = `text-6xl sm:text-8xl leading-none ${p.choice ? 'animate-pop' : 'opacity-45'}`;
       }
       if (cardEl && state.phase === 'choosing') {
         cardEl.classList.toggle('border-emerald', !!p.choice);
@@ -1205,16 +1210,18 @@
       const aiShownKey = (isRevealing || isResult) ? (state.aiFinalHand || 'rock') : state.aiShuffleHand;
       const aiMeta = HAND_META[aiShownKey] || HAND_META.scissors;
 
-      // 인원수에 맞춰 참가자 카드 그리드 자동 최적화
-      const gridCols = pCount <= 2
-        ? 'grid-cols-2'
+      // 인원수에 맞춰 가로·세로 전체 화면을 빈 공간 없이 꽉 채우는 반응형 그리드
+      const gridLayout = pCount <= 2
+        ? 'grid-cols-2 grid-rows-1'
         : (pCount === 3
-            ? 'grid-cols-3'
+            ? 'grid-cols-3 grid-rows-1'
             : (pCount === 4
-                ? 'grid-cols-2 lg:grid-cols-4'
+                ? 'grid-cols-2 lg:grid-cols-4 grid-rows-2 lg:grid-rows-1'
                 : (pCount <= 6
-                    ? 'grid-cols-2 sm:grid-cols-3'
-                    : (pCount <= 8 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-5'))));
+                    ? 'grid-cols-2 sm:grid-cols-3 grid-rows-3 sm:grid-rows-2'
+                    : (pCount <= 8
+                        ? 'grid-cols-2 sm:grid-cols-4 grid-rows-4 sm:grid-rows-2'
+                        : 'grid-cols-2 sm:grid-cols-5 grid-rows-5 sm:grid-rows-2'))));
 
       return `
         <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1760px] mx-auto overflow-hidden">
@@ -1261,7 +1268,7 @@
               <!-- 중앙: AI 대형 손 (5초 동안 막 변하다가 5초 끝날 때 쾅! 멈춤!) -->
               <div class="lg:col-span-4 flex flex-col items-center justify-center gap-2">
                 <div id="ai-hand-svg-wrap" class="${isChoosing ? 'hand-shuffling' : (isRevealing || isResult ? 'animate-slam' : '')}">
-                  ${renderHandSvg(aiShownKey, 'w-32 h-32 sm:w-40 sm:h-40')}
+                  ${renderHandSvg(aiShownKey, 'w-36 h-36 sm:w-44 sm:h-44')}
                 </div>
                 <div id="ai-hand-label" class="px-4 py-1 rounded-full border text-sm sm:text-base font-black ${isChoosing ? 'bg-slate-900/90 border-gold text-gold' : aiMeta.badgeCls}">
                   ${isLobby ? '🤖 AI 대기 중' : (isChoosing ? `${aiMeta.emoji} ${aiMeta.label}...?` : `🤖 AI 확정: ${aiMeta.emoji} ${aiMeta.label}`)}
@@ -1288,13 +1295,9 @@
                     ${isLobby ? '✊✌️✋ 라운드 1 시작! (5초)' : `🔥 ROUND ${state.roundNumber + 1} 다음 판 시작!`}
                   </button>
                 `)}
-              </div>
-            </div>
-          </div>
-
-          <!-- 하단: 참가자 카드 아레나 (남은 화면 꽉 채움!) -->
-          <div class="flex-1 min-h-0 overflow-y-auto pr-0.5">
-            <div class="grid ${gridCols} gap-3 h-full min-h-[220px]">
+          <!-- 하단: 참가자 카드 아레나 (남은 화면 가로·세로 100% 꽉 채움!) -->
+          <div class="flex-1 min-h-0 w-full overflow-hidden">
+            <div class="grid ${gridLayout} gap-3 sm:gap-4 h-full w-full">
               ${state.players.map((p) => {
                 const showHand = (isRevealing || isResult) && p.choice && HAND_META[p.choice];
                 const isLose = isResult && p.lastResult === 'lose';
@@ -1311,48 +1314,52 @@
                               : (isChoosing && p.choice ? 'border-emerald' : 'border-white/15'))));
 
                 return `
-                  <div id="rps-player-card-${p.id}" class="neon-card rounded-3xl p-3.5 sm:p-4 border-2 transition flex flex-col justify-between gap-2.5 ${borderCls}">
+                  <div id="rps-player-card-${p.id}" class="neon-card rounded-3xl p-3.5 sm:p-5 border-2 transition flex flex-col justify-between gap-2 h-full min-h-0 overflow-hidden ${borderCls}">
                     <!-- 상단 이름 & 3라이프 하트 -->
-                    <div class="flex items-center justify-between gap-2">
+                    <div class="shrink-0 flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2 min-w-0">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 overflow-hidden border border-white/25" style="background:${p.color}; color:#0b0e1d;">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-black text-xs sm:text-sm shrink-0 overflow-hidden border border-white/25" style="background:${p.color}; color:#0b0e1d;">
                           ${p.avatar ? `<img src="${escapeHtml(p.avatar)}" class="w-full h-full object-cover"/>` : escapeHtml(p.name.slice(0, 2))}
                         </div>
-                        <span class="text-base sm:text-lg font-black text-white truncate">${escapeHtml(p.name)}</span>
+                        <span class="text-base sm:text-xl font-black text-white truncate">${escapeHtml(p.name)}</span>
                       </div>
-                      <div class="shrink-0 text-sm sm:text-base tracking-tight">
-                        ${p.eliminated ? '<span class="px-2 py-0.5 rounded-full bg-sideA text-white text-xs font-black">💀 탈락</span>' : renderLivesHearts(p.lives)}
+                      <div class="shrink-0 text-base sm:text-xl tracking-tight">
+                        ${p.eliminated ? '<span class="px-2.5 py-0.5 rounded-full bg-sideA text-white text-xs font-black">💀 탈락</span>' : renderLivesHearts(p.lives)}
                       </div>
                     </div>
 
-                    <!-- 중앙 선택 손모양 / 비밀 대기 아이콘 -->
-                    <div class="flex-1 flex flex-col items-center justify-center min-h-[96px]">
+                    <!-- 중앙 선택 손모양 / 비밀 대기 아이콘 (카드 칸 크기에 맞춰 큼직하게 자동 확대!) -->
+                    <div class="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-2 overflow-hidden py-1">
                       ${p.eliminated && !p.lostLifeThisRound ? `
-                        <div class="text-4xl opacity-60">💀</div>
-                        <div class="text-xs font-bold text-slate-400 mt-1">탈락 (관전 중)</div>
+                        <div class="text-6xl sm:text-7xl opacity-60 leading-none">💀</div>
+                        <div class="text-sm sm:text-base font-bold text-slate-400">탈락 (관전 중)</div>
                       ` : (showHand ? `
-                        <div class="animate-pop">${renderHandSvg(p.choice, 'w-24 h-24 sm:w-28 sm:h-28')}</div>
-                        <div class="text-xs font-black text-slate-200 mt-1">${HAND_META[p.choice].emoji} ${HAND_META[p.choice].label}</div>
+                        <div class="animate-pop flex-1 min-h-0 w-full flex items-center justify-center p-1">
+                          <div class="h-full max-h-[260px] max-w-[82%] aspect-square flex items-center justify-center">
+                            ${renderHandSvg(p.choice, 'w-full h-full')}
+                          </div>
+                        </div>
+                        <div class="shrink-0 text-base sm:text-xl font-black text-white">${HAND_META[p.choice].emoji} ${HAND_META[p.choice].label}</div>
                       ` : (isResult && !p.choice ? `
-                        <div class="text-4xl">⌛</div>
-                        <div class="text-xs font-black text-sideA mt-1">시간 초과 미선택!</div>
+                        <div class="text-6xl sm:text-7xl leading-none">⌛</div>
+                        <div class="text-sm sm:text-base font-black text-sideA">시간 초과 미선택!</div>
                       ` : (isChoosing ? `
-                        <div class="text-4xl sm:text-5xl ${p.choice ? 'animate-pop' : 'opacity-45'}">${p.choice ? '🔒' : '🤔'}</div>
+                        <div id="rps-player-center-icon-${p.id}" class="text-6xl sm:text-8xl leading-none ${p.choice ? 'animate-pop' : 'opacity-45'}">${p.choice ? '🔒' : '🤔'}</div>
                       ` : `
-                        <div class="text-3xl opacity-45">✊✌️✋</div>
+                        <div class="text-5xl sm:text-7xl opacity-45 leading-none">✊✌️✋</div>
                       `)))}
                     </div>
 
                     <!-- 하단 상태 / 승패 스탬프 -->
-                    <div class="text-center">
+                    <div class="shrink-0 text-center">
                       ${isResult && !p.eliminated ? `
-                        <span class="inline-block px-3 py-1 rounded-xl text-xs sm:text-sm font-black border ${isWin ? 'bg-emerald/25 border-emerald text-emerald' : (isDraw ? 'bg-gold/25 border-gold text-gold' : 'bg-sideA/25 border-sideA text-pink-200')}">
+                        <span class="inline-block px-4 py-1.5 rounded-xl text-xs sm:text-base font-black border ${isWin ? 'bg-emerald/25 border-emerald text-emerald' : (isDraw ? 'bg-gold/25 border-gold text-gold' : 'bg-sideA/25 border-sideA text-pink-200')}">
                           ${isWin ? '🏆 승리! (라이프 유지)' : (isDraw ? '🤝 무승부! (라이프 유지)' : (p.lostLifeThisRound ? '💔 패배! (라이프 -1)' : '⚡ 무효 (라이프 유지)'))}
                         </span>
                       ` : (isResult && p.eliminated && p.lostLifeThisRound ? `
-                        <span class="inline-block px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-sideA text-white">💀 라이프 0! 탈락!!</span>
+                        <span class="inline-block px-4 py-1.5 rounded-xl text-xs sm:text-base font-black bg-sideA text-white">💀 라이프 0! 탈락!!</span>
                       ` : `
-                        <span id="rps-player-status-${p.id}" class="inline-block px-3 py-1 rounded-xl text-xs sm:text-sm font-black border ${isChoosing && p.choice ? 'bg-emerald/25 border-emerald text-emerald' : 'bg-slate-800/90 border-white/15 text-slate-400'}">
+                        <span id="rps-player-status-${p.id}" class="inline-block px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-black border ${isChoosing && p.choice ? 'bg-emerald/25 border-emerald text-emerald' : 'bg-slate-800/90 border-white/15 text-slate-400'}">
                           ${p.eliminated ? '💀 탈락' : (isChoosing ? (p.choice ? '🔒 선택 완료!' : '📱 선택 중...') : `라이프 ${p.lives} / ${INITIAL_LIVES}`)}
                         </span>
                       `)}
