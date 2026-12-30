@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2026 연말 파티 · 순위 결정전 4번 게임 (1990~2026 전주 맞히기)</title>
+  <!-- Tailwind CSS & QRCode -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', '"Noto Sans KR"', 'Inter', 'sans-serif'] },
+          colors: {
+            bgDark: '#0b0e1d',
+            cardDark: '#12172e',
+            sideA: '#ff2e93',
+            sideB: '#00f0ff',
+            gold: '#ffd166',
+            emerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 18% 12%, #0e2a2f 0%, #0b0e1d 52%, #060812 100%);
+      color: #f8fafc;
+      min-height: 100dvh;
+      overflow: hidden;
+    }
+    .neon-card {
+      background: rgba(18, 23, 46, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(14px);
+    }
+    .glow-a { box-shadow: 0 0 28px rgba(255, 46, 147, 0.44), inset 0 0 16px rgba(255, 46, 147, 0.16); }
+    .glow-b { box-shadow: 0 0 26px rgba(0, 240, 255, 0.36), inset 0 0 16px rgba(0, 240, 255, 0.12); }
+    .glow-gold { box-shadow: 0 0 34px rgba(255, 209, 102, 0.48), inset 0 0 18px rgba(255, 209, 102, 0.16); }
+    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.42), inset 0 0 16px rgba(16, 185, 129, 0.15); }
+
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.28); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar { animation: eqPulse 0.46s ease-in-out infinite; transform-origin: bottom; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.84); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-emerald selection:text-bgDark">
+
+  <!-- 컨페티 캔버스 -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[95] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- 👥 대결 참가자 설정 모달 -->
+  <div id="contestants-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col border border-emerald/45 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg font-black text-emerald">👥 대결 참가자 &amp; 목표 점수 설정</h2>
+          <p class="text-xs text-slate-400 mt-0.5">전주 맞히기 기본 목표는 7점 내기입니다.</p>
+        </div>
+        <button id="close-contestants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="contestants-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 📜 1990~2026 전주 곡 목록 & iTunes 검색 추가 모달 -->
+  <div id="intro-list-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-emerald/45 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-emerald">🎹 1990~2026 대중가요 전주 목록 &amp; 검색 추가</h2>
+          <p class="text-xs text-slate-400 mt-0.5">iTunes 검색 또는 내 컴퓨터 MP3 업로드(0:00 원곡 전주 100% 반영)로 무제한 추가할 수 있습니다.</p>
+        </div>
+        <button id="close-intro-list-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="intro-list-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 🔔 스마트폰 부저 & 👑 방장 비밀 리모컨 QR 모달 -->
+  <div id="buzzer-qr-modal" class="hidden fixed inset-0 z-[82] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-sideA/50 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg font-black text-pink-200">🔔 폰 부저 · 👑 방장 비밀 리모컨 QR</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">기존 게임판에서 연결해 둔 폰 부저와 방장 리모컨이 그대로 유지됩니다!</p>
+        </div>
+        <button id="close-buzzer-qr-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="buzzer-qr-body" class="p-5 space-y-4 text-center"></div>
+    </div>
+  </div>
+
+  <!-- 숨겨진 MP3 업로드 인풋 -->
+  <input id="intro-upload-input" type="file" accept="audio/*" multiple class="hidden" />
+
+  <!-- 메인 앱 루트 -->
+  <div id="app" class="h-[100dvh] flex flex-col overflow-hidden"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. Firebase Modular SDK v11 (기존 파티 허브·custom.html과 동일 DB 공유!)
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      collection,
+      getDocs,
+      setDoc,
+      onSnapshot,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLUS1yBS8R0KLGvv2W9Xs8aNJ6SV40Vss",
+      authDomain: "partygame-34f81.firebaseapp.com",
+      projectId: "partygame-34f81",
+      storageBucket: "partygame-34f81.firebasestorage.app",
+      messagingSenderId: "889426328625",
+      appId: "1:889426328625:web:b6689646d80001a0e72910"
+    };
+
+    let db = null;
+    let connectionMode = 'local';
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      connectionMode = 'live';
+    } catch (err) {
+      console.warn('Firebase 초기화 실패 - 로컬 모드로 동작:', err);
+      connectionMode = 'local';
+    }
+
+    // =========================================================================
+    // 2. Constants & 1990~2026 Korean Mega-Hit Pool (64 Songs · 4 Eras)
+    // =========================================================================
+    const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_USED_INTRO_KEYS = 'party2026_used_1990_2026_intro_keys_v1';
+    const BUZZER_COOLDOWN_MS = 10000;
+    const CONTESTANT_COLORS = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'];
+
+    const CURATED_INTRO_SONG_POOL = [
+      // 1990년대 (16곡)
+      { era: '1990년대', year: 1992, artist: '서태지와 아이들', title: '난 알아요', q: 'Seo Taiji and Boys I Know' },
+      { era: '1990년대', year: 1993, artist: '김건모', title: '핑계', q: 'Kim Gun Mo Excuse' },
+      { era: '1990년대', year: 1994, artist: '투투', title: '일과 이분의 일', q: 'Two Two One and a Half' },
+      { era: '1990년대', year: 1995, artist: '김건모', title: '잘못된 만남', q: 'Kim Gun Mo Wrongful Meeting' },
+      { era: '1990년대', year: 1995, artist: 'DJ DOC', title: '머피의 법칙', q: 'DJ DOC Murphys Law' },
+      { era: '1990년대', year: 1995, artist: '서태지와 아이들', title: 'Come Back Home', q: 'Seo Taiji Come Back Home' },
+      { era: '1990년대', year: 1996, artist: '클론', title: '쿵따리 샤바라', q: 'Clon Kungtari Shabara' },
+      { era: '1990년대', year: 1996, artist: 'H.O.T.', title: '캔디 (Candy)', q: 'H.O.T. Candy' },
+      { era: '1990년대', year: 1997, artist: '쿨', title: '해변의 여인', q: 'Cool Woman on the Beach' },
+      { era: '1990년대', year: 1997, artist: '터보', title: '회상', q: 'Turbo December' },
+      { era: '1990년대', year: 1997, artist: '엄정화', title: '배반의 장미', q: 'Uhm Jung Hwa Rose of Betrayal' },
+      { era: '1990년대', year: 1998, artist: 'S.E.S.', title: 'Dreams Come True', q: 'S.E.S. Dreams Come True' },
+      { era: '1990년대', year: 1998, artist: '핑클', title: '내 남자 친구에게', q: 'Fin.K.L To My Boyfriend' },
+      { era: '1990년대', year: 1998, artist: '조성모', title: 'To Heaven', q: 'Jo Sung Mo To Heaven' },
+      { era: '1990년대', year: 1999, artist: 'god', title: '어머님께', q: 'g.o.d To Mother' },
+      { era: '1990년대', year: 1999, artist: '이정현', title: '와', q: 'Lee Jung Hyun Wa' },
+      // 2000년대 (16곡)
+      { era: '2000년대', year: 2000, artist: 'DJ DOC', title: 'Run To You', q: 'DJ DOC Run To You' },
+      { era: '2000년대', year: 2000, artist: 'god', title: '거짓말', q: 'g.o.d Lies' },
+      { era: '2000년대', year: 2001, artist: '브라운아이즈', title: '벌써 일년', q: 'Brown Eyes Already One Year' },
+      { era: '2000년대', year: 2001, artist: '쿨', title: '아로하', q: 'Cool Aloha' },
+      { era: '2000년대', year: 2002, artist: '보아', title: 'No.1', q: 'BoA No.1' },
+      { era: '2000년대', year: 2003, artist: '이효리', title: '10 Minutes', q: 'Lee Hyori 10 Minutes' },
+      { era: '2000년대', year: 2004, artist: '동방신기', title: 'Hug (포옹)', q: 'TVXQ Hug' },
+      { era: '2000년대', year: 2005, artist: '버즈', title: '겁쟁이', q: 'Buzz Coward' },
+      { era: '2000년대', year: 2005, artist: '버즈', title: '가시', q: 'Buzz Thorn' },
+      { era: '2000년대', year: 2005, artist: '김종국', title: '사랑스러워', q: 'Kim Jong Kook Loveable' },
+      { era: '2000년대', year: 2007, artist: '빅뱅', title: '거짓말', q: 'BIGBANG Lies' },
+      { era: '2000년대', year: 2007, artist: '원더걸스', title: 'Tell Me', q: 'Wonder Girls Tell Me' },
+      { era: '2000년대', year: 2007, artist: '소녀시대', title: '다시 만난 세계', q: 'Girls Generation Into The New World' },
+      { era: '2000년대', year: 2008, artist: '원더걸스', title: 'Nobody', q: 'Wonder Girls Nobody' },
+      { era: '2000년대', year: 2008, artist: '동방신기', title: '주문 - MIROTIC', q: 'TVXQ Mirotic' },
+      { era: '2000년대', year: 2009, artist: '소녀시대', title: 'Gee', q: 'Girls Generation Gee' },
+      // 2010년대 (16곡)
+      { era: '2010년대', year: 2010, artist: '아이유', title: '좋은 날', q: 'IU Good Day' },
+      { era: '2010년대', year: 2010, artist: '미쓰에이', title: 'Bad Girl Good Girl', q: 'miss A Bad Girl Good Girl' },
+      { era: '2010년대', year: 2011, artist: '2NE1', title: '내가 제일 잘 나가', q: '2NE1 I Am The Best' },
+      { era: '2010년대', year: 2011, artist: '티아라', title: '롤리폴리', q: 'T-ara Roly-Poly' },
+      { era: '2010년대', year: 2012, artist: '싸이', title: '강남스타일', q: 'PSY Gangnam Style' },
+      { era: '2010년대', year: 2012, artist: '버스커 버스커', title: '벚꽃 엔딩', q: 'Busker Busker Cherry Blossom Ending' },
+      { era: '2010년대', year: 2012, artist: '빅뱅', title: 'FANTASTIC BABY', q: 'BIGBANG Fantastic Baby' },
+      { era: '2010년대', year: 2013, artist: '엑소', title: '으르렁 (Growl)', q: 'EXO Growl' },
+      { era: '2010년대', year: 2014, artist: 'EXID', title: '위아래', q: 'EXID Up and Down' },
+      { era: '2010년대', year: 2014, artist: '태양', title: '눈, 코, 입', q: 'Taeyang Eyes Nose Lips' },
+      { era: '2010년대', year: 2015, artist: '빅뱅', title: '뱅뱅뱅 (BANG BANG BANG)', q: 'BIGBANG Bang Bang Bang' },
+      { era: '2010년대', year: 2016, artist: '트와이스', title: 'CHEER UP', q: 'TWICE Cheer Up' },
+      { era: '2010년대', year: 2017, artist: '레드벨벳', title: '빨간 맛 (Red Flavor)', q: 'Red Velvet Red Flavor' },
+      { era: '2010년대', year: 2018, artist: '아이콘', title: '사랑을 했다', q: 'iKON Love Scenario' },
+      { era: '2010년대', year: 2018, artist: '블랙핑크', title: '뚜두뚜두 (DDU-DU DDU-DU)', q: 'BLACKPINK DDU-DU DDU-DU' },
+      { era: '2010년대', year: 2019, artist: '방탄소년단', title: '작은 것들을 위한 시', q: 'BTS Boy With Luv' },
+      // 2020~2026년 (16곡)
+      { era: '2020~2026', year: 2020, artist: '지코', title: '아무노래', q: 'ZICO Any Song' },
+      { era: '2020~2026', year: 2020, artist: '방탄소년단', title: 'Dynamite', q: 'BTS Dynamite' },
+      { era: '2020~2026', year: 2021, artist: '에스파', title: 'Next Level', q: 'aespa Next Level' },
+      { era: '2020~2026', year: 2021, artist: '브레이브걸스', title: '롤린 (Rollin)', q: 'Brave Girls Rollin' },
+      { era: '2020~2026', year: 2022, artist: '아이브', title: 'LOVE DIVE', q: 'IVE Love Dive' },
+      { era: '2020~2026', year: 2022, artist: '뉴진스', title: 'Hype Boy', q: 'NewJeans Hype Boy' },
+      { era: '2020~2026', year: 2022, artist: '(여자)아이들', title: 'TOMBOY', q: 'G-IDLE TOMBOY' },
+      { era: '2020~2026', year: 2022, artist: '윤하', title: '사건의 지평선', q: 'Younha Event Horizon' },
+      { era: '2020~2026', year: 2023, artist: '뉴진스', title: 'Ditto', q: 'NewJeans Ditto' },
+      { era: '2020~2026', year: 2023, artist: '아이브', title: 'I AM', q: 'IVE I AM' },
+      { era: '2020~2026', year: 2024, artist: '에스파', title: 'Supernova', q: 'aespa Supernova' },
+      { era: '2020~2026', year: 2024, artist: '아일릿', title: 'Magnetic', q: 'ILLIT Magnetic' },
+      { era: '2020~2026', year: 2024, artist: '로제 & 브루노 마스', title: 'APT.', q: 'ROSE Bruno Mars APT' },
+      { era: '2020~2026', year: 2024, artist: '데이식스', title: 'Welcome to the Show', q: 'DAY6 Welcome to the Show' },
+      { era: '2020~2026', year: 2025, artist: '에스파', title: 'Whiplash', q: 'aespa Whiplash' },
+      { era: '2020~2026', year: 2025, artist: '우즈 (WOODZ)', title: 'Drowning', q: 'WOODZ Drowning' },
+    ];
+
+    // =========================================================================
+    // 3. IndexedDB Storage (1990~2026 Intro Songs)
+    // =========================================================================
+    const IDB_NAME = 'Party2026IntroQuizDB_v1';
+    const IDB_VER = 1;
+    let idbPromise = null;
+
+    function openIDB() {
+      if (idbPromise) return idbPromise;
+      idbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, IDB_VER);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains('introSongs')) {
+              d.createObjectStore('introSongs', { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return idbPromise;
+    }
+
+    async function idbGetAll(storeName) {
+      const d = await openIDB();
+      if (!d) return [];
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        } catch (_) {
+          resolve([]);
+        }
+      });
+    }
+
+    async function idbPut(storeName, item) {
+      const d = await openIDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).put(item);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    async function idbDelete(storeName, id) {
+      const d = await openIDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. Global State
+    // =========================================================================
+    function safeLSGet(key, fallback = '') {
+      try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
+    }
+    function safeLSSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (_) {}
+    }
+
+    const state = {
+      mode: 'host', // 'host' | 'buzzer'
+      fromSource: '', // '' | 'hub' | 'game5'
+      roomCode: '',
+      buzzerCode: '',
+      isFullscreen: false,
+
+      // Match & Scoreboard (7 Points!)
+      matchContestants: [
+        { id: 'c1', name: '참가자 1', score: 0, color: CONTESTANT_COLORS[0] },
+        { id: 'c2', name: '참가자 2', score: 0, color: CONTESTANT_COLORS[1] },
+      ],
+      matchTargetScore: 7,
+      matchMaxQuestions: 30,
+      matchQuestionCount: 1,
+      matchFinished: false,
+      matchSuddenDeathIds: [],
+      matchScoreHistory: [],
+      matchHostPeek: false, // 빔프로젝터 스포일러 방지 기본 숨김!
+
+      // Intro Quiz State
+      introSongs: [],
+      currentIntroId: null,
+      playedIntroIds: [],
+      introAnswerRevealed: false,
+      introIsPlaying: false,
+      introPausedByBuzzer: false,
+      introEnded: false,
+      introCurrentSec: 0,
+      introLimitSec: 12,
+      introAutoNextOnCorrect: true,
+      introSearchResults: [],
+      introSearching: false,
+      isLoadingIntroPreset: false,
+
+      // Real-Time Buzzer & Host Secret Remote State (Shared custom_buzzers doc!)
+      buzzerStatus: 'open',
+      buzzerWinnerId: null,
+      buzzerWinnerName: '',
+      buzzerWinnerColor: '#ffd166',
+      buzzerCooldowns: {},
+      connectedPhones: {},
+      hostRemoteConnectedAt: 0,
+      lastHandledRemoteSeq: 0,
+      buzzerUnsub: null,
+      phoneRoomUnsub: null,
+      buzzerTickInterval: null,
+
+      // Phone / Remote Mode State
+      phoneMyId: '',
+      phoneMyName: '',
+      phonePid: '',
+      phoneContestants: [],
+      phoneAllowedIds: [],
+      phoneCooldownUntil: 0,
+      phoneAnswerSummary: '',
+      hostRemoteOpen: false,
+      qrTab: 'buzzer',
+    };
+
+    // =========================================================================
+    // 5. Web Audio SFX & Confetti
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+
+    const sfx = {
+      pop: () => playTone(560, 0.08, 'triangle', 0.11),
+      reveal: () => { playTone(440, 0.1, 'triangle', 0.11, 0); playTone(659, 0.15, 'triangle', 0.12, 0.08); },
+      buzzer: () => { playTone(880, 0.1, 'square', 0.14, 0); playTone(1174, 0.24, 'square', 0.16, 0.09); },
+      correct: () => { playTone(523, 0.1, 'triangle', 0.13, 0); playTone(659, 0.1, 'triangle', 0.13, 0.08); playTone(784, 0.2, 'triangle', 0.15, 0.16); },
+      wrong: () => { playTone(260, 0.16, 'sawtooth', 0.12, 0); playTone(190, 0.26, 'sawtooth', 0.12, 0.12); },
+      fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08)); },
+    };
+
+    let confettiPieces = [];
+    let confettiRaf = null;
+    function launchConfetti(count = 100) {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#10b981', '#00f0ff', '#ffd166', '#ff2e93', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        confettiPieces.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 120,
+          w: 7 + Math.random() * 7,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length],
+        });
+      }
+      if (!confettiRaf) animateConfetti();
+    }
+
+    function animateConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces = confettiPieces.filter((p) => p.y < canvas.height + 40);
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.07;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (confettiPieces.length > 0) confettiRaf = requestAnimationFrame(animateConfetti);
+      else confettiRaf = null;
+    }
+
+    // =========================================================================
+    // 6. Common Helpers
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function genShortCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        info: 'bg-slate-800/95 border-sideB/50 text-white',
+        success: 'bg-emerald/95 border-white/40 text-bgDark',
+        warn: 'bg-gold/95 border-white/40 text-bgDark',
+        error: 'bg-sideA/95 border-white/40 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2700);
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('클립보드에 복사되었습니다!', 'success');
+      } catch (_) {
+        showToast('복사에 실패했습니다.', 'error');
+      }
+      ta.remove();
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function getCurrentIntroSong() {
+      return state.introSongs.find((s) => s.id === state.currentIntroId) || state.introSongs[0] || null;
+    }
+
+    function getCurrentAnswerSummary() {
+      const cur = getCurrentIntroSong();
+      return cur ? `${cur.artist} - ${cur.title} (${cur.year})` : '전주 문제 대기 중';
+    }
+
+    function getActiveConnectedPhonesList() {
+      const now = Date.now();
+      return Object.values(state.connectedPhones || {}).filter((p) => p && now - Number(p.at || 0) < 180000);
+    }
+
+    function isHostRemoteOnline() {
+      return (Date.now() - Number(state.hostRemoteConnectedAt || 0)) < 180000;
+    }
+
+    // =========================================================================
+    // 7. Real-Time Buzzer & Host Secret Remote Sync (100% Compatible with custom.html!)
+    // =========================================================================
+    async function broadcastRoomBuzzerSignal(active) {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
+      try {
+        await setDoc(doc(db, 'rooms', state.roomCode), {
+          customBuzzer: {
+            active: !!active,
+            buzzerCode: state.buzzerCode,
+            activeGame: 'intro_quiz',
+            at: Date.now(),
+          },
+        }, { merge: true });
+      } catch (_) {}
+    }
+
+    async function syncBuzzerDocToFirestore(extra = {}) {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      const payload = {
+        buzzerCode: state.buzzerCode,
+        activeGame: 'intro_quiz',
+        status: state.buzzerStatus,
+        winnerId: state.buzzerWinnerId || null,
+        winnerName: state.buzzerWinnerName || '',
+        winnerColor: state.buzzerWinnerColor || '#ffd166',
+        cooldowns: state.buzzerCooldowns || {},
+        allowedIds: state.matchSuddenDeathIds || [],
+        targetScore: state.matchTargetScore,
+        answerSummary: getCurrentAnswerSummary(),
+        contestants: state.matchContestants.map((c) => ({
+          id: c.id,
+          name: c.name,
+          score: c.score,
+          color: c.color,
+        })),
+        updatedAt: Date.now(),
+        ...extra,
+      };
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), payload, { merge: true });
+      } catch (err) {
+        console.warn('부저 동기화 오류:', err);
+      }
+    }
+
+    function handleIncomingHostRemoteCommand(remoteCmd) {
+      if (!remoteCmd || !remoteCmd.cmd) return;
+      const seq = Number(remoteCmd.seq || 0);
+      if (seq <= state.lastHandledRemoteSeq) return;
+      state.lastHandledRemoteSeq = seq;
+
+      const cmd = remoteCmd.cmd;
+      if (cmd === 'correct') {
+        const cid = remoteCmd.cid || state.buzzerWinnerId;
+        if (cid) awardPointToContestant(cid);
+      } else if (cmd === 'wrong') {
+        markBuzzerWrong();
+      } else if (cmd === 'undo') {
+        undoLastScore();
+      } else if (cmd === 'next') {
+        pickNextRandomIntroSong();
+      } else if (cmd === 'reveal') {
+        clearIntroAutoNext();
+        stopIntroAudio(false);
+        state.introAnswerRevealed = true;
+        sfx.reveal();
+        renderFull();
+      } else if (cmd === 'introPlay' || cmd === 'play1' || cmd === 'play2' || cmd === 'play3' || cmd === 'playHighlight') {
+        playIntroAudio(false);
+      } else if (cmd === 'introPause' || cmd === 'stopSong') {
+        pauseIntroAudioManual();
+      } else if (cmd === 'introRestart') {
+        playIntroAudio(true);
+      } else if (cmd === 'toBoard') {
+        goBackToBoard();
+      }
+    }
+
+    function attachHostBuzzerListener() {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
+      try {
+        state.buzzerUnsub = onSnapshot(doc(db, 'custom_buzzers', state.buzzerCode), (snap) => {
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (d.connectedPhones && typeof d.connectedPhones === 'object') {
+            state.connectedPhones = d.connectedPhones;
+          }
+          if (d.hostRemoteAt) {
+            const wasOnline = isHostRemoteOnline();
+            state.hostRemoteConnectedAt = Number(d.hostRemoteAt || 0);
+            if (!wasOnline && isHostRemoteOnline()) {
+              showToast('👑 방장 비밀 리모컨이 연결되었습니다!', 'success');
+              const qrModal = document.getElementById('buzzer-qr-modal');
+              if (qrModal && !qrModal.classList.contains('hidden') && state.qrTab === 'remote') {
+                closeModal('buzzer-qr-modal');
+              }
+            }
+          }
+
+          if (d.hostRemoteCmd && Number(d.hostRemoteCmd.seq || 0) > state.lastHandledRemoteSeq) {
+            handleIncomingHostRemoteCommand(d.hostRemoteCmd);
+            return;
+          }
+
+          // 참가자 폰이 부저를 눌렀을 때 → 전주 즉시 일시정지!!
+          if (d.status === 'locked' && d.winnerId && state.buzzerWinnerId !== d.winnerId) {
+            state.buzzerStatus = 'locked';
+            state.buzzerWinnerId = d.winnerId;
+            state.buzzerWinnerName = d.winnerName || '참가자';
+            state.buzzerWinnerColor = d.winnerColor || '#ffd166';
+            pauseIntroAudioForBuzzer();
+            sfx.buzzer();
+            showToast(`🔔 ${state.buzzerWinnerName}님 부저 선점! 전주가 일시정지되었습니다!`, 'warn');
+          }
+          renderFull();
+        });
+      } catch (err) {
+        console.warn('부저 리스너 연결 실패:', err);
+      }
+    }
+
+    async function sendHostRemoteCommand(cmd, extra = {}) {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), {
+          hostRemoteAt: Date.now(),
+          hostRemoteCmd: { cmd, seq: Date.now(), ...extra },
+        }, { merge: true });
+        sfx.pop();
+        if (navigator.vibrate) navigator.vibrate(35);
+      } catch (err) {
+        console.warn('원격 명령 오류:', err);
+        showToast('원격 명령 전송 실패', 'error');
+      }
+    }
+
+    async function reportPhonePresence() {
+      if (state.mode !== 'buzzer' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.hostRemoteOpen) {
+        try {
+          await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), { hostRemoteAt: Date.now() }, { merge: true });
+        } catch (_) {}
+        return;
+      }
+      const key = state.phoneMyId || state.phonePid || `guest_${Date.now()}`;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), {
+          connectedPhones: { [key]: { id: key, name: state.phoneMyName || '참가자', at: Date.now() } },
+        }, { merge: true });
+      } catch (_) {}
+    }
+
+    function attachPhoneBuzzerListener() {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
+      reportPhonePresence();
+      state.buzzerUnsub = onSnapshot(doc(db, 'custom_buzzers', state.buzzerCode), (snap) => {
+        if (!snap.exists()) { renderFull(); return; }
+        const data = snap.data();
+        state.buzzerStatus = data.status || 'open';
+        state.buzzerWinnerId = data.winnerId || null;
+        state.buzzerWinnerName = data.winnerName || '';
+        state.buzzerWinnerColor = data.winnerColor || '#ffd166';
+        state.phoneContestants = Array.isArray(data.contestants) ? data.contestants : [];
+        state.phoneAllowedIds = Array.isArray(data.allowedIds) ? data.allowedIds : [];
+        state.phoneAnswerSummary = data.answerSummary || '';
+
+        if (state.phoneContestants.length > 0 && !state.phoneMyId && !state.hostRemoteOpen) {
+          const byId = state.phonePid && state.phoneContestants.find((c) => c.id === state.phonePid);
+          const byName = state.phoneMyName && state.phoneContestants.find((c) => c.name === state.phoneMyName);
+          const matched = byId || byName;
+          if (matched) {
+            state.phoneMyId = matched.id;
+            state.phoneMyName = matched.name;
+            reportPhonePresence();
+          }
+        }
+        if (state.phoneMyId && data.cooldowns?.[state.phoneMyId]) {
+          state.phoneCooldownUntil = Math.max(state.phoneCooldownUntil, Number(data.cooldowns[state.phoneMyId]));
+        }
+        renderFull();
+      });
+
+      if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
+      state.buzzerTickInterval = setInterval(() => {
+        if (state.phoneCooldownUntil > Date.now()) renderFull();
+      }, 400);
+    }
+
+    async function pressPhoneBuzzer() {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (!state.phoneMyId) { showToast('먼저 본인 이름을 선택해 주세요!', 'warn'); return; }
+      if (Date.now() < state.phoneCooldownUntil) { showToast('오답 쿨타임(10초) 대기 중입니다!', 'warn'); return; }
+      if (state.phoneAllowedIds.length > 0 && !state.phoneAllowedIds.includes(state.phoneMyId)) {
+        showToast('현재 연장전 대상자만 부저를 누를 수 있습니다!', 'warn');
+        return;
+      }
+      const me = state.phoneContestants.find((c) => c.id === state.phoneMyId);
+      const myName = me?.name || state.phoneMyName || '참가자';
+      const myColor = me?.color || '#ffd166';
+      try {
+        const ref = doc(db, 'custom_buzzers', state.buzzerCode);
+        let wonLock = false;
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (d.status === 'locked' && d.winnerId) return;
+          if (d.cooldowns?.[state.phoneMyId] && Date.now() < Number(d.cooldowns[state.phoneMyId])) return;
+          tx.update(ref, {
+            status: 'locked',
+            winnerId: state.phoneMyId,
+            winnerName: myName,
+            winnerColor: myColor,
+            lockedAt: Date.now(),
+          });
+          wonLock = true;
+        });
+        if (wonLock) {
+          sfx.buzzer();
+          if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
+        } else {
+          sfx.wrong();
+          showToast('아쉽습니다! 다른 분이 먼저 눌렀습니다!', 'warn');
+        }
+      } catch (err) {
+        console.warn('부저 입력 오류:', err);
+        showToast('네트워크 지연으로 부저 입력에 실패했습니다.', 'error');
+      }
+    }
+
+    function resetBuzzerForNewQuestion(clearCooldowns = true) {
+      state.buzzerStatus = 'open';
+      state.buzzerWinnerId = null;
+      state.buzzerWinnerName = '';
+      if (clearCooldowns) state.buzzerCooldowns = {};
+      syncBuzzerDocToFirestore();
+    }
+
+    // =========================================================================
+    // 8. Scoreboard & Match Rules (7 Points Target · Sudden Death)
+    // =========================================================================
+    function awardPointToContestant(cid) {
+      const target = state.matchContestants.find((c) => c.id === cid);
+      if (!target) return;
+      state.matchScoreHistory.push({
+        scores: state.matchContestants.map((c) => ({ id: c.id, score: c.score })),
+        finished: state.matchFinished,
+        suddenIds: [...state.matchSuddenDeathIds],
+      });
+
+      target.score += 1;
+      stopIntroAudio(true);
+      state.introAnswerRevealed = true;
+
+      if (state.matchSuddenDeathIds.length > 0 && state.matchSuddenDeathIds.includes(cid)) {
+        state.matchSuddenDeathIds = [];
+        state.matchFinished = true;
+        sfx.fanfare();
+        launchConfetti(150);
+        showToast(`🏆 서든데스 승리! ${target.name}님 최종 우승!!`, 'success');
+      } else if (target.score >= state.matchTargetScore) {
+        state.matchFinished = true;
+        sfx.fanfare();
+        launchConfetti(150);
+        showToast(`🏆 ${target.name}님 ${state.matchTargetScore}점 선취 최종 승리!!`, 'success');
+      } else {
+        sfx.correct();
+        launchConfetti(55);
+        if (state.introAutoNextOnCorrect) {
+          showToast(`🎉 ${target.name}님 정답! (+1점 → ${target.score}점) · 2.5초 후 다음 전주로 넘어갑니다!`, 'success');
+          scheduleIntroAutoNext();
+        } else {
+          showToast(`🎉 ${target.name}님 정답! (+1점 → 현재 ${target.score}점)`, 'success');
+        }
+      }
+
+      resetBuzzerForNewQuestion(true);
+      renderFull();
+    }
+
+    function markBuzzerWrong() {
+      const wid = state.buzzerWinnerId;
+      const wName = state.buzzerWinnerName;
+      if (wid) {
+        state.buzzerCooldowns = {
+          ...(state.buzzerCooldowns || {}),
+          [wid]: Date.now() + BUZZER_COOLDOWN_MS,
+        };
+      }
+      state.buzzerStatus = 'open';
+      state.buzzerWinnerId = null;
+      state.buzzerWinnerName = '';
+      sfx.wrong();
+      syncBuzzerDocToFirestore();
+      renderFull();
+
+      if (wName) showToast(`❌ ${wName}님 땡! (10초 잠금) 멈춘 지점부터 전주가 이어서 재생됩니다!`, 'error');
+      setTimeout(() => {
+        if (state.buzzerStatus === 'open' && !state.introAnswerRevealed && !state.matchFinished) {
+          resumeIntroAudioFromPause();
+        }
+      }, 420);
+    }
+
+    function undoLastScore() {
+      clearIntroAutoNext();
+      const prev = state.matchScoreHistory.pop();
+      if (!prev) { showToast('되돌릴 점수 기록이 없습니다.', 'info'); return; }
+      for (const s of prev.scores) {
+        const c = state.matchContestants.find((x) => x.id === s.id);
+        if (c) c.score = s.score;
+      }
+      state.matchFinished = prev.finished;
+      state.matchSuddenDeathIds = prev.suddenIds;
+      sfx.pop();
+      syncBuzzerDocToFirestore();
+      renderFull();
+      showToast('↩️ 직전 점수 부여를 취소했습니다.', 'info');
+    }
+
+    function resetMatchScores() {
+      clearIntroAutoNext();
+      stopIntroAudio(true);
+      state.matchContestants.forEach((c) => { c.score = 0; });
+      state.matchQuestionCount = 1;
+      state.matchFinished = false;
+      state.matchSuddenDeathIds = [];
+      state.matchScoreHistory = [];
+      state.introAnswerRevealed = false;
+      resetBuzzerForNewQuestion(true);
+      sfx.pop();
+      renderFull();
+    }
+
+    function getMatchRankingSummary() {
+      const sorted = [...state.matchContestants].sort((a, b) => b.score - a.score);
+      const groups = [];
+      for (const c of sorted) {
+        const last = groups[groups.length - 1];
+        if (last && last.score === c.score) last.members.push(c);
+        else groups.push({ score: c.score, members: [c] });
+      }
+      const tiedGroups = groups.filter((g) => g.members.length > 1);
+      return { sorted, groups, tiedGroups };
+    }
+
+    // =========================================================================
+    // 9. Intro-Only Audio Engine (Pause on Buzzer · Resume on Wrong · Strict Intro Cut!)
+    // =========================================================================
+    const audioEl = new Audio();
+    audioEl.crossOrigin = 'anonymous';
+    let introProgressTimer = null;
+    let introAutoNextTimer = null;
+
+    function clearIntroAutoNext() {
+      if (introAutoNextTimer) { clearTimeout(introAutoNextTimer); introAutoNextTimer = null; }
+    }
+
+    function scheduleIntroAutoNext() {
+      clearIntroAutoNext();
+      introAutoNextTimer = setTimeout(() => {
+        introAutoNextTimer = null;
+        if (!state.matchFinished) pickNextRandomIntroSong();
+      }, 2500);
+    }
+
+    function stopIntroProgressLoop() {
+      if (introProgressTimer) { clearInterval(introProgressTimer); introProgressTimer = null; }
+    }
+
+    function updateIntroProgressDom() {
+      const limit = Math.max(5, Number(state.introLimitSec || 12));
+      const cur = Math.min(limit, Math.max(0, Number(state.introCurrentSec || 0)));
+      const pct = Math.min(100, Math.round((cur / limit) * 100));
+      const bar = document.getElementById('intro-progress-bar');
+      const txt = document.getElementById('intro-time-text');
+      if (bar) bar.style.width = `${pct}%`;
+      if (txt) txt.textContent = `${cur.toFixed(1)}초 / ${limit.toFixed(1)}초 (전주 끝)`;
+    }
+
+    function startIntroProgressLoop() {
+      stopIntroProgressLoop();
+      introProgressTimer = setInterval(() => {
+        if (!state.introIsPlaying) { stopIntroProgressLoop(); return; }
+        const limit = Math.max(5, Number(state.introLimitSec || 12));
+        const t = Number(audioEl.currentTime || 0);
+        state.introCurrentSec = Math.min(limit, t);
+        updateIntroProgressDom();
+
+        if (t >= limit || audioEl.ended) {
+          try { audioEl.pause(); } catch (_) {}
+          state.introCurrentSec = limit;
+          state.introIsPlaying = false;
+          state.introPausedByBuzzer = false;
+          state.introEnded = true;
+          stopIntroProgressLoop();
+          renderFull();
+          showToast(`⏹ 딱 전주 구간(${limit}초)까지만 재생되었습니다!`, 'info');
+        }
+      }, 60);
+    }
+
+    function stopIntroAudio(resetTime = true) {
+      stopIntroProgressLoop();
+      clearIntroAutoNext();
+      try {
+        audioEl.pause();
+        if (resetTime) audioEl.currentTime = 0;
+      } catch (_) {}
+      state.introIsPlaying = false;
+      state.introPausedByBuzzer = false;
+      if (resetTime) {
+        state.introCurrentSec = 0;
+        state.introEnded = false;
+      }
+    }
+
+    function pauseIntroAudioForBuzzer() {
+      stopIntroProgressLoop();
+      try {
+        if (!audioEl.paused) {
+          state.introCurrentSec = Math.min(state.introLimitSec, Number(audioEl.currentTime || state.introCurrentSec || 0));
+          audioEl.pause();
+          state.introPausedByBuzzer = true;
+        }
+      } catch (_) {}
+      state.introIsPlaying = false;
+    }
+
+    function pauseIntroAudioManual() {
+      stopIntroProgressLoop();
+      try {
+        if (!audioEl.paused) {
+          state.introCurrentSec = Math.min(state.introLimitSec, Number(audioEl.currentTime || state.introCurrentSec || 0));
+          audioEl.pause();
+        }
+      } catch (_) {}
+      state.introIsPlaying = false;
+      state.introPausedByBuzzer = false;
+      renderFull();
+    }
+
+    async function resolveSingleIntroPreview(song) {
+      if (!song || song.previewUrl || song.blobDataUrl) return song?.previewUrl || song?.blobDataUrl || '';
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 4500);
+        const q = song.q || `${song.artist} ${song.title}`;
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=3&country=KR`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (!res.ok) return '';
+        const data = await res.json();
+        const found = (data.results || []).find((r) => r.previewUrl);
+        if (found?.previewUrl) {
+          song.previewUrl = found.previewUrl;
+          song.artworkUrl = found.artworkUrl100 || '';
+          await idbPut('introSongs', song);
+          return song.previewUrl;
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    async function prefetchIntroSongsInBackground() {
+      const missing = state.introSongs.filter((s) => !s.previewUrl && !s.blobDataUrl);
+      for (let i = 0; i < missing.length; i += 4) {
+        const chunk = missing.slice(i, i + 4);
+        await Promise.all(chunk.map((s) => resolveSingleIntroPreview(s)));
+      }
+    }
+
+    async function playIntroAudio(fromStart = false) {
+      const cur = getCurrentIntroSong();
+      if (!cur) { showToast('재생할 전주 곡이 없습니다!', 'warn'); return; }
+      clearIntroAutoNext();
+
+      let srcUrl = cur.blobDataUrl || cur.previewUrl || '';
+      if (!srcUrl) {
+        showToast('🎹 전주 음원을 불러오는 중...', 'info');
+        srcUrl = await resolveSingleIntroPreview(cur);
+      }
+      if (!srcUrl) {
+        showToast('이 곡의 음원을 찾을 수 없습니다. [⏭️ 다음 랜덤 곡]을 눌러주세요!', 'error');
+        return;
+      }
+
+      const limit = Math.max(5, Number(state.introLimitSec || 12));
+      const startAt = (fromStart || state.introEnded || state.introCurrentSec >= limit - 0.15)
+        ? 0
+        : Math.max(0, Number(state.introCurrentSec || 0));
+
+      try {
+        if (audioEl.src !== srcUrl) audioEl.src = srcUrl;
+        audioEl.currentTime = startAt;
+        state.introCurrentSec = startAt;
+        state.introEnded = false;
+        state.introPausedByBuzzer = false;
+        state.introIsPlaying = true;
+        renderFull();
+        await audioEl.play();
+        startIntroProgressLoop();
+      } catch (err) {
+        console.warn('전주 재생 오류:', err);
+        state.introIsPlaying = false;
+        stopIntroProgressLoop();
+        renderFull();
+        showToast('브라우저 자동 재생 제한입니다. 화면을 한 번 클릭 후 다시 눌러주세요!', 'warn');
+      }
+    }
+
+    async function resumeIntroAudioFromPause() {
+      const limit = Math.max(5, Number(state.introLimitSec || 12));
+      if (state.introEnded || state.introCurrentSec >= limit - 0.15) {
+        state.introPausedByBuzzer = false;
+        renderFull();
+        showToast(`⏹ 이미 전주 끝(${limit}초)까지 재생되었습니다!`, 'info');
+        return;
+      }
+      await playIntroAudio(false);
+    }
+
+    function getUsedIntroKeysSet() {
+      try {
+        const arr = JSON.parse(safeLSGet(LS_USED_INTRO_KEYS, '[]'));
+        if (Array.isArray(arr)) return new Set(arr);
+      } catch (_) {}
+      return new Set();
+    }
+
+    function saveUsedIntroKeysSet(s) {
+      safeLSSet(LS_USED_INTRO_KEYS, JSON.stringify([...s]));
+    }
+
+    function getRemainingIntroPoolCount() {
+      const used = getUsedIntroKeysSet();
+      return CURATED_INTRO_SONG_POOL.filter((s) => !used.has(`${s.artist}_${s.title}`)).length;
+    }
+
+    async function loadCuratedIntroPreset(rotateNew30 = false) {
+      if (state.isLoadingIntroPreset) return;
+      state.isLoadingIntroPreset = true;
+      renderFull();
+      try {
+        let used = getUsedIntroKeysSet();
+        if (getRemainingIntroPoolCount() < 30) used = new Set();
+        const avail = shuffleArray(CURATED_INTRO_SONG_POOL.filter((s) => !used.has(`${s.artist}_${s.title}`)));
+        const picked = avail.slice(0, 30);
+        picked.forEach((s) => used.add(`${s.artist}_${s.title}`));
+        saveUsedIntroKeysSet(used);
+
+        const existingCustom = state.introSongs.filter((s) => !s.isPreset);
+        const existingPresets = state.introSongs.filter((s) => s.isPreset);
+        for (const old of existingPresets) await idbDelete('introSongs', old.id);
+
+        const newDocs = picked.map((item, idx) => ({
+          id: `preset_intro_${Date.now()}_${idx}`,
+          isPreset: true,
+          era: item.era,
+          year: item.year,
+          artist: item.artist,
+          title: item.title,
+          q: item.q,
+          previewUrl: '',
+          createdAt: Date.now() + idx,
+        }));
+        for (const d of newDocs) await idbPut('introSongs', d);
+
+        state.introSongs = [...existingCustom, ...newDocs];
+        state.playedIntroIds = [];
+        state.introAnswerRevealed = false;
+        state.currentIntroId = state.introSongs[0]?.id || null;
+        if (rotateNew30) {
+          stopIntroAudio(true);
+          state.matchQuestionCount = 1;
+          resetBuzzerForNewQuestion(true);
+        }
+        if (state.introSongs[0]) await resolveSingleIntroPreview(state.introSongs[0]);
+        prefetchIntroSongsInBackground();
+        showToast(`🎹 1990~2026 대중가요 새 30곡을 불러왔습니다! (남은 풀 ${getRemainingIntroPoolCount()}곡)`, 'success');
+      } catch (err) {
+        console.warn('전주 30곡 로드 오류:', err);
+        showToast('전주 곡을 불러오는 중 오류가 발생했습니다.', 'error');
+      } finally {
+        state.isLoadingIntroPreset = false;
+        renderFull();
+      }
+    }
+
+    async function pickNextRandomIntroSong() {
+      if (!state.introSongs.length) return;
+      stopIntroAudio(true);
+      if (state.currentIntroId && !state.playedIntroIds.includes(state.currentIntroId)) {
+        state.playedIntroIds.push(state.currentIntroId);
+      }
+      let pool = state.introSongs.filter((s) => !state.playedIntroIds.includes(s.id));
+      if (!pool.length) {
+        state.playedIntroIds = [];
+        pool = [...state.introSongs];
+        showToast('30곡을 모두 풀었습니다! [🔄 새로운 30곡] 버튼으로 새 곡을 받을 수 있어요!', 'info');
+      }
+      const readyPool = pool.filter((s) => !!(s.previewUrl || s.blobDataUrl));
+      const sourcePool = readyPool.length > 0 ? readyPool : pool;
+      const next = sourcePool[Math.floor(Math.random() * sourcePool.length)];
+      state.currentIntroId = next.id;
+      state.introAnswerRevealed = false;
+      state.matchQuestionCount += 1;
+      resetBuzzerForNewQuestion(true);
+      sfx.pop();
+      renderFull();
+      if (!next.previewUrl && !next.blobDataUrl) {
+        await resolveSingleIntroPreview(next);
+        renderFull();
+      }
+    }
+
+    async function handleUploadIntroMp3Files(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let added = 0;
+      for (const f of files) {
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(f);
+        });
+        if (!dataUrl) continue;
+        const clean = f.name.replace(/\.[^/.]+$/, '');
+        const parts = clean.split('-').map((x) => x.trim());
+        const item = {
+          id: `custom_intro_mp3_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          isPreset: false,
+          era: '직접 MP3',
+          artist: parts.length >= 2 ? parts[0] : '직접 업로드',
+          title: parts.length >= 2 ? parts.slice(1).join(' - ') : clean,
+          year: 'MP3',
+          blobDataUrl: dataUrl,
+          createdAt: Date.now(),
+        };
+        await idbPut('introSongs', item);
+        state.introSongs.unshift(item);
+        added++;
+      }
+      if (added > 0) {
+        stopIntroAudio(true);
+        state.currentIntroId = state.introSongs[0].id;
+        state.introAnswerRevealed = false;
+        sfx.reveal();
+        syncBuzzerDocToFirestore();
+        renderFull();
+        showToast(`📁 전주 MP3 파일 ${added}곡이 추가되었습니다!`, 'success');
+      }
+    }
+
+    function goBackToBoard() {
+      stopIntroAudio(true);
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다.', 'info');
+        return;
+      }
+      const qs = [];
+      if (state.roomCode) qs.push(`room=${encodeURIComponent(state.roomCode)}`);
+      if (state.fromSource) qs.push(`from=${encodeURIComponent(state.fromSource)}`);
+      window.location.href = `custom.html${qs.length ? `?${qs.join('&')}` : ''}`;
+    }
+
+    async function goBackOrigin() {
+      stopIntroAudio(true);
+      await broadcastRoomBuzzerSignal(false);
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다.', 'info');
+        return;
+      }
+      if (state.fromSource === 'game5') {
+        window.close();
+        setTimeout(() => {
+          window.location.href = state.roomCode ? `game5.html?room=${encodeURIComponent(state.roomCode)}&role=host` : 'game5.html';
+        }, 200);
+        return;
+      }
+      if (state.roomCode) {
+        window.location.href = `index.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+      } else {
+        window.location.href = 'index.html';
+      }
+    }
+
+    // =========================================================================
+    // 10. UI Renderers (Header, Wide 2-Column Intro Quiz, Scoreboard, Phone)
+    // =========================================================================
+    function renderHeader() {
+      const phones = getActiveConnectedPhonesList();
+      const remoteOn = isHostRemoteOnline();
+      return `
+        <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2">
+          <div class="w-full max-w-[1760px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="window.__intro.backToBoard()" class="text-sm sm:text-base font-black text-white hover:text-emerald transition">⚔️ 순위 결정전 · GAME #4</button>
+              <span class="px-2 py-0.5 rounded-lg bg-emerald/20 border border-emerald/40 text-emerald font-black text-[11px]">ROOM ${escapeHtml(state.buzzerCode)}</span>
+              <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${phones.length > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
+                📱 폰 부저: ${phones.length}명
+              </span>
+              <button onclick="window.__intro.openBuzzerQr('remote')" class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border transition ${remoteOn ? 'bg-gold/25 border-gold text-gold glow-gold' : 'bg-amber-500/15 border-amber-400/50 text-amber-200 hover:bg-amber-500/25'}">
+                ${remoteOn ? '👑 방장리모컨 연결됨 ✓' : '👑 방장리모컨 연결'}
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__intro.backToBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">🎴 게임판으로</button>
+              <button onclick="window.__intro.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
+              <button onclick="window.__intro.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
+              <button onclick="window.__intro.goOrigin()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+                ${state.fromSource === 'game5' ? '🏆 5번 게임 복귀' : '🏠 허브 (폰 복귀)'}
+              </button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderHostScoreboardPanel(peekLabel) {
+      const { sorted, tiedGroups } = getMatchRankingSummary();
+      const compactGrid = state.matchContestants.length >= 6;
+      const cols = compactGrid ? 'grid-cols-2' : (state.matchContestants.length <= 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3');
+
+      return `
+        <div class="neon-card rounded-3xl p-3.5 sm:p-4 border border-gold/40 flex flex-col gap-2.5 h-full min-h-0 overflow-hidden">
+          <div class="shrink-0 flex flex-wrap items-center justify-between gap-1.5">
+            <div class="text-xs sm:text-sm font-black text-gold">👑 방장 점수판 · ${state.matchTargetScore}점 선취 승리</div>
+            <div class="flex items-center gap-1">
+              <button onclick="window.__intro.toggleHostPeek()" class="px-2.5 py-1 rounded-lg ${state.matchHostPeek ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300 border border-white/15'} text-[11px] font-black transition">
+                ${state.matchHostPeek ? '🙈 정답 숨김' : '🫣 빔프 정답보기'}
+              </button>
+              ${state.matchScoreHistory.length ? `<button onclick="window.__intro.undoScore()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-bold">↩️</button>` : ''}
+              <button onclick="window.__intro.resetScores()" class="px-2 py-1 rounded-lg bg-sideB/20 border border-sideB/40 text-sideB text-[11px] font-black">🔄</button>
+            </div>
+          </div>
+
+          ${state.matchHostPeek ? `
+            <div class="shrink-0 rounded-xl bg-amber-500/15 border border-gold/50 px-3 py-1.5">
+              <div class="text-[10px] font-black text-amber-300">🔑 [방장 정답 확인 · 빔프 노출 주의!]</div>
+              <div class="text-xs sm:text-sm font-black text-white truncate">${peekLabel}</div>
+            </div>
+          ` : `
+            <div class="shrink-0 rounded-xl bg-slate-900/90 border border-white/10 px-3 py-1.5 flex items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-slate-400 truncate">🛡️ 빔프 정답 숨김 중 (👑 방장 폰 리모컨에서 확인!)</div>
+              <button onclick="window.__intro.openBuzzerQr('remote')" class="px-2 py-0.5 rounded-lg bg-gold/20 border border-gold/50 text-gold text-[10px] font-black shrink-0">👑 리모컨</button>
+            </div>
+          `}
+
+          ${state.buzzerStatus === 'locked' && state.buzzerWinnerId ? `
+            <div class="shrink-0 animate-pop rounded-2xl bg-gradient-to-r from-sideA/30 via-amber-500/20 to-gold/30 border-2 border-gold glow-gold p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-base sm:text-lg font-black text-white truncate">🔔 <span class="text-gold">${escapeHtml(state.buzzerWinnerName)}</span>님 부저 선점!</div>
+                <span class="px-2 py-0.5 rounded-full bg-gold text-bgDark text-[10px] font-black shrink-0">전주 정지됨</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="window.__intro.awardPoint('${state.buzzerWinnerId}')" class="py-2.5 rounded-xl bg-emerald hover:brightness-110 text-bgDark font-black text-xs sm:text-sm shadow-lg transition">🎉 정답! (+1)</button>
+                <button onclick="window.__intro.markWrong()" class="py-2.5 rounded-xl bg-sideA hover:brightness-110 text-white font-black text-xs sm:text-sm shadow-lg transition">❌ 땡! (전주 이어재생)</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${state.matchFinished ? `
+            <div class="shrink-0 animate-pop rounded-2xl bg-emerald/15 border-2 border-emerald p-3 space-y-2 text-center">
+              <div class="text-base sm:text-lg font-black text-gold">🏆 최종 우승: ${escapeHtml(sorted[0]?.name || '')} (${sorted[0]?.score || 0}점)!</div>
+              <div class="flex flex-wrap justify-center gap-1.5">
+                ${sorted.map((c, i) => `<span class="px-2.5 py-0.5 rounded-full bg-slate-900 border border-white/15 text-[11px] font-black text-white">${i + 1}위 ${escapeHtml(c.name)} (${c.score}점)</span>`).join('')}
+              </div>
+              ${tiedGroups.length > 0 ? `
+                <div class="pt-1 flex flex-wrap justify-center gap-1.5">
+                  ${tiedGroups.map((g, gi) => `
+                    <button onclick="window.__intro.startSuddenDeath(${gi})" class="px-3 py-1.5 rounded-xl bg-sideA text-white text-[11px] font-black">⚔️ 동점자(${g.members.map((m) => m.name).join('·')}) 서든데스!</button>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <div class="flex-1 min-h-0 overflow-y-auto pr-0.5">
+            <div class="grid ${cols} gap-2">
+              ${state.matchContestants.map((c) => {
+                const isWinnerLocked = state.buzzerStatus === 'locked' && state.buzzerWinnerId === c.id;
+                const pct = Math.min(100, Math.round((c.score / Math.max(1, state.matchTargetScore)) * 100));
+                return `
+                  <div class="rounded-2xl ${compactGrid ? 'p-2' : 'p-2.5'} bg-slate-900/90 border-2 transition ${isWinnerLocked ? 'border-gold glow-gold' : 'border-white/10'} flex flex-col justify-between gap-1.5">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-xs sm:text-sm font-black text-white truncate"><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${c.color}"></span>${escapeHtml(c.name)}</span>
+                      <span class="text-sm sm:text-base font-black text-gold tabular-nums">${c.score}<span class="text-[10px] text-slate-400">/${state.matchTargetScore}</span></span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${c.color}"></div>
+                    </div>
+                    <button onclick="window.__intro.awardPoint('${c.id}')" class="w-full py-1.5 rounded-xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-[11px] shadow transition">
+                      🎉 정답! (+1)
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderIntroQuizView() {
+      const cur = getCurrentIntroSong();
+      const remPool = getRemainingIntroPoolCount();
+      const unplayedCount = Math.max(0, state.introSongs.length - state.playedIntroIds.length);
+      const peekLabel = cur ? `${escapeHtml(cur.artist)} - ${escapeHtml(cur.title)} (${cur.year})` : '곡 없음';
+      const limit = Math.max(5, Number(state.introLimitSec || 12));
+      const curSec = Math.min(limit, Math.max(0, Number(state.introCurrentSec || 0)));
+      const pct = Math.min(100, Math.round((curSec / limit) * 100));
+
+      const statusText = state.introIsPlaying
+        ? '🎹 전주 재생 중!! 부저를 누르면 그 자리에서 바로 멈춥니다!'
+        : (state.introPausedByBuzzer
+            ? `⏸ 부저 선점으로 일시정지 (${curSec.toFixed(1)}초) · 틀리면 여기서 이어서 재생됩니다!`
+            : (state.introEnded
+                ? `⏹ 딱 전주(${limit}초)까지만 재생 완료! 필요시 [🔁 처음부터]를 눌러주세요.`
+                : (curSec > 0
+                    ? `⏸ 일시정지 중 (${curSec.toFixed(1)}초) · [▶️ 이어듣기]를 눌러 계속 들려주세요!`
+                    : '🎹 [▶️ 전주 재생]을 눌러 1990~2026 대중가요 전주를 들려주세요!')));
+
+      return `
+        <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1720px] mx-auto overflow-hidden">
+          <!-- 상단 게임 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-emerald/45 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-lg bg-emerald/20 border border-emerald/60 text-emerald text-[11px] font-black">GAME #4</span>
+              <h1 class="text-base sm:text-lg font-black text-white">🎹 1990~2026 대중가요 전주만 듣고 맞히기</h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold text-[11px] font-black">문제 ${state.matchQuestionCount} / ${state.matchMaxQuestions} · 목표 ${state.matchTargetScore}점</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-sideB/15 border border-sideB/40 text-sideB text-[11px] font-black">보유 ${state.introSongs.length}곡 (미출제 ${unplayedCount})</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__intro.openBuzzerQr('buzzer')" class="px-3 py-1.5 rounded-xl bg-sideA/25 hover:bg-sideA/40 border border-sideA text-pink-100 text-xs font-black transition">🔔 폰 부저 · 리모컨 QR</button>
+              <button onclick="window.__intro.openContestants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-emerald text-xs font-black transition">👥 대결 참가자 (${state.matchContestants.length}명)</button>
+              <button onclick="window.__intro.loadNew30IntroSongs()" ${state.isLoadingIntroPreset ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald to-sideB text-bgDark text-xs font-black hover:brightness-110 transition ${unplayedCount <= 1 ? 'animate-bounce' : ''}">
+                ${state.isLoadingIntroPreset ? '⏳ 로딩...' : `🔄 새로운 30곡 (남은 ${remPool}곡)`}
+              </button>
+              <button onclick="window.__intro.triggerIntroMp3Upload()" class="px-3 py-1.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/35 border border-purple-400/50 text-purple-200 text-xs font-black transition">📁 MP3 업로드</button>
+              <button onclick="window.__intro.openIntroList()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB text-xs font-black transition">📜 곡 목록 (${state.introSongs.length})</button>
+            </div>
+          </div>
+
+          <!-- 와이드 2단 본문 -->
+          <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+            <div class="lg:col-span-7 h-full min-h-0 neon-card rounded-3xl p-4 sm:p-6 border border-white/15 flex flex-col justify-between gap-3.5 overflow-hidden">
+              <div class="shrink-0 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-3 py-1 rounded-full bg-emerald/20 text-emerald text-xs font-black">🎹 1990~2026 INTRO ONLY</span>
+                  <span class="px-3 py-1 rounded-full bg-gold/20 text-gold text-xs font-black">❓ TRACK ${state.matchQuestionCount} / ${state.matchMaxQuestions}</span>
+                </div>
+                <button onclick="window.__intro.nextRandomIntroSong()" class="px-5 py-2 rounded-xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-xs sm:text-sm shadow-lg transition">
+                  ⏭️ 다음 랜덤 곡 출제 →
+                </button>
+              </div>
+
+              <!-- 중앙 전주 플레이어 & 실시간 전주 타임라인 -->
+              <div class="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 bg-slate-950/85 rounded-3xl border border-emerald/25 p-5">
+                <div class="flex items-end justify-center gap-2 h-20">
+                  ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `
+                    <div class="w-3 sm:w-4 rounded-full bg-gradient-to-t from-emerald via-sideB to-gold ${state.introIsPlaying ? 'eq-bar' : ''}"
+                      style="height:${state.introIsPlaying ? (42 + (i % 4) * 12) : (state.introPausedByBuzzer ? 26 : 16)}px; animation-delay:${i * 0.07}s;"></div>
+                  `).join('')}
+                </div>
+
+                <div class="text-center space-y-1 max-w-xl">
+                  <div class="text-lg sm:text-xl font-black ${state.introIsPlaying ? 'text-emerald animate-pulse' : (state.introPausedByBuzzer ? 'text-gold' : 'text-white')} break-keep">
+                    ${statusText}
+                  </div>
+                  <div class="text-[11px] sm:text-xs text-slate-400">
+                    부저 누르면 자동 일시정지 · <b class="text-sideA">땡!이면 멈춘 지점부터 자동 이어재생</b> · <b class="text-emerald">정답이면 다음 문제로!</b>
+                  </div>
+                </div>
+
+                <!-- 딱 전주까지만 타임라인 바 -->
+                <div class="w-full max-w-lg space-y-1.5">
+                  <div class="flex items-center justify-between text-xs font-black">
+                    <span class="text-emerald">🎹 전주 구간 진행도</span>
+                    <span id="intro-time-text" class="text-gold tabular-nums">${curSec.toFixed(1)}초 / ${limit.toFixed(1)}초 (전주 끝)</span>
+                  </div>
+                  <div class="w-full h-3.5 rounded-full bg-slate-900 border border-white/15 overflow-hidden">
+                    <div id="intro-progress-bar" class="h-full rounded-full bg-gradient-to-r from-emerald via-sideB to-gold transition-all duration-75" style="width:${pct}%"></div>
+                  </div>
+                </div>
+
+                <!-- 전주 재생 / 일시정지 / 처음부터 메인 버튼 -->
+                <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  ${state.introIsPlaying ? `
+                    <button onclick="window.__intro.pauseIntro()" class="px-8 py-3.5 rounded-2xl bg-amber-400 hover:brightness-110 active:scale-95 text-bgDark font-black text-base shadow-xl glow-gold transition">
+                      ⏸ 전주 일시정지
+                    </button>
+                  ` : `
+                    <button onclick="window.__intro.playIntro(false)" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-base shadow-xl glow-emerald transition">
+                      ${curSec > 0 && !state.introEnded ? `▶️ 전주 이어듣기 (${curSec.toFixed(1)}초~)` : `▶️ 전주 재생 (${limit}초 컷)`}
+                    </button>
+                  `}
+                  <button onclick="window.__intro.playIntro(true)" class="px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-black text-sm transition">
+                    🔁 전주 처음부터
+                  </button>
+                </div>
+
+                <!-- 전주 컷 길이 & 정답 시 자동 다음 문제 옵션 -->
+                <div class="flex flex-wrap items-center justify-center gap-2 text-[11px]">
+                  <div class="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1.5 rounded-xl border border-white/10">
+                    <span class="font-bold text-slate-400 mr-1">전주 길이:</span>
+                    ${[8, 10, 12, 15].map((sec) => `
+                      <button onclick="window.__intro.setIntroLimit(${sec})" class="px-2 py-0.5 rounded-lg font-black transition ${limit === sec ? 'bg-emerald text-bgDark' : 'bg-slate-800 text-slate-300 hover:text-white'}">${sec}초</button>
+                    `).join('')}
+                  </div>
+                  <button onclick="window.__intro.toggleIntroAutoNext()" class="px-3 py-1.5 rounded-xl border font-black transition ${state.introAutoNextOnCorrect ? 'bg-gold/20 border-gold text-gold' : 'bg-slate-900 border-white/15 text-slate-400'}">
+                    ${state.introAutoNextOnCorrect ? '⏭️ 정답 시 자동 다음 문제 ON' : '⏭️ 정답 시 자동 다음 문제 OFF'}
+                  </button>
+                </div>
+              </div>
+
+              <!-- 정답 표시 바 -->
+              <div class="shrink-0 space-y-2">
+                <div class="rounded-2xl bg-slate-950/90 border ${state.introAnswerRevealed ? 'border-gold/70' : 'border-white/10'} px-4 py-3 text-center">
+                  ${state.introAnswerRevealed && cur ? `
+                    <div class="text-2xl sm:text-3xl font-black text-gold break-keep">${escapeHtml(cur.artist)} - ${escapeHtml(cur.title)}</div>
+                    <div class="text-xs font-bold text-emerald mt-0.5">${escapeHtml(cur.year)}년 발매 · ${escapeHtml(cur.era || '1990~2026')}</div>
+                  ` : `
+                    <div class="text-base sm:text-lg font-black text-gold">이 전주의 가수와 노래 제목은?</div>
+                  `}
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <button onclick="window.__intro.revealIntroAnswer()" class="px-6 py-2.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/60 text-gold font-black text-xs transition">
+                    👀 전체 정답 공개
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 h-full min-h-0">
+              ${renderHostScoreboardPanel(peekLabel)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 스마트폰 부저 & 👑 방장 비밀 리모컨 화면 (?mode=buzzer)
+    function renderPhoneBuzzerView() {
+      const contestants = state.phoneContestants || [];
+      const me = contestants.find((c) => c.id === state.phoneMyId);
+      const cdRem = Math.max(0, Math.ceil((state.phoneCooldownUntil - Date.now()) / 1000));
+      const isWinnerMe = state.buzzerStatus === 'locked' && state.buzzerWinnerId === state.phoneMyId;
+      const isLockedOther = state.buzzerStatus === 'locked' && state.buzzerWinnerId && state.buzzerWinnerId !== state.phoneMyId;
+      const isAllowed = !state.phoneAllowedIds.length || state.phoneAllowedIds.includes(state.phoneMyId);
+      const isHostRemote = !!state.hostRemoteOpen;
+
+      if (!isHostRemote && !me && contestants.length > 0 && !state.phoneMyName) {
+        return `
+          <div class="h-full flex flex-col justify-center p-5 max-w-md w-full mx-auto gap-5 overflow-y-auto">
+            <div class="text-center space-y-1.5">
+              <span class="inline-block px-3.5 py-1 rounded-full bg-emerald/20 border border-emerald text-emerald text-xs font-black">🎹 전주 맞히기 부저 · CODE ${escapeHtml(state.buzzerCode)}</span>
+              <h1 class="text-2xl font-black text-white">본인 이름을 선택하세요!</h1>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${contestants.map((c) => `
+                <button onclick="window.__intro.phoneSelectSelf('${c.id}')" class="p-4 rounded-2xl bg-slate-900/90 border-2 border-white/15 hover:border-gold text-base font-black text-white active:scale-95 transition">
+                  ${escapeHtml(c.name)}
+                </button>
+              `).join('')}
+            </div>
+            <button onclick="window.__intro.toggleHostRemote()" class="w-full py-3 rounded-2xl bg-gold/20 border border-gold text-gold font-black text-xs">👑 방장이신가요? 비밀 정답 리모컨 열기</button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-y-auto">
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border ${isHostRemote ? 'border-gold glow-gold' : 'border-white/15'} flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] font-black ${isHostRemote ? 'text-gold' : 'text-emerald'} truncate">
+                ${isHostRemote ? '👑 방장 비밀 리모컨' : '🎹 1990~2026 전주 맞히기'} · CODE ${escapeHtml(state.buzzerCode)}
+              </div>
+              <div class="text-base font-black text-white truncate">${isHostRemote ? '전주 맞히기 (7점 내기)' : `${escapeHtml(me?.name || state.phoneMyName || '참가자')} ${me ? `· ${me.score}점` : ''}`}</div>
+            </div>
+            <button onclick="window.__intro.toggleHostRemote()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black border transition ${isHostRemote ? 'bg-gold text-bgDark border-gold' : 'bg-gold/15 border-gold/50 text-gold'}">
+              ${isHostRemote ? '🔔 부저모드' : '👑 리모컨'}
+            </button>
+          </div>
+
+          ${isHostRemote ? `
+            <div class="flex-1 flex flex-col gap-3">
+              <div class="neon-card rounded-3xl p-4 border-2 border-gold glow-gold text-center space-y-1.5">
+                <div class="text-[11px] font-black text-gold">🔑 방장 전용 비밀 정답 (빔프엔 안 보임!)</div>
+                <div class="text-xl font-black text-white break-keep">${escapeHtml(state.phoneAnswerSummary || '전주 문제 대기 중')}</div>
+              </div>
+
+              ${state.buzzerStatus === 'locked' && state.buzzerWinnerId ? `
+                <div class="animate-pop neon-card rounded-2xl p-3.5 border-2 border-sideA glow-a space-y-2.5">
+                  <div class="text-center text-base font-black text-gold">🔔 부저 선점: ${escapeHtml(state.buzzerWinnerName)} (전주 정지됨)</div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="window.__intro.remoteCmd('correct', { cid: '${state.buzzerWinnerId}' })" class="py-3 rounded-xl bg-emerald text-bgDark font-black text-sm active:scale-95">🎉 정답 (+1)</button>
+                    <button onclick="window.__intro.remoteCmd('wrong')" class="py-3 rounded-xl bg-sideA text-white font-black text-sm active:scale-95">❌ 땡! (이어재생)</button>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="window.__intro.remoteCmd('introPlay')" class="py-3 rounded-xl bg-emerald/25 border border-emerald text-emerald font-black text-xs active:scale-95">▶️ 전주 재생 / 이어듣기</button>
+                <button onclick="window.__intro.remoteCmd('introPause')" class="py-3 rounded-xl bg-amber-400/20 border border-amber-400 text-gold font-black text-xs active:scale-95">⏸ 일시정지</button>
+                <button onclick="window.__intro.remoteCmd('introRestart')" class="py-3 rounded-xl bg-sideB/20 border border-sideB/60 text-sideB font-black text-xs active:scale-95">🔁 전주 처음부터</button>
+                <button onclick="window.__intro.remoteCmd('reveal')" class="py-3 rounded-xl bg-gold/20 border border-gold/60 text-gold font-black text-xs active:scale-95">👀 정답 공개</button>
+              </div>
+
+              <div class="neon-card rounded-2xl p-3 border border-white/10 space-y-2">
+                <div class="text-[11px] font-black text-slate-300">참가자 직접 정답 (+1점)</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${contestants.map((c) => `
+                    <button onclick="window.__intro.remoteCmd('correct', { cid: '${c.id}' })" class="py-2 px-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-black text-white flex items-center justify-between active:scale-95">
+                      <span class="truncate">${escapeHtml(c.name)}</span>
+                      <span class="text-emerald shrink-0">${c.score}점 +1</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <button onclick="window.__intro.remoteCmd('next')" class="w-full py-3.5 rounded-2xl bg-emerald text-bgDark font-black text-sm shadow-lg active:scale-95">⏭️ 다음 전주 문제 출제</button>
+            </div>
+          ` : `
+            <div class="flex-1 flex flex-col items-center justify-center py-2">
+              ${!isAllowed ? `
+                <div class="text-center space-y-3 p-6 neon-card rounded-3xl border border-white/10">
+                  <div class="text-5xl">👀</div>
+                  <div class="text-xl font-black text-slate-300">서든데스 관전 중</div>
+                </div>
+              ` : (cdRem > 0 ? `
+                <div class="w-64 h-64 rounded-full bg-slate-900 border-8 border-sideA/60 flex flex-col items-center justify-center text-center shadow-2xl">
+                  <div class="text-xs font-black text-sideA">❌ 오답 쿨타임</div>
+                  <div class="text-6xl font-black text-white tabular-nums mt-1">${cdRem}초</div>
+                </div>
+              ` : (isWinnerMe ? `
+                <div class="animate-pop w-72 h-72 rounded-full bg-gradient-to-b from-gold to-amber-500 border-8 border-white glow-gold flex flex-col items-center justify-center text-center shadow-2xl">
+                  <div class="text-5xl">🔔🔥</div>
+                  <div class="text-3xl font-black text-bgDark mt-2">부저 선점!!</div>
+                  <div class="text-sm font-black text-bgDark/80 mt-1">지금 정답을 외치세요!</div>
+                </div>
+              ` : (isLockedOther ? `
+                <div class="w-64 h-64 rounded-full bg-slate-900/90 border-8 border-slate-700 flex flex-col items-center justify-center text-center opacity-80">
+                  <div class="text-4xl">🔒</div>
+                  <div class="text-lg font-black text-gold mt-2">${escapeHtml(state.buzzerWinnerName)}님 답변 중</div>
+                </div>
+              ` : `
+                <button onclick="window.__intro.pressBuzzer()" class="w-72 h-72 rounded-full bg-gradient-to-b from-emerald via-teal-500 to-cyan-600 active:scale-90 border-8 border-white/90 glow-emerald flex flex-col items-center justify-center text-center shadow-2xl transition-transform">
+                  <span class="text-6xl drop-shadow">🔔</span>
+                  <span class="text-4xl font-black text-bgDark tracking-tight mt-2">부저 누르기!</span>
+                  <span class="text-xs font-black text-bgDark/85 mt-1">누르면 전주가 바로 멈춥니다!</span>
+                </button>
+              `)))}
+            </div>
+            <div class="shrink-0 text-center text-[11px] text-slate-400 pb-2">틀리면 10초 잠금 후 전주가 이어서 재생됩니다!</div>
+          `}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. Modals (Contestants, Intro List, QR)
+    // =========================================================================
+    function renderContestantsModalBody() {
+      const body = document.getElementById('contestants-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-white/10 flex items-center justify-between">
+          <span class="text-xs font-black text-gold">🏆 승리 목표 점수 (기본 7점)</span>
+          <div class="flex gap-1.5">
+            ${[3, 5, 7, 10].map((n) => `
+              <button onclick="window.__intro.setTargetScore(${n})" class="px-3 py-1 rounded-xl text-xs font-black ${state.matchTargetScore === n ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${n}점</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <input id="new-contestant-name" maxlength="10" placeholder="추가할 참가자 이름 입력"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__intro.addContestant(); }"
+            class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-emerald" />
+          <button onclick="window.__intro.addContestant()" class="px-4 py-2.5 rounded-xl bg-emerald text-bgDark font-black text-xs shrink-0">➕ 추가</button>
+        </div>
+        <div class="space-y-1.5">
+          ${state.matchContestants.map((c) => `
+            <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-xl border border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full" style="background:${c.color}"></span>
+                <span class="text-sm font-black text-white">${escapeHtml(c.name)}</span>
+                <span class="text-xs font-bold text-gold">${c.score}점</span>
+              </div>
+              <button onclick="window.__intro.removeContestant('${c.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderIntroListModalBody() {
+      const body = document.getElementById('intro-list-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-emerald/35 space-y-2.5">
+          <div class="text-xs font-black text-emerald">🔍 iTunes 1990~2026 대중가요 검색해서 추가하기</div>
+          <div class="flex gap-2">
+            <input id="intro-itunes-search-input" placeholder="가수 또는 곡 제목 입력 (예: 김건모 잘못된 만남, 로제 APT)"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__intro.searchIntroItunes(); }"
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-emerald" />
+            <button onclick="window.__intro.searchIntroItunes()" class="px-4 py-2 rounded-xl bg-emerald text-bgDark font-black text-xs shrink-0">검색</button>
+          </div>
+          ${state.introSearching ? `<div class="text-xs text-slate-400">검색 중...</div>` : ''}
+          ${state.introSearchResults.length ? `
+            <div class="space-y-1.5 max-h-44 overflow-y-auto">
+              ${state.introSearchResults.map((r, idx) => `
+                <div class="flex items-center justify-between gap-2 bg-slate-950/90 p-2 rounded-xl border border-white/10">
+                  <div class="min-w-0">
+                    <div class="text-xs font-black text-white truncate">${escapeHtml(r.artist)} - ${escapeHtml(r.title)}</div>
+                    <div class="text-[10px] text-slate-400">${escapeHtml(r.year)}년</div>
+                  </div>
+                  <button onclick="window.__intro.addSearchedIntroSong(${idx})" class="px-3 py-1 rounded-lg bg-emerald text-bgDark font-black text-[11px] shrink-0">➕ 추가</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-black text-slate-300">현재 전주 보관함 (${state.introSongs.length}곡 · 클릭 시 바로 출제)</div>
+          ${state.introSongs.map((s, idx) => `
+            <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl border ${s.id === state.currentIntroId ? 'border-emerald' : 'border-white/10'}">
+              <button onclick="window.__intro.selectIntroById('${s.id}')" class="flex-1 text-left min-w-0 truncate">
+                <span class="text-[11px] font-black text-gold mr-1">${idx + 1}.</span>
+                <span class="text-xs font-black text-white">${escapeHtml(s.artist)} - ${escapeHtml(s.title)}</span>
+                <span class="text-[10px] text-emerald ml-1">(${escapeHtml(s.year)})</span>
+              </button>
+              <button onclick="window.__intro.deleteIntroById('${s.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white shrink-0">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openBuzzerQrModal(tab = 'buzzer') {
+      state.qrTab = tab === 'remote' ? 'remote' : 'buzzer';
+      const body = document.getElementById('buzzer-qr-body');
+      if (!body) return;
+      const base = (window.location.origin && window.location.origin !== 'null')
+        ? `${window.location.origin}${window.location.pathname}`
+        : window.location.href.split('?')[0];
+      const url = state.qrTab === 'remote'
+        ? `${base}?mode=buzzer&role=hostremote&room=${encodeURIComponent(state.buzzerCode)}`
+        : `${base}?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`;
+
+      body.innerHTML = `
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
+          <button onclick="window.__intro.openBuzzerQr('buzzer')" class="py-2 rounded-xl text-xs font-black transition ${state.qrTab === 'buzzer' ? 'bg-sideA text-white' : 'text-slate-400 hover:text-white'}">🔔 참가자 폰 부저</button>
+          <button onclick="window.__intro.openBuzzerQr('remote')" class="py-2 rounded-xl text-xs font-black transition ${state.qrTab === 'remote' ? 'bg-gold text-bgDark' : 'text-slate-400 hover:text-white'}">👑 방장 비밀 리모컨</button>
+        </div>
+        <div class="text-xs text-slate-300 leading-relaxed">
+          ${state.qrTab === 'remote'
+            ? `<b class="text-gold">방장님 스마트폰</b>으로 스캔하면 빔프에 안 보이게 정답을 보며 전주 재생·정답·땡을 조작할 수 있습니다!`
+            : `이미 게임판에서 연결된 참가자 폰은 재스캔 없이 그대로 부저를 누를 수 있습니다!`}
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto">
+          <div id="buzzer-qr-canvas" class="w-[180px] h-[180px] flex items-center justify-center"></div>
+          <div class="text-[11px] font-black text-slate-700 mt-2">연동 코드: ${escapeHtml(state.buzzerCode)}</div>
+        </div>
+        <button onclick="window.__intro.copyUrl('${escapeHtml(url)}')" class="w-full py-2.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB font-black text-xs">🔗 링크 복사</button>
+      `;
+      openModal('buzzer-qr-modal');
+      setTimeout(() => {
+        const box = document.getElementById('buzzer-qr-canvas');
+        if (box && typeof QRCode !== 'undefined') {
+          box.innerHTML = '';
+          new QRCode(box, { text: url, width: 176, height: 176, colorDark: '#0b0e1d', colorLight: '#ffffff' });
+        }
+      }, 30);
+    }
+
+    function renderFull() {
+      const app = document.getElementById('app');
+      if (!app) return;
+      if (state.mode === 'buzzer') {
+        app.innerHTML = renderPhoneBuzzerView();
+        return;
+      }
+      app.innerHTML = `
+        ${renderHeader()}
+        <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full overflow-hidden">
+          ${renderIntroQuizView()}
+        </main>
+      `;
+    }
+
+    // =========================================================================
+    // 12. Events, Global API & Init
+    // =========================================================================
+    function bindStaticEvents() {
+      const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+      bindClick('close-contestants-btn', () => closeModal('contestants-modal'));
+      bindClick('close-intro-list-btn', () => closeModal('intro-list-modal'));
+      bindClick('close-buzzer-qr-btn', () => closeModal('buzzer-qr-modal'));
+
+      const introInp = document.getElementById('intro-upload-input');
+      if (introInp) {
+        introInp.onchange = (e) => {
+          handleUploadIntroMp3Files(e.target.files);
+          e.target.value = '';
+        };
+      }
+      document.addEventListener('fullscreenchange', () => {
+        state.isFullscreen = !!document.fullscreenElement;
+        renderFull();
+      });
+    }
+
+    window.__intro = {
+      backToBoard: goBackToBoard,
+      goOrigin: goBackOrigin,
+      resendPhones: async () => {
+        await syncBuzzerDocToFirestore();
+        await broadcastRoomBuzzerSignal(true);
+        sfx.pop();
+        showToast('📡 참가자 스마트폰 부저 연결 신호를 다시 보냈습니다!', 'success');
+      },
+      toggleFullscreen: async () => {
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (_) {}
+      },
+      toggleHostPeek: () => { state.matchHostPeek = !state.matchHostPeek; sfx.pop(); renderFull(); },
+
+      // Intro Controls
+      playIntro: (fromStart) => playIntroAudio(!!fromStart),
+      pauseIntro: pauseIntroAudioManual,
+      revealIntroAnswer: () => {
+        clearIntroAutoNext();
+        stopIntroAudio(false);
+        state.introAnswerRevealed = true;
+        sfx.reveal();
+        renderFull();
+      },
+      setIntroLimit: (sec) => {
+        state.introLimitSec = Math.max(5, Math.min(25, Number(sec) || 12));
+        if (state.introCurrentSec >= state.introLimitSec) {
+          stopIntroAudio(false);
+          state.introCurrentSec = state.introLimitSec;
+          state.introEnded = true;
+        } else {
+          state.introEnded = false;
+        }
+        sfx.pop();
+        renderFull();
+      },
+      toggleIntroAutoNext: () => {
+        state.introAutoNextOnCorrect = !state.introAutoNextOnCorrect;
+        sfx.pop();
+        renderFull();
+      },
+      nextRandomIntroSong: pickNextRandomIntroSong,
+      loadNew30IntroSongs: () => loadCuratedIntroPreset(true),
+      triggerIntroMp3Upload: () => document.getElementById('intro-upload-input')?.click(),
+      openIntroList: () => { renderIntroListModalBody(); openModal('intro-list-modal'); },
+      selectIntroById: async (id) => {
+        stopIntroAudio(true);
+        state.currentIntroId = id;
+        state.introAnswerRevealed = false;
+        resetBuzzerForNewQuestion(true);
+        closeModal('intro-list-modal');
+        renderFull();
+        const cur = getCurrentIntroSong();
+        if (cur && !cur.previewUrl && !cur.blobDataUrl) { await resolveSingleIntroPreview(cur); renderFull(); }
+      },
+      deleteIntroById: async (id) => {
+        await idbDelete('introSongs', id);
+        state.introSongs = state.introSongs.filter((s) => s.id !== id);
+        if (state.currentIntroId === id) {
+          stopIntroAudio(true);
+          state.currentIntroId = state.introSongs[0]?.id || null;
+        }
+        renderIntroListModalBody();
+        renderFull();
+      },
+      searchIntroItunes: async () => {
+        const q = (document.getElementById('intro-itunes-search-input')?.value || '').trim();
+        if (!q) return;
+        state.introSearching = true;
+        renderIntroListModalBody();
+        try {
+          const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=8&country=KR`);
+          const data = await res.json();
+          state.introSearchResults = (data.results || []).filter((r) => r.previewUrl).map((r) => ({
+            artist: r.artistName || '가수',
+            title: r.trackName || '곡',
+            year: (r.releaseDate || '').slice(0, 4) || '가요',
+            previewUrl: r.previewUrl,
+            artworkUrl: r.artworkUrl100 || '',
+          }));
+        } catch (_) {
+          state.introSearchResults = [];
+        } finally {
+          state.introSearching = false;
+          renderIntroListModalBody();
+        }
+      },
+      addSearchedIntroSong: async (idx) => {
+        const pick = state.introSearchResults[idx];
+        if (!pick) return;
+        const docItem = {
+          id: `custom_intro_${Date.now()}_${idx}`,
+          isPreset: false,
+          era: '직접 추가',
+          artist: pick.artist,
+          title: pick.title,
+          year: pick.year,
+          previewUrl: pick.previewUrl,
+          artworkUrl: pick.artworkUrl || '',
+          createdAt: Date.now(),
+        };
+        await idbPut('introSongs', docItem);
+        state.introSongs.unshift(docItem);
+        stopIntroAudio(true);
+        state.currentIntroId = docItem.id;
+        state.introAnswerRevealed = false;
+        sfx.reveal();
+        renderIntroListModalBody();
+        renderFull();
+        showToast(`🎹 [${pick.artist} - ${pick.title}] 전주 곡이 추가되었습니다!`, 'success');
+      },
+
+      // Contestants & Scoreboard
+      openContestants: () => { renderContestantsModalBody(); openModal('contestants-modal'); },
+      setTargetScore: (n) => { state.matchTargetScore = n; syncBuzzerDocToFirestore(); renderContestantsModalBody(); renderFull(); },
+      addContestant: () => {
+        const inp = document.getElementById('new-contestant-name');
+        const name = (inp?.value || '').trim();
+        if (!name) return;
+        state.matchContestants.push({
+          id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name,
+          score: 0,
+          color: CONTESTANT_COLORS[state.matchContestants.length % CONTESTANT_COLORS.length],
+        });
+        if (inp) inp.value = '';
+        syncBuzzerDocToFirestore();
+        renderContestantsModalBody();
+        renderFull();
+      },
+      removeContestant: (id) => {
+        if (state.matchContestants.length <= 1) { showToast('최소 1명 이상 필요합니다!', 'warn'); return; }
+        state.matchContestants = state.matchContestants.filter((c) => c.id !== id);
+        syncBuzzerDocToFirestore();
+        renderContestantsModalBody();
+        renderFull();
+      },
+      awardPoint: awardPointToContestant,
+      markWrong: markBuzzerWrong,
+      undoScore: undoLastScore,
+      resetScores: resetMatchScores,
+      startSuddenDeath: (groupIdx) => {
+        const { tiedGroups } = getMatchRankingSummary();
+        const grp = tiedGroups[groupIdx];
+        if (!grp) return;
+        state.matchFinished = false;
+        state.matchSuddenDeathIds = grp.members.map((m) => m.id);
+        resetBuzzerForNewQuestion(true);
+        sfx.reveal();
+        renderFull();
+        showToast(`⚔️ ${grp.members.map((m) => m.name).join(' vs ')} 서든데스 연장전 시작!`, 'warn');
+      },
+
+      // QR & Phone Buzzer / Remote
+      openBuzzerQr: openBuzzerQrModal,
+      copyUrl: copyTextFallback,
+      phoneSelectSelf: (id) => {
+        const c = state.phoneContestants.find((x) => x.id === id);
+        state.phoneMyId = id;
+        state.phoneMyName = c?.name || '';
+        reportPhonePresence();
+        sfx.pop();
+        renderFull();
+      },
+      toggleHostRemote: () => {
+        state.hostRemoteOpen = !state.hostRemoteOpen;
+        reportPhonePresence();
+        sfx.pop();
+        renderFull();
+      },
+      remoteCmd: (cmd, extra = {}) => sendHostRemoteCommand(cmd, extra),
+      pressBuzzer: pressPhoneBuzzer,
+    };
+
+    async function loadRoomPlayersAsContestants(roomCode) {
+      if (connectionMode !== 'live' || !db || !roomCode) return;
+      try {
+        const qs = await getDocs(collection(db, 'rooms', roomCode, 'players'));
+        const list = [];
+        qs.forEach((d) => {
+          const data = d.data();
+          list.push({ id: d.id, name: data.name || '참가자', joinedAt: Number(data.joinedAt || 0) });
+        });
+        list.sort((a, b) => a.joinedAt - b.joinedAt);
+        if (list.length >= 1) {
+          state.matchContestants = list.slice(0, 10).map((p, i) => ({
+            id: p.id,
+            name: p.name,
+            score: 0,
+            color: CONTESTANT_COLORS[i % CONTESTANT_COLORS.length],
+          }));
+        }
+      } catch (_) {}
+    }
+
+    async function init() {
+      bindStaticEvents();
+      const params = new URLSearchParams(window.location.search);
+      const qMode = (params.get('mode') || '').trim().toLowerCase();
+      const qRole = (params.get('role') || '').trim().toLowerCase();
+      const qRoom = (params.get('room') || '').trim().toUpperCase();
+      const qFrom = (params.get('from') || '').trim().toLowerCase();
+      const qPid = (params.get('pid') || '').trim();
+      const qName = (params.get('name') || '').trim();
+      const qContestants = (params.get('contestants') || '').trim();
+
+      state.fromSource = qFrom;
+
+      if (qMode === 'buzzer') {
+        state.mode = 'buzzer';
+        state.buzzerCode = qRoom || safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+        state.phonePid = qPid;
+        state.phoneMyName = qName;
+        if (qRole === 'hostremote') state.hostRemoteOpen = true;
+        attachPhoneBuzzerListener();
+        renderFull();
+        return;
+      }
+
+      const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+      state.roomCode = qRoom || fallbackRoom;
+      state.buzzerCode = state.roomCode || genShortCode();
+
+      if (qContestants) {
+        const parsed = qContestants.split(',').map((s) => s.trim()).filter(Boolean).map((entry, i) => {
+          const parts = entry.split('|');
+          return {
+            id: parts.length >= 2 ? parts[0] : `tie_${i}`,
+            name: parts.length >= 2 ? parts.slice(1).join('|') : parts[0],
+            score: 0,
+            color: CONTESTANT_COLORS[i % CONTESTANT_COLORS.length],
+          };
+        });
+        if (parsed.length >= 1) state.matchContestants = parsed;
+      } else if (state.roomCode) {
+        await loadRoomPlayersAsContestants(state.roomCode);
+      }
+
+      renderFull();
+      await syncBuzzerDocToFirestore();
+      await broadcastRoomBuzzerSignal(true);
+      attachHostBuzzerListener();
+
+      try {
+        state.introSongs = await idbGetAll('introSongs');
+        if (state.introSongs.length === 0) {
+          await loadCuratedIntroPreset(false);
+        } else {
+          state.currentIntroId = state.introSongs[0].id;
+          prefetchIntroSongsInBackground();
+        }
+        await syncBuzzerDocToFirestore();
+      } catch (err) {
+        console.warn('전주 보관함 로드 오류:', err);
+      }
+      renderFull();
+    }
+
+    if (document.readyState === 'complete') init();
+    else window.addEventListener('load', () => init());
+  </script>
+</body>
+</html>
