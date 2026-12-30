@@ -1,0 +1,2119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2026 연말 파티 · 순위 결정전 3번 게임 (애니메이션 캐릭터 보고 제목 맞히기)</title>
+  <!-- Tailwind CSS & QRCode -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', '"Noto Sans KR"', 'Inter', 'sans-serif'] },
+          colors: {
+            bgDark: '#0b0e1d',
+            cardDark: '#12172e',
+            sideA: '#ff2e93',
+            sideB: '#00f0ff',
+            gold: '#ffd166',
+            emerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 18% 12%, #292014 0%, #0b0e1d 52%, #060812 100%);
+      color: #f8fafc;
+      min-height: 100dvh;
+      overflow: hidden;
+    }
+    .neon-card {
+      background: rgba(18, 23, 46, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(14px);
+    }
+    .glow-a { box-shadow: 0 0 28px rgba(255, 46, 147, 0.44), inset 0 0 16px rgba(255, 46, 147, 0.16); }
+    .glow-b { box-shadow: 0 0 26px rgba(0, 240, 255, 0.36), inset 0 0 16px rgba(0, 240, 255, 0.12); }
+    .glow-gold { box-shadow: 0 0 34px rgba(255, 209, 102, 0.48), inset 0 0 18px rgba(255, 209, 102, 0.16); }
+    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.42), inset 0 0 16px rgba(16, 185, 129, 0.15); }
+
+    @keyframes popIn {
+      0% { transform: scale(0.84); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
+
+  <!-- 컨페티 캔버스 -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[95] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- 👥 대결 참가자 설정 모달 -->
+  <div id="contestants-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col border border-gold/45 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg font-black text-gold">👥 대결 참가자 &amp; 목표 점수 설정</h2>
+          <p class="text-xs text-slate-400 mt-0.5">애니메이션 캐릭터 맞히기 기본 목표는 5점 내기입니다.</p>
+        </div>
+        <button id="close-contestants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="contestants-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 📜 애니메이션 문제 목록 & AniList/디즈니 검색 추가 모달 -->
+  <div id="anime-list-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-gold/45 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-gold">📺 애니메이션 캐릭터 목록 &amp; 검색 추가</h2>
+          <p class="text-xs text-slate-400 mt-0.5">일본 애니(AniList) 및 디즈니/글로벌(Disney API · 위키) 캐릭터를 검색하거나 직접 업로드할 수 있습니다.</p>
+        </div>
+        <button id="close-anime-list-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="anime-list-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 🔔 스마트폰 부저 & 👑 방장 비밀 리모컨 QR 모달 -->
+  <div id="buzzer-qr-modal" class="hidden fixed inset-0 z-[82] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-sideA/50 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg font-black text-pink-200">🔔 폰 부저 · 👑 방장 비밀 리모컨 QR</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">게임판에서 미리 연결해 둔 폰 부저와 방장 리모컨이 재연결 없이 그대로 유지됩니다!</p>
+        </div>
+        <button id="close-buzzer-qr-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="buzzer-qr-body" class="p-5 space-y-4 text-center"></div>
+    </div>
+  </div>
+
+  <!-- 숨겨진 이미지 업로드 인풋 -->
+  <input id="anime-upload-input" type="file" accept="image/*" multiple class="hidden" />
+
+  <!-- 메인 앱 루트 -->
+  <div id="app" class="h-[100dvh] flex flex-col overflow-hidden"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. Firebase Modular SDK v11 (기존 파티 허브·custom.html과 동일 DB 공유!)
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      collection,
+      getDocs,
+      setDoc,
+      onSnapshot,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLUS1yBS8R0KLGvv2W9Xs8aNJ6SV40Vss",
+      authDomain: "partygame-34f81.firebaseapp.com",
+      projectId: "partygame-34f81",
+      storageBucket: "partygame-34f81.firebasestorage.app",
+      messagingSenderId: "889426328625",
+      appId: "1:889426328625:web:b6689646d80001a0e72910"
+    };
+
+    let db = null;
+    let connectionMode = 'local';
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      connectionMode = 'live';
+    } catch (err) {
+      console.warn('Firebase 초기화 실패 - 로컬 모드로 동작:', err);
+      connectionMode = 'local';
+    }
+
+    // =========================================================================
+    // 2. Curated 64 Anime & Disney/Global Character Pool (Zero-Spoiler Portraits!)
+    //    - 일본 애니 36종: AniList GraphQL + Jikan(MAL) 백업
+    //    - 디즈니/픽사/드림웍스/글로벌 28종:
+    //      ① Disney API → ② 영문 위키(pilicense=any!) → ③ Fandom Wiki API
+    //      → ④ 위키 REST → ⑤ wsrv.nl 핫링크 우회 프록시 + 실제 로딩 검증!
+    // =========================================================================
+    const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_USED_ANIME_KEYS = 'party2026_used_anime_pool_v3';
+    const BUZZER_COOLDOWN_MS = 10000;
+    const CONTESTANT_COLORS = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'];
+
+    const CURATED_ANIME_POOL = [
+      // ---------------- 🌐 디즈니 / 픽사 / 드림웍스 / 글로벌 (28종) ----------------
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '겨울왕국', charName: '엘사', disneyName: 'Elsa', wikiTitle: 'Elsa (Frozen)', fandomWiki: 'disney', fandomPage: 'Elsa' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '겨울왕국', charName: '올라프', disneyName: 'Olaf', wikiTitle: 'Olaf (Frozen)', fandomWiki: 'disney', fandomPage: 'Olaf' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '토이 스토리', charName: '우디', disneyName: 'Sheriff Woody', wikiTitle: 'Sheriff Woody', fandomWiki: 'disney', fandomPage: 'Woody' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '토이 스토리', charName: '버즈 라이트이어', disneyName: 'Buzz Lightyear', wikiTitle: 'Buzz Lightyear', fandomWiki: 'disney', fandomPage: 'Buzz Lightyear' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '주토피아', charName: '주디 홉스', disneyName: 'Judy Hopps', wikiTitle: 'Judy Hopps', fandomWiki: 'disney', fandomPage: 'Judy Hopps' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '주토피아', charName: '닉 와일드', disneyName: 'Nick Wilde', wikiTitle: 'Nick Wilde', fandomWiki: 'disney', fandomPage: 'Nick Wilde' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '라푼젤', charName: '라푼젤', disneyName: 'Rapunzel', wikiTitle: 'Rapunzel (Tangled)', fandomWiki: 'disney', fandomPage: 'Rapunzel' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '라이온 킹', charName: '심바', disneyName: 'Simba', wikiTitle: 'Simba', fandomWiki: 'disney', fandomPage: 'Simba' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '릴로 & 스티치', charName: '스티치', disneyName: 'Stitch', wikiTitle: 'Stitch (Lilo & Stitch)', fandomWiki: 'disney', fandomPage: 'Stitch' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '알라딘', charName: '지니', disneyName: 'Genie', wikiTitle: 'Genie (Disney)', fandomWiki: 'disney', fandomPage: 'Genie' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '인어공주', charName: '에리얼', disneyName: 'Ariel', wikiTitle: 'Ariel (The Little Mermaid)', fandomWiki: 'disney', fandomPage: 'Ariel' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '미녀와 야수', charName: '벨', disneyName: 'Belle', wikiTitle: 'Belle (Beauty and the Beast)', fandomWiki: 'disney', fandomPage: 'Belle' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '뮬란', charName: '뮬란', disneyName: 'Mulan', wikiTitle: 'Mulan (Disney character)', fandomWiki: 'disney', fandomPage: 'Mulan' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '모아나', charName: '모아나', disneyName: 'Moana', wikiTitle: 'Moana (character)', fandomWiki: 'disney', fandomPage: 'Moana' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '빅 히어로', charName: '베이맥스', disneyName: 'Baymax', wikiTitle: 'Baymax', fandomWiki: 'disney', fandomPage: 'Baymax' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '몬스터 주식회사', charName: '마이크 와조스키', disneyName: 'Mike Wazowski', wikiTitle: 'Mike Wazowski', fandomWiki: 'disney', fandomPage: 'Mike Wazowski' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '몬스터 주식회사', charName: '설리번', disneyName: 'James P. Sullivan', wikiTitle: 'Sulley (Monsters, Inc.)', fandomWiki: 'disney', fandomPage: 'James P. Sullivan' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '인사이드 아웃', charName: '기쁨이', disneyName: 'Joy', wikiTitle: 'Joy (Inside Out)', fandomWiki: 'disney', fandomPage: 'Joy' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '인사이드 아웃', charName: '슬픔이', disneyName: 'Sadness', wikiTitle: 'Sadness (Inside Out)', fandomWiki: 'disney', fandomPage: 'Sadness' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '곰돌이 푸', charName: '푸', disneyName: 'Winnie the Pooh', wikiTitle: 'Winnie-the-Pooh', fandomWiki: 'disney', fandomPage: 'Winnie the Pooh' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '월-E', charName: '월-E', disneyName: 'WALL-E', wikiTitle: 'WALL-E (character)', fandomWiki: 'disney', fandomPage: 'WALL-E' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '니모를 찾아서', charName: '니모', disneyName: 'Nemo', wikiTitle: 'Nemo (Finding Nemo)', fandomWiki: 'disney', fandomPage: 'Nemo' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '카 (Cars)', charName: '라이트닝 맥퀸', disneyName: 'Lightning McQueen', wikiTitle: 'Lightning McQueen', fandomWiki: 'disney', fandomPage: 'Lightning McQueen' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '라따뚜이', charName: '레미', disneyName: 'Remy', wikiTitle: 'Remy (Ratatouille)', fandomWiki: 'disney', fandomPage: 'Remy' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '슈렉', charName: '슈렉', disneyName: '', wikiTitle: 'Shrek (character)', fandomWiki: 'shrek', fandomPage: 'Shrek' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '쿵푸팬더', charName: '포', disneyName: '', wikiTitle: 'Po (Kung Fu Panda)', fandomWiki: 'kungfupanda', fandomPage: 'Po' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '네모바지 스폰지밥', charName: '스폰지밥', disneyName: '', wikiTitle: 'SpongeBob SquarePants (character)', fandomWiki: 'spongebob', fandomPage: 'SpongeBob SquarePants' },
+      { type: 'global', category: '디즈니/글로벌', animeTitle: '심슨 가족', charName: '호머 심슨', disneyName: '', wikiTitle: 'Homer Simpson', fandomWiki: 'simpsons', fandomPage: 'Homer Simpson' },
+
+      // ---------------- 🇯🇵 일본 애니메이션 (36종) ----------------
+      { type: 'anilist', category: '일본 애니', animeTitle: '원피스', charName: '몽키 D. 루피', anilistQuery: 'Monkey D. Luffy' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '원피스', charName: '토니토니 쵸파', anilistQuery: 'Tony Tony Chopper' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '나루토', charName: '우즈마키 나루토', anilistQuery: 'Naruto Uzumaki' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '드래곤볼', charName: '손오공', anilistQuery: 'Son Goku' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '명탐정 코난', charName: '에도가와 코난', anilistQuery: 'Conan Edogawa' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '귀멸의 칼날', charName: '카마도 탄지로', anilistQuery: 'Tanjirou Kamado' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '귀멸의 칼날', charName: '카마도 네즈코', anilistQuery: 'Nezuko Kamado' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '주술회전', charName: '고죠 사토루', anilistQuery: 'Satoru Gojou' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '진격의 거인', charName: '리바이 아커만', anilistQuery: 'Levi' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '슬램덩크', charName: '강백호', anilistQuery: 'Hanamichi Sakuragi' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '짱구는 못말려', charName: '신짱구', anilistQuery: 'Shinnosuke Nohara' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '도라에몽', charName: '도라에몽', anilistQuery: 'Doraemon' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '포켓몬스터', charName: '피카츄', anilistQuery: 'Pikachu' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '디지몬 어드벤처', charName: '아구몬', anilistQuery: 'Agumon' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '센과 치히로의 행방불명', charName: '가오나시', anilistQuery: 'Kaonashi' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '이웃집 토토로', charName: '토토로', anilistQuery: 'Totoro' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '하울의 움직이는 성', charName: '하울', anilistQuery: 'Howl' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '스파이 패밀리', charName: '아냐 포저', anilistQuery: 'Anya Forger' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '최애의 아이', charName: '호시노 아이', anilistQuery: 'Ai Hoshino' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '체인소 맨', charName: '포치타', anilistQuery: 'Pochita' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '하이큐!!', charName: '히나타 쇼요', anilistQuery: 'Shouyou Hinata' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '데스노트', charName: 'L (엘)', anilistQuery: 'L Lawliet' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '강철의 연금술사', charName: '에드워드 엘릭', anilistQuery: 'Edward Elric' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '헌터×헌터', charName: '곤 프릭스', anilistQuery: 'Gon Freecss' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '이누야샤', charName: '이누야샤', anilistQuery: 'Inuyasha' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '세일러문', charName: '세일러문', anilistQuery: 'Usagi Tsukino' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '카드캡터 체리', charName: '유체리', anilistQuery: 'Sakura Kinomoto' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '은혼', charName: '사카타 긴토키', anilistQuery: 'Gintoki Sakata' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '원펀맨', charName: '사이타마', anilistQuery: 'Saitama' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '나의 히어로 아카데미아', charName: '미도리야 이즈쿠', anilistQuery: 'Izuku Midoriya' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '블리치', charName: '쿠로사키 이치고', anilistQuery: 'Ichigo Kurosaki' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '보노보노', charName: '보노보노', anilistQuery: 'Bonobono' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '개구리 중사 케로로', charName: '케로로', anilistQuery: 'Keroro' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '장송의 프리렌', charName: '프리렌', anilistQuery: 'Frieren' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '너의 이름은.', charName: '미야미즈 미츠하', anilistQuery: 'Mitsuha Miyamizu' },
+      { type: 'anilist', category: '일본 애니', animeTitle: '스즈메의 문단속', charName: '이와토 스즈메', anilistQuery: 'Suzume Iwato' },
+    ];
+
+    // =========================================================================
+    // 3. IndexedDB Storage (v3 · 검증된 이미지만 저장하는 전용 DB)
+    // =========================================================================
+    const IDB_NAME = 'Party2026AnimeQuizDB_v3';
+    const IDB_VER = 1;
+    let idbPromise = null;
+
+    function openIDB() {
+      if (idbPromise) return idbPromise;
+      idbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, IDB_VER);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains('anime')) {
+              d.createObjectStore('anime', { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return idbPromise;
+    }
+
+    async function idbGetAll(storeName) {
+      const d = await openIDB();
+      if (!d) return [];
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        } catch (_) {
+          resolve([]);
+        }
+      });
+    }
+
+    async function idbPut(storeName, item) {
+      const d = await openIDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).put(item);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    async function idbDelete(storeName, id) {
+      const d = await openIDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. Global State
+    // =========================================================================
+    function safeLSGet(key, fallback = '') {
+      try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
+    }
+    function safeLSSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (_) {}
+    }
+
+    const state = {
+      mode: 'host', // 'host' | 'buzzer'
+      fromSource: '',
+      roomCode: '',
+      buzzerCode: '',
+      isFullscreen: false,
+
+      // Match & Scoreboard (5 Points Default)
+      matchContestants: [
+        { id: 'c1', name: '참가자 1', score: 0, color: CONTESTANT_COLORS[0] },
+        { id: 'c2', name: '참가자 2', score: 0, color: CONTESTANT_COLORS[1] },
+      ],
+      matchTargetScore: 5,
+      matchMaxQuestions: 30,
+      matchQuestionCount: 1,
+      matchFinished: false,
+      matchSuddenDeathIds: [],
+      matchScoreHistory: [],
+      matchHostPeek: false,
+
+      // Anime Character Quiz State
+      animeItems: [],
+      currentAnimeId: null,
+      playedAnimeIds: [],
+      animeHintRevealed: false,
+      animeAnswerRevealed: false,
+      animeMaskText: false,
+      resolvingItemId: '',
+      imageFailedId: '',
+      isLoadingAnimePreset: false,
+      animeSearchResults: [],
+      animeSearching: false,
+
+      // Real-Time Buzzer & Host Secret Remote State (Shared custom_buzzers doc!)
+      buzzerStatus: 'open',
+      buzzerWinnerId: null,
+      buzzerWinnerName: '',
+      buzzerWinnerColor: '#ffd166',
+      buzzerCooldowns: {},
+      connectedPhones: {},
+      hostRemoteConnectedAt: 0,
+      lastHandledRemoteSeq: 0,
+      buzzerUnsub: null,
+      buzzerTickInterval: null,
+
+      // Phone / Remote Mode State
+      phoneMyId: '',
+      phoneMyName: '',
+      phonePid: '',
+      phoneContestants: [],
+      phoneAllowedIds: [],
+      phoneCooldownUntil: 0,
+      phoneAnswerSummary: '',
+      hostRemoteOpen: false,
+      qrTab: 'buzzer',
+    };
+
+    // =========================================================================
+    // 5. Web Audio SFX & Confetti
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+
+    const sfx = {
+      pop: () => playTone(560, 0.08, 'triangle', 0.11),
+      reveal: () => { playTone(440, 0.1, 'triangle', 0.11, 0); playTone(659, 0.15, 'triangle', 0.12, 0.08); },
+      buzzer: () => { playTone(880, 0.1, 'square', 0.14, 0); playTone(1174, 0.24, 'square', 0.16, 0.09); },
+      correct: () => { playTone(523, 0.1, 'triangle', 0.13, 0); playTone(659, 0.1, 'triangle', 0.13, 0.08); playTone(784, 0.2, 'triangle', 0.15, 0.16); },
+      wrong: () => { playTone(260, 0.16, 'sawtooth', 0.12, 0); playTone(190, 0.26, 'sawtooth', 0.12, 0.12); },
+      fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08)); },
+    };
+
+    let confettiPieces = [];
+    let confettiRaf = null;
+    function launchConfetti(count = 100) {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#ffd166', '#ff2e93', '#00f0ff', '#10b981', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        confettiPieces.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 120,
+          w: 7 + Math.random() * 7,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length],
+        });
+      }
+      if (!confettiRaf) animateConfetti();
+    }
+
+    function animateConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces = confettiPieces.filter((p) => p.y < canvas.height + 40);
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.07;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (confettiPieces.length > 0) confettiRaf = requestAnimationFrame(animateConfetti);
+      else confettiRaf = null;
+    }
+
+    // =========================================================================
+    // 6. Common Helpers
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function genShortCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        info: 'bg-slate-800/95 border-sideB/50 text-white',
+        success: 'bg-emerald/95 border-white/40 text-bgDark',
+        warn: 'bg-gold/95 border-white/40 text-bgDark',
+        error: 'bg-sideA/95 border-white/40 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('클립보드에 복사되었습니다!', 'success');
+      } catch (_) {
+        showToast('복사에 실패했습니다.', 'error');
+      }
+      ta.remove();
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function getCurrentAnime() {
+      return state.animeItems.find((a) => a.id === state.currentAnimeId) || state.animeItems[0] || null;
+    }
+
+    function getCurrentAnswerSummary() {
+      const cur = getCurrentAnime();
+      return cur ? `${cur.animeTitle} (캐릭터: ${cur.charName})` : '애니메이션 문제 대기 중';
+    }
+
+    function getActiveConnectedPhonesList() {
+      const now = Date.now();
+      return Object.values(state.connectedPhones || {}).filter((p) => p && now - Number(p.at || 0) < 180000);
+    }
+
+    function isHostRemoteOnline() {
+      return (Date.now() - Number(state.hostRemoteConnectedAt || 0)) < 180000;
+    }
+
+    // =========================================================================
+    // 7. 5-Stage Bulletproof Character Portrait Engine (Disney/Global 100% Fix!)
+    //    - 핫링크 차단 방지: referrerpolicy="no-referrer" + wsrv.nl CDN 자동 폴백
+    //    - 위키피디아 저작권 이미지 허용: pilicense=any 필수 지정!
+    //    - 실제 브라우저 로딩 검증(naturalWidth >= 40) 통과 URL만 저장·표시!
+    // =========================================================================
+    const resolvingPromises = new Map();
+
+    function isBadImageUrl(url) {
+      const u = String(url || '').toLowerCase();
+      if (!u) return true;
+      if (u.startsWith('data:')) return false;
+      return /\.(svg|ogg|ogv|webm|mp4)(\?|$)/.test(u) ||
+        /logo|wordmark|signature|commons-logo|wiki\.png|default\.jpg|placeholder|no_image|flag_of_/i.test(u);
+    }
+
+    function buildWsrvProxyUrl(rawUrl) {
+      if (!rawUrl || rawUrl.startsWith('data:') || rawUrl.includes('wsrv.nl')) return '';
+      const stripped = rawUrl.replace(/^https?:\/\//i, '');
+      return `https://wsrv.nl/?url=${encodeURIComponent(stripped)}&w=720&output=webp`;
+    }
+
+    function probeImageLoads(url, timeoutMs = 4500) {
+      return new Promise((resolve) => {
+        if (!url) { resolve(false); return; }
+        let settled = false;
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        const timer = setTimeout(() => {
+          if (!settled) { settled = true; resolve(false); }
+        }, timeoutMs);
+        img.onload = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(img.naturalWidth >= 40 && img.naturalHeight >= 40);
+          }
+        };
+        img.onerror = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(false);
+          }
+        };
+        img.src = url;
+      });
+    }
+
+    async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 5000) {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { ...options, signal: ctrl.signal });
+        clearTimeout(tid);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) {
+        clearTimeout(tid);
+        return null;
+      }
+    }
+
+    function pushWikiaVariants(list, rawUrl) {
+      if (!rawUrl || isBadImageUrl(rawUrl)) return;
+      const cleanBase = rawUrl.replace(/\/revision\/.*$/i, '');
+      if (cleanBase && cleanBase !== rawUrl) list.push(cleanBase);
+      list.push(rawUrl);
+    }
+
+    // 소스 1: Disney API (디즈니·픽사 공식 캐릭터 초상화 DB · 9,820종)
+    async function fetchDisneyApiCandidates(disneyName) {
+      if (!disneyName) return [];
+      const out = [];
+      const data = await fetchJsonWithTimeout(`https://api.disneyapi.dev/character?name=${encodeURIComponent(disneyName)}`, {}, 5000);
+      const rawArr = Array.isArray(data?.data) ? data.data : (data?.data ? [data.data] : []);
+      const lower = disneyName.toLowerCase();
+      // 정확한 이름 일치 캐릭터를 최우선 정렬
+      rawArr.sort((a, b) => {
+        const an = String(a?.name || '').toLowerCase();
+        const bn = String(b?.name || '').toLowerCase();
+        const aExact = an === lower ? 0 : (an.includes(lower) ? 1 : 2);
+        const bExact = bn === lower ? 0 : (bn.includes(lower) ? 1 : 2);
+        return aExact - bExact;
+      });
+      for (const item of rawArr.slice(0, 4)) {
+        if (item?.imageUrl) pushWikiaVariants(out, item.imageUrl);
+      }
+      return out;
+    }
+
+    // 소스 2: 영문 위키피디아 MediaWiki API (핵심: pilicense=any 로 디즈니 저작권 캐릭터 이미지 허용!)
+    async function fetchWikiCandidates(wikiTitle) {
+      if (!wikiTitle) return [];
+      const out = [];
+      const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(wikiTitle)}&redirects=1&prop=pageimages&piprop=thumbnail|original&pithumbsize=640&pilicense=any&format=json&origin=*`;
+      const data = await fetchJsonWithTimeout(apiUrl, {}, 5000);
+      const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+      for (const p of pages) {
+        if (p?.thumbnail?.source && !isBadImageUrl(p.thumbnail.source)) out.push(p.thumbnail.source);
+        if (p?.original?.source && !isBadImageUrl(p.original.source)) out.push(p.original.source);
+      }
+
+      // 위키 REST 요약 백업
+      if (out.length === 0) {
+        const restUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wikiTitle.replace(/ /g, '_'))}`;
+        const rest = await fetchJsonWithTimeout(restUrl, {}, 4500);
+        if (rest?.thumbnail?.source && !isBadImageUrl(rest.thumbnail.source)) out.push(rest.thumbnail.source);
+        if (rest?.originalimage?.source && !isBadImageUrl(rest.originalimage.source)) out.push(rest.originalimage.source);
+      }
+      return out;
+    }
+
+    // 소스 3: Fandom Wiki API (Disney / Shrek / KungFuPanda / SpongeBob / Simpsons Wiki)
+    async function fetchFandomCandidates(fandomWiki, fandomPage) {
+      if (!fandomWiki || !fandomPage) return [];
+      const out = [];
+      const url = `https://${encodeURIComponent(fandomWiki)}.fandom.com/api.php?action=query&titles=${encodeURIComponent(fandomPage)}&redirects=1&prop=pageimages&pithumbsize=640&format=json&origin=*`;
+      const data = await fetchJsonWithTimeout(url, {}, 4500);
+      const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+      for (const p of pages) {
+        if (p?.thumbnail?.source) pushWikiaVariants(out, p.thumbnail.source);
+      }
+      return out;
+    }
+
+    // 소스 4: 일본 애니 AniList GraphQL + Jikan(MAL) 백업
+    async function fetchAniListCandidates(queryStr) {
+      if (!queryStr) return [];
+      const out = [];
+      const gql = `query ($search: String) { Page(perPage: 4) { characters(search: $search, sort: FAVOURITES_DESC) { name { full } image { large } } } }`;
+      const data = await fetchJsonWithTimeout('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ query: gql, variables: { search: queryStr } }),
+      }, 5000);
+      const chars = data?.data?.Page?.characters || [];
+      for (const ch of chars) {
+        if (ch?.image?.large && !isBadImageUrl(ch.image.large)) out.push(ch.image.large);
+      }
+
+      // 백업: Jikan (MyAnimeList)
+      if (out.length === 0) {
+        const jikan = await fetchJsonWithTimeout(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(queryStr)}&limit=3`, {}, 4500);
+        for (const ch of (jikan?.data || [])) {
+          const u = ch?.images?.jpg?.image_url || ch?.images?.webp?.image_url || '';
+          if (u && !isBadImageUrl(u)) out.push(u);
+        }
+      }
+      return out;
+    }
+
+    // 후보 URL 리스트에서 실제 브라우저 렌더링이 성공하는 첫 URL 선택 (직접 로드 실패 시 wsrv.nl 프록시 자동 시도!)
+    async function pickFirstWorkingImage(rawCandidates) {
+      const seen = new Set();
+      const ordered = [];
+      for (const raw of rawCandidates) {
+        if (!raw || isBadImageUrl(raw)) continue;
+        if (!seen.has(raw)) { seen.add(raw); ordered.push(raw); }
+        const proxied = buildWsrvProxyUrl(raw);
+        if (proxied && !seen.has(proxied)) { seen.add(proxied); ordered.push(proxied); }
+      }
+
+      for (const cand of ordered) {
+        const ok = await probeImageLoads(cand, 4200);
+        if (ok) return cand;
+      }
+      return '';
+    }
+
+    async function resolveAnimeCharacterImage(item, forceRefresh = false) {
+      if (!item) return '';
+      if (!forceRefresh && item.imageUrl) {
+        // 이미 저장된 URL이라도 깨진 링크인지 빠르게 확인
+        if (item.imageUrl.startsWith('data:')) return item.imageUrl;
+        const ok = await probeImageLoads(item.imageUrl, 3500);
+        if (ok) return item.imageUrl;
+        const proxied = buildWsrvProxyUrl(item.imageUrl);
+        if (proxied && await probeImageLoads(proxied, 3500)) {
+          item.imageUrl = proxied;
+          await idbPut('anime', item);
+          return proxied;
+        }
+      }
+
+      if (resolvingPromises.has(item.id)) return resolvingPromises.get(item.id);
+
+      const job = (async () => {
+        const candidates = [];
+        if (item.type === 'global') {
+          // 1) 영문 위키피디아 (pilicense=any) + Disney API 병렬 수집 후 검증!
+          const [wikiCands, disneyCands] = await Promise.all([
+            fetchWikiCandidates(item.wikiTitle || item.charName),
+            fetchDisneyApiCandidates(item.disneyName || ''),
+          ]);
+          // 디즈니 API의 깔끔한 공식 캐릭터 일러스트를 최우선, 위키피디아 초상화를 2순위로 배치
+          candidates.push(...disneyCands, ...wikiCands);
+
+          let working = await pickFirstWorkingImage(candidates);
+          if (!working && item.fandomWiki && item.fandomPage) {
+            const fandomCands = await fetchFandomCandidates(item.fandomWiki, item.fandomPage);
+            working = await pickFirstWorkingImage(fandomCands);
+          }
+          if (working) {
+            item.imageUrl = working;
+            await idbPut('anime', item);
+            return working;
+          }
+          return '';
+        } else {
+          // 일본 애니: AniList -> Jikan -> 영문 위키 폴백
+          const aniCands = await fetchAniListCandidates(item.anilistQuery || item.charName);
+          let working = await pickFirstWorkingImage(aniCands);
+          if (!working && item.wikiTitle) {
+            const wikiCands = await fetchWikiCandidates(item.wikiTitle);
+            working = await pickFirstWorkingImage(wikiCands);
+          }
+          if (working) {
+            item.imageUrl = working;
+            await idbPut('anime', item);
+            return working;
+          }
+          return '';
+        }
+      })();
+
+      resolvingPromises.set(item.id, job);
+      try {
+        return await job;
+      } finally {
+        resolvingPromises.delete(item.id);
+      }
+    }
+
+    async function ensureCurrentAnimeImageReady(forceRefresh = false) {
+      const cur = getCurrentAnime();
+      if (!cur) return;
+      state.imageFailedId = '';
+      if (!forceRefresh && cur.imageUrl && cur.imageUrl.startsWith('data:')) {
+        renderFull();
+        return;
+      }
+      state.resolvingItemId = cur.id;
+      renderFull();
+      const url = await resolveAnimeCharacterImage(cur, forceRefresh);
+      if (state.resolvingItemId === cur.id) state.resolvingItemId = '';
+      if (!url) state.imageFailedId = cur.id;
+      renderFull();
+    }
+
+    let bgPrefetchRunning = false;
+    async function prefetchUpcomingInBackground() {
+      if (bgPrefetchRunning) return;
+      bgPrefetchRunning = true;
+      try {
+        const missing = state.animeItems.filter((a) => !a.imageUrl).slice(0, 8);
+        for (const item of missing) {
+          await resolveAnimeCharacterImage(item, false);
+          await new Promise((r) => setTimeout(r, 320));
+        }
+      } finally {
+        bgPrefetchRunning = false;
+      }
+    }
+
+    // =========================================================================
+    // 8. Real-Time Buzzer & Host Secret Remote Sync (100% Compatible with custom.html!)
+    // =========================================================================
+    async function broadcastRoomBuzzerSignal(active) {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
+      try {
+        await setDoc(doc(db, 'rooms', state.roomCode), {
+          customBuzzer: {
+            active: !!active,
+            buzzerCode: state.buzzerCode,
+            activeGame: 'anime_quiz',
+            at: Date.now(),
+          },
+        }, { merge: true });
+      } catch (_) {}
+    }
+
+    async function syncBuzzerDocToFirestore(extra = {}) {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      const payload = {
+        buzzerCode: state.buzzerCode,
+        activeGame: 'anime_quiz',
+        status: state.buzzerStatus,
+        winnerId: state.buzzerWinnerId || null,
+        winnerName: state.buzzerWinnerName || '',
+        winnerColor: state.buzzerWinnerColor || '#ffd166',
+        cooldowns: state.buzzerCooldowns || {},
+        allowedIds: state.matchSuddenDeathIds || [],
+        targetScore: state.matchTargetScore,
+        answerSummary: getCurrentAnswerSummary(),
+        contestants: state.matchContestants.map((c) => ({
+          id: c.id,
+          name: c.name,
+          score: c.score,
+          color: c.color,
+        })),
+        updatedAt: Date.now(),
+        ...extra,
+      };
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), payload, { merge: true });
+      } catch (err) {
+        console.warn('부저 동기화 오류:', err);
+      }
+    }
+
+    function handleIncomingHostRemoteCommand(remoteCmd) {
+      if (!remoteCmd || !remoteCmd.cmd) return;
+      const seq = Number(remoteCmd.seq || 0);
+      if (seq <= state.lastHandledRemoteSeq) return;
+      state.lastHandledRemoteSeq = seq;
+
+      const cmd = remoteCmd.cmd;
+      if (cmd === 'correct') {
+        const cid = remoteCmd.cid || state.buzzerWinnerId;
+        if (cid) awardPointToContestant(cid);
+      } else if (cmd === 'wrong') {
+        markBuzzerWrong();
+      } else if (cmd === 'undo') {
+        undoLastScore();
+      } else if (cmd === 'next') {
+        pickNextRandomAnime();
+      } else if (cmd === 'reveal') {
+        state.animeAnswerRevealed = true;
+        sfx.reveal();
+        renderFull();
+      } else if (cmd === 'hint') {
+        state.animeHintRevealed = true;
+        sfx.pop();
+        renderFull();
+      } else if (cmd === 'mask') {
+        state.animeMaskText = !state.animeMaskText;
+        sfx.pop();
+        renderFull();
+      } else if (cmd === 'toBoard') {
+        goBackToBoard();
+      }
+    }
+
+    function attachHostBuzzerListener() {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
+      try {
+        state.buzzerUnsub = onSnapshot(doc(db, 'custom_buzzers', state.buzzerCode), (snap) => {
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (d.connectedPhones && typeof d.connectedPhones === 'object') {
+            state.connectedPhones = d.connectedPhones;
+          }
+          if (d.hostRemoteAt) {
+            const wasOnline = isHostRemoteOnline();
+            state.hostRemoteConnectedAt = Number(d.hostRemoteAt || 0);
+            if (!wasOnline && isHostRemoteOnline()) {
+              showToast('👑 방장 비밀 리모컨이 연결되었습니다!', 'success');
+              const qrModal = document.getElementById('buzzer-qr-modal');
+              if (qrModal && !qrModal.classList.contains('hidden') && state.qrTab === 'remote') {
+                closeModal('buzzer-qr-modal');
+              }
+            }
+          }
+
+          if (d.hostRemoteCmd && Number(d.hostRemoteCmd.seq || 0) > state.lastHandledRemoteSeq) {
+            handleIncomingHostRemoteCommand(d.hostRemoteCmd);
+            return;
+          }
+
+          if (d.status === 'locked' && d.winnerId && state.buzzerWinnerId !== d.winnerId) {
+            state.buzzerStatus = 'locked';
+            state.buzzerWinnerId = d.winnerId;
+            state.buzzerWinnerName = d.winnerName || '참가자';
+            state.buzzerWinnerColor = d.winnerColor || '#ffd166';
+            sfx.buzzer();
+            showToast(`🔔 ${state.buzzerWinnerName}님 부저 선점!!`, 'warn');
+          }
+          renderFull();
+        });
+      } catch (err) {
+        console.warn('부저 리스너 연결 실패:', err);
+      }
+    }
+
+    async function sendHostRemoteCommand(cmd, extra = {}) {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), {
+          hostRemoteAt: Date.now(),
+          hostRemoteCmd: { cmd, seq: Date.now(), ...extra },
+        }, { merge: true });
+        sfx.pop();
+        if (navigator.vibrate) navigator.vibrate(35);
+      } catch (err) {
+        console.warn('원격 명령 오류:', err);
+        showToast('원격 명령 전송 실패', 'error');
+      }
+    }
+
+    async function reportPhonePresence() {
+      if (state.mode !== 'buzzer' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.hostRemoteOpen) {
+        try {
+          await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), { hostRemoteAt: Date.now() }, { merge: true });
+        } catch (_) {}
+        return;
+      }
+      const key = state.phoneMyId || state.phonePid || `guest_${Date.now()}`;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), {
+          connectedPhones: { [key]: { id: key, name: state.phoneMyName || '참가자', at: Date.now() } },
+        }, { merge: true });
+      } catch (_) {}
+    }
+
+    function attachPhoneBuzzerListener() {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
+      reportPhonePresence();
+      state.buzzerUnsub = onSnapshot(doc(db, 'custom_buzzers', state.buzzerCode), (snap) => {
+        if (!snap.exists()) { renderFull(); return; }
+        const data = snap.data();
+        state.buzzerStatus = data.status || 'open';
+        state.buzzerWinnerId = data.winnerId || null;
+        state.buzzerWinnerName = data.winnerName || '';
+        state.buzzerWinnerColor = data.winnerColor || '#ffd166';
+        state.phoneContestants = Array.isArray(data.contestants) ? data.contestants : [];
+        state.phoneAllowedIds = Array.isArray(data.allowedIds) ? data.allowedIds : [];
+        state.phoneAnswerSummary = data.answerSummary || '';
+
+        if (state.phoneContestants.length > 0 && !state.phoneMyId && !state.hostRemoteOpen) {
+          const byId = state.phonePid && state.phoneContestants.find((c) => c.id === state.phonePid);
+          const byName = state.phoneMyName && state.phoneContestants.find((c) => c.name === state.phoneMyName);
+          const matched = byId || byName;
+          if (matched) {
+            state.phoneMyId = matched.id;
+            state.phoneMyName = matched.name;
+            reportPhonePresence();
+          }
+        }
+        if (state.phoneMyId && data.cooldowns?.[state.phoneMyId]) {
+          state.phoneCooldownUntil = Math.max(state.phoneCooldownUntil, Number(data.cooldowns[state.phoneMyId]));
+        }
+        renderFull();
+      });
+
+      if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
+      state.buzzerTickInterval = setInterval(() => {
+        if (state.phoneCooldownUntil > Date.now()) renderFull();
+      }, 400);
+    }
+
+    async function pressPhoneBuzzer() {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (!state.phoneMyId) { showToast('먼저 본인 이름을 선택해 주세요!', 'warn'); return; }
+      if (Date.now() < state.phoneCooldownUntil) { showToast('오답 쿨타임(10초) 대기 중입니다!', 'warn'); return; }
+      if (state.phoneAllowedIds.length > 0 && !state.phoneAllowedIds.includes(state.phoneMyId)) {
+        showToast('현재 연장전 대상자만 부저를 누를 수 있습니다!', 'warn');
+        return;
+      }
+      const me = state.phoneContestants.find((c) => c.id === state.phoneMyId);
+      const myName = me?.name || state.phoneMyName || '참가자';
+      const myColor = me?.color || '#ffd166';
+      try {
+        const ref = doc(db, 'custom_buzzers', state.buzzerCode);
+        let wonLock = false;
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (d.status === 'locked' && d.winnerId) return;
+          if (d.cooldowns?.[state.phoneMyId] && Date.now() < Number(d.cooldowns[state.phoneMyId])) return;
+          tx.update(ref, {
+            status: 'locked',
+            winnerId: state.phoneMyId,
+            winnerName: myName,
+            winnerColor: myColor,
+            lockedAt: Date.now(),
+          });
+          wonLock = true;
+        });
+        if (wonLock) {
+          sfx.buzzer();
+          if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
+        } else {
+          sfx.wrong();
+          showToast('아쉽습니다! 다른 분이 먼저 눌렀습니다!', 'warn');
+        }
+      } catch (err) {
+        console.warn('부저 입력 오류:', err);
+        showToast('네트워크 지연으로 부저 입력에 실패했습니다.', 'error');
+      }
+    }
+
+    function resetBuzzerForNewQuestion(clearCooldowns = true) {
+      state.buzzerStatus = 'open';
+      state.buzzerWinnerId = null;
+      state.buzzerWinnerName = '';
+      if (clearCooldowns) state.buzzerCooldowns = {};
+      syncBuzzerDocToFirestore();
+    }
+
+    // =========================================================================
+    // 9. Scoreboard & Match Rules (5 Points Target · Sudden Death)
+    // =========================================================================
+    function awardPointToContestant(cid) {
+      const target = state.matchContestants.find((c) => c.id === cid);
+      if (!target) return;
+      state.matchScoreHistory.push({
+        scores: state.matchContestants.map((c) => ({ id: c.id, score: c.score })),
+        finished: state.matchFinished,
+        suddenIds: [...state.matchSuddenDeathIds],
+      });
+
+      target.score += 1;
+      state.animeAnswerRevealed = true;
+
+      if (state.matchSuddenDeathIds.length > 0 && state.matchSuddenDeathIds.includes(cid)) {
+        state.matchSuddenDeathIds = [];
+        state.matchFinished = true;
+        sfx.fanfare();
+        launchConfetti(150);
+        showToast(`🏆 서든데스 승리! ${target.name}님 최종 우승!!`, 'success');
+      } else if (target.score >= state.matchTargetScore) {
+        state.matchFinished = true;
+        sfx.fanfare();
+        launchConfetti(150);
+        showToast(`🏆 ${target.name}님 ${state.matchTargetScore}점 선취 최종 승리!!`, 'success');
+      } else {
+        sfx.correct();
+        launchConfetti(55);
+        showToast(`🎉 ${target.name}님 정답! (+1점 → 현재 ${target.score}점)`, 'success');
+      }
+
+      resetBuzzerForNewQuestion(true);
+      renderFull();
+    }
+
+    function markBuzzerWrong() {
+      const wid = state.buzzerWinnerId;
+      const wName = state.buzzerWinnerName;
+      if (wid) {
+        state.buzzerCooldowns = {
+          ...(state.buzzerCooldowns || {}),
+          [wid]: Date.now() + BUZZER_COOLDOWN_MS,
+        };
+      }
+      state.buzzerStatus = 'open';
+      state.buzzerWinnerId = null;
+      state.buzzerWinnerName = '';
+      sfx.wrong();
+      syncBuzzerDocToFirestore();
+      renderFull();
+      if (wName) showToast(`❌ ${wName}님 땡! 10초 동안 부저가 잠깁니다. 다른 분 도전!`, 'error');
+    }
+
+    function undoLastScore() {
+      const prev = state.matchScoreHistory.pop();
+      if (!prev) { showToast('되돌릴 점수 기록이 없습니다.', 'info'); return; }
+      for (const s of prev.scores) {
+        const c = state.matchContestants.find((x) => x.id === s.id);
+        if (c) c.score = s.score;
+      }
+      state.matchFinished = prev.finished;
+      state.matchSuddenDeathIds = prev.suddenIds;
+      sfx.pop();
+      syncBuzzerDocToFirestore();
+      renderFull();
+      showToast('↩️ 직전 점수 부여를 취소했습니다.', 'info');
+    }
+
+    function resetMatchScores() {
+      state.matchContestants.forEach((c) => { c.score = 0; });
+      state.matchQuestionCount = 1;
+      state.matchFinished = false;
+      state.matchSuddenDeathIds = [];
+      state.matchScoreHistory = [];
+      state.animeHintRevealed = false;
+      state.animeAnswerRevealed = false;
+      resetBuzzerForNewQuestion(true);
+      sfx.pop();
+      renderFull();
+    }
+
+    function getMatchRankingSummary() {
+      const sorted = [...state.matchContestants].sort((a, b) => b.score - a.score);
+      const groups = [];
+      for (const c of sorted) {
+        const last = groups[groups.length - 1];
+        if (last && last.score === c.score) last.members.push(c);
+        else groups.push({ score: c.score, members: [c] });
+      }
+      const tiedGroups = groups.filter((g) => g.members.length > 1);
+      return { sorted, groups, tiedGroups };
+    }
+
+    // =========================================================================
+    // 10. Pool Rotation, Next Question & Image Upload
+    // =========================================================================
+    function getUsedAnimeKeysSet() {
+      try {
+        const arr = JSON.parse(safeLSGet(LS_USED_ANIME_KEYS, '[]'));
+        if (Array.isArray(arr)) return new Set(arr);
+      } catch (_) {}
+      return new Set();
+    }
+
+    function saveUsedAnimeKeysSet(s) {
+      safeLSSet(LS_USED_ANIME_KEYS, JSON.stringify([...s]));
+    }
+
+    function getRemainingAnimePoolCount() {
+      const used = getUsedAnimeKeysSet();
+      return CURATED_ANIME_POOL.filter((a) => !used.has(`${a.animeTitle}_${a.charName}`)).length;
+    }
+
+    async function loadCuratedAnimePreset(rotateNew30 = false) {
+      if (state.isLoadingAnimePreset) return;
+      state.isLoadingAnimePreset = true;
+      renderFull();
+      try {
+        let used = getUsedAnimeKeysSet();
+        if (getRemainingAnimePoolCount() < 30) used = new Set();
+
+        const availGlobal = shuffleArray(CURATED_ANIME_POOL.filter((a) => a.type === 'global' && !used.has(`${a.animeTitle}_${a.charName}`)));
+        const availJp = shuffleArray(CURATED_ANIME_POOL.filter((a) => a.type === 'anilist' && !used.has(`${a.animeTitle}_${a.charName}`)));
+
+        // 매 30문제 세트에 디즈니/글로벌 ~12문제 + 일본 애니 ~18문제 균형 배정!
+        const pickedGlobal = availGlobal.slice(0, Math.min(12, availGlobal.length));
+        const pickedJp = availJp.slice(0, Math.min(30 - pickedGlobal.length, availJp.length));
+        const picked = shuffleArray([...pickedGlobal, ...pickedJp]);
+
+        picked.forEach((a) => used.add(`${a.animeTitle}_${a.charName}`));
+        saveUsedAnimeKeysSet(used);
+
+        const existingCustom = state.animeItems.filter((a) => !a.isPreset);
+        const existingPresets = state.animeItems.filter((a) => a.isPreset);
+        for (const old of existingPresets) await idbDelete('anime', old.id);
+
+        const newDocs = picked.map((item, idx) => ({
+          id: `preset_anime3_${Date.now()}_${idx}`,
+          isPreset: true,
+          type: item.type,
+          category: item.category,
+          animeTitle: item.animeTitle,
+          charName: item.charName,
+          disneyName: item.disneyName || '',
+          wikiTitle: item.wikiTitle || '',
+          fandomWiki: item.fandomWiki || '',
+          fandomPage: item.fandomPage || '',
+          anilistQuery: item.anilistQuery || '',
+          imageUrl: '',
+          createdAt: Date.now() + idx,
+        }));
+        for (const d of newDocs) await idbPut('anime', d);
+
+        state.animeItems = [...existingCustom, ...newDocs];
+        state.playedAnimeIds = [];
+        state.animeHintRevealed = false;
+        state.animeAnswerRevealed = false;
+        state.currentAnimeId = state.animeItems[0]?.id || null;
+        if (rotateNew30) {
+          state.matchQuestionCount = 1;
+          resetBuzzerForNewQuestion(true);
+        }
+        await syncBuzzerDocToFirestore();
+        await ensureCurrentAnimeImageReady(false);
+        prefetchUpcomingInBackground();
+        showToast(`📺 일본 애니 + 디즈니/글로벌 새 ${newDocs.length}문제를 불러왔습니다!`, 'success');
+      } catch (err) {
+        console.warn('애니 문제 로드 오류:', err);
+        showToast('문제를 불러오는 중 오류가 발생했습니다.', 'error');
+      } finally {
+        state.isLoadingAnimePreset = false;
+        renderFull();
+      }
+    }
+
+    async function pickNextRandomAnime() {
+      if (!state.animeItems.length) return;
+      if (state.currentAnimeId && !state.playedAnimeIds.includes(state.currentAnimeId)) {
+        state.playedAnimeIds.push(state.currentAnimeId);
+      }
+      let pool = state.animeItems.filter((a) => !state.playedAnimeIds.includes(a.id));
+      if (!pool.length) {
+        state.playedAnimeIds = [];
+        pool = [...state.animeItems];
+        showToast('30문제를 모두 풀었습니다! [🔄 새로운 30문제]로 새 문제를 받을 수 있어요!', 'info');
+      }
+      const next = pool[Math.floor(Math.random() * pool.length)];
+      state.currentAnimeId = next.id;
+      state.animeHintRevealed = false;
+      state.animeAnswerRevealed = false;
+      state.matchQuestionCount += 1;
+      resetBuzzerForNewQuestion(true);
+      sfx.pop();
+      await ensureCurrentAnimeImageReady(false);
+      prefetchUpcomingInBackground();
+    }
+
+    async function handleUploadAnimeImages(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let added = 0;
+      for (const f of files) {
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(f);
+        });
+        if (!dataUrl) continue;
+        const clean = f.name.replace(/\.[^/.]+$/, '');
+        const parts = clean.split('-').map((x) => x.trim());
+        const item = {
+          id: `custom_anime_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          isPreset: false,
+          type: 'custom',
+          category: '직접 업로드',
+          animeTitle: parts[0] || clean,
+          charName: parts[1] || '캐릭터',
+          imageUrl: dataUrl,
+          createdAt: Date.now(),
+        };
+        await idbPut('anime', item);
+        state.animeItems.unshift(item);
+        added++;
+      }
+      if (added > 0) {
+        state.currentAnimeId = state.animeItems[0].id;
+        state.animeHintRevealed = false;
+        state.animeAnswerRevealed = false;
+        state.imageFailedId = '';
+        sfx.reveal();
+        syncBuzzerDocToFirestore();
+        renderFull();
+        showToast(`🖼️ 애니메이션 이미지 ${added}장이 추가되었습니다!`, 'success');
+      }
+    }
+
+    function goBackToBoard() {
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다.', 'info');
+        return;
+      }
+      const qs = [];
+      if (state.roomCode) qs.push(`room=${encodeURIComponent(state.roomCode)}`);
+      if (state.fromSource) qs.push(`from=${encodeURIComponent(state.fromSource)}`);
+      window.location.href = `custom.html${qs.length ? `?${qs.join('&')}` : ''}`;
+    }
+
+    async function goBackOrigin() {
+      await broadcastRoomBuzzerSignal(false);
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다.', 'info');
+        return;
+      }
+      if (state.fromSource === 'game5') {
+        window.close();
+        setTimeout(() => {
+          window.location.href = state.roomCode ? `game5.html?room=${encodeURIComponent(state.roomCode)}&role=host` : 'game5.html';
+        }, 200);
+        return;
+      }
+      if (state.roomCode) {
+        window.location.href = `index.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+      } else {
+        window.location.href = 'index.html';
+      }
+    }
+
+    // =========================================================================
+    // 11. UI Renderers (Header, Wide 2-Column Anime Quiz, Scoreboard, Phone)
+    // =========================================================================
+    function renderHeader() {
+      const phones = getActiveConnectedPhonesList();
+      const remoteOn = isHostRemoteOnline();
+      return `
+        <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2">
+          <div class="w-full max-w-[1760px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="window.__anime3.backToBoard()" class="text-sm sm:text-base font-black text-white hover:text-gold transition">⚔️ 순위 결정전 · GAME #3</button>
+              <span class="px-2 py-0.5 rounded-lg bg-gold/20 border border-gold/40 text-gold font-black text-[11px]">ROOM ${escapeHtml(state.buzzerCode)}</span>
+              <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${phones.length > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
+                📱 폰 부저: ${phones.length}명
+              </span>
+              <button onclick="window.__anime3.openBuzzerQr('remote')" class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border transition ${remoteOn ? 'bg-gold/25 border-gold text-gold glow-gold' : 'bg-amber-500/15 border-amber-400/50 text-amber-200 hover:bg-amber-500/25'}">
+                ${remoteOn ? '👑 방장리모컨 연결됨 ✓' : '👑 방장리모컨 연결'}
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__anime3.backToBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">🎴 게임판으로</button>
+              <button onclick="window.__anime3.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
+              <button onclick="window.__anime3.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
+              <button onclick="window.__anime3.goOrigin()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+                ${state.fromSource === 'game5' ? '🏆 5번 게임 복귀' : '🏠 허브 (폰 복귀)'}
+              </button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderHostScoreboardPanel(peekLabel) {
+      const { sorted, tiedGroups } = getMatchRankingSummary();
+      const compactGrid = state.matchContestants.length >= 6;
+      const cols = compactGrid ? 'grid-cols-2' : (state.matchContestants.length <= 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3');
+
+      return `
+        <div class="neon-card rounded-3xl p-3.5 sm:p-4 border border-gold/40 flex flex-col gap-2.5 h-full min-h-0 overflow-hidden">
+          <div class="shrink-0 flex flex-wrap items-center justify-between gap-1.5">
+            <div class="text-xs sm:text-sm font-black text-gold">👑 방장 점수판 · ${state.matchTargetScore}점 선취 승리</div>
+            <div class="flex items-center gap-1">
+              <button onclick="window.__anime3.toggleHostPeek()" class="px-2.5 py-1 rounded-lg ${state.matchHostPeek ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300 border border-white/15'} text-[11px] font-black transition">
+                ${state.matchHostPeek ? '🙈 정답 숨김' : '🫣 빔프 정답보기'}
+              </button>
+              ${state.matchScoreHistory.length ? `<button onclick="window.__anime3.undoScore()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-bold">↩️</button>` : ''}
+              <button onclick="window.__anime3.resetScores()" class="px-2 py-1 rounded-lg bg-sideB/20 border border-sideB/40 text-sideB text-[11px] font-black">🔄</button>
+            </div>
+          </div>
+
+          ${state.matchHostPeek ? `
+            <div class="shrink-0 rounded-xl bg-amber-500/15 border border-gold/50 px-3 py-1.5">
+              <div class="text-[10px] font-black text-amber-300">🔑 [방장 정답 확인 · 빔프 노출 주의!]</div>
+              <div class="text-xs sm:text-sm font-black text-white truncate">${peekLabel}</div>
+            </div>
+          ` : `
+            <div class="shrink-0 rounded-xl bg-slate-900/90 border border-white/10 px-3 py-1.5 flex items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-slate-400 truncate">🛡️ 빔프 정답 숨김 중 (👑 방장 폰 리모컨에서 확인!)</div>
+              <button onclick="window.__anime3.openBuzzerQr('remote')" class="px-2 py-0.5 rounded-lg bg-gold/20 border border-gold/50 text-gold text-[10px] font-black shrink-0">👑 리모컨</button>
+            </div>
+          `}
+
+          ${state.buzzerStatus === 'locked' && state.buzzerWinnerId ? `
+            <div class="shrink-0 animate-pop rounded-2xl bg-gradient-to-r from-sideA/30 via-amber-500/20 to-gold/30 border-2 border-gold glow-gold p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-base sm:text-lg font-black text-white truncate">🔔 <span class="text-gold">${escapeHtml(state.buzzerWinnerName)}</span>님 부저 선점!</div>
+                <span class="px-2 py-0.5 rounded-full bg-gold text-bgDark text-[10px] font-black shrink-0">정답 발언 중</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="window.__anime3.awardPoint('${state.buzzerWinnerId}')" class="py-2.5 rounded-xl bg-emerald hover:brightness-110 text-bgDark font-black text-xs sm:text-sm shadow-lg transition">🎉 정답! (+1)</button>
+                <button onclick="window.__anime3.markWrong()" class="py-2.5 rounded-xl bg-sideA hover:brightness-110 text-white font-black text-xs sm:text-sm shadow-lg transition">❌ 땡! (10초 잠금)</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${state.matchFinished ? `
+            <div class="shrink-0 animate-pop rounded-2xl bg-emerald/15 border-2 border-emerald p-3 space-y-2 text-center">
+              <div class="text-base sm:text-lg font-black text-gold">🏆 최종 우승: ${escapeHtml(sorted[0]?.name || '')} (${sorted[0]?.score || 0}점)!</div>
+              <div class="flex flex-wrap justify-center gap-1.5">
+                ${sorted.map((c, i) => `<span class="px-2.5 py-0.5 rounded-full bg-slate-900 border border-white/15 text-[11px] font-black text-white">${i + 1}위 ${escapeHtml(c.name)} (${c.score}점)</span>`).join('')}
+              </div>
+              ${tiedGroups.length > 0 ? `
+                <div class="pt-1 flex flex-wrap justify-center gap-1.5">
+                  ${tiedGroups.map((g, gi) => `
+                    <button onclick="window.__anime3.startSuddenDeath(${gi})" class="px-3 py-1.5 rounded-xl bg-sideA text-white text-[11px] font-black">⚔️ 동점자(${g.members.map((m) => m.name).join('·')}) 서든데스!</button>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <div class="flex-1 min-h-0 overflow-y-auto pr-0.5">
+            <div class="grid ${cols} gap-2">
+              ${state.matchContestants.map((c) => {
+                const isWinnerLocked = state.buzzerStatus === 'locked' && state.buzzerWinnerId === c.id;
+                const pct = Math.min(100, Math.round((c.score / Math.max(1, state.matchTargetScore)) * 100));
+                return `
+                  <div class="rounded-2xl ${compactGrid ? 'p-2' : 'p-2.5'} bg-slate-900/90 border-2 transition ${isWinnerLocked ? 'border-gold glow-gold' : 'border-white/10'} flex flex-col justify-between gap-1.5">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-xs sm:text-sm font-black text-white truncate"><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${c.color}"></span>${escapeHtml(c.name)}</span>
+                      <span class="text-sm sm:text-base font-black text-gold tabular-nums">${c.score}<span class="text-[10px] text-slate-400">/${state.matchTargetScore}</span></span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${c.color}"></div>
+                    </div>
+                    <button onclick="window.__anime3.awardPoint('${c.id}')" class="w-full py-1.5 rounded-xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-[11px] shadow transition">
+                      🎉 정답! (+1)
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAnimeQuizView() {
+      const cur = getCurrentAnime();
+      const remPool = getRemainingAnimePoolCount();
+      const unplayedCount = Math.max(0, state.animeItems.length - state.playedAnimeIds.length);
+      const peekLabel = cur ? `${escapeHtml(cur.animeTitle)} (캐릭터: ${escapeHtml(cur.charName)})` : '문제 없음';
+      const isGlobal = cur?.type === 'global';
+      const isResolving = cur && state.resolvingItemId === cur.id;
+      const isFailed = cur && state.imageFailedId === cur.id;
+
+      return `
+        <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1720px] mx-auto overflow-hidden">
+          <!-- 상단 게임 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-gold/45 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-lg bg-gold/20 border border-gold/60 text-gold text-[11px] font-black">GAME #3</span>
+              <h1 class="text-base sm:text-lg font-black text-white">📺 애니메이션 캐릭터 보고 제목 맞히기</h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold text-[11px] font-black">문제 ${state.matchQuestionCount} / ${state.matchMaxQuestions} · 목표 ${state.matchTargetScore}점</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-sideB/15 border border-sideB/40 text-sideB text-[11px] font-black">보유 ${state.animeItems.length}문제 (미출제 ${unplayedCount})</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__anime3.openBuzzerQr('buzzer')" class="px-3 py-1.5 rounded-xl bg-sideA/25 hover:bg-sideA/40 border border-sideA text-pink-100 text-xs font-black transition">🔔 폰 부저 · 리모컨 QR</button>
+              <button onclick="window.__anime3.openContestants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-emerald text-xs font-black transition">👥 대결 참가자 (${state.matchContestants.length}명)</button>
+              <button onclick="window.__anime3.loadNew30Anime()" ${state.isLoadingAnimePreset ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-gold to-sideB text-bgDark text-xs font-black hover:brightness-110 transition ${unplayedCount <= 1 ? 'animate-bounce' : ''}">
+                ${state.isLoadingAnimePreset ? '⏳ 로딩...' : `🔄 새로운 30문제 (남은 ${remPool})`}
+              </button>
+              <button onclick="window.__anime3.triggerImageUpload()" class="px-3 py-1.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/35 border border-purple-400/50 text-purple-200 text-xs font-black transition">🖼️ 이미지 업로드</button>
+              <button onclick="window.__anime3.openAnimeList()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB text-xs font-black transition">📜 문제 목록 (${state.animeItems.length})</button>
+            </div>
+          </div>
+
+          <!-- 와이드 2단 본문 -->
+          <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+            <div class="lg:col-span-7 h-full min-h-0 neon-card rounded-3xl p-4 sm:p-5 border border-white/15 flex flex-col justify-between gap-3 overflow-hidden">
+              <div class="shrink-0 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-3 py-1 rounded-full text-xs font-black ${isGlobal ? 'bg-sideB/20 text-sideB border border-sideB/40' : 'bg-sideA/20 text-pink-200 border border-sideA/40'}">
+                    ${isGlobal ? '🌐 디즈니/글로벌' : '🇯🇵 일본 애니'}
+                  </span>
+                  <span class="px-3 py-1 rounded-full bg-purple-500/20 text-purple-200 text-xs font-black">❓ QUESTION ${state.matchQuestionCount} / ${state.matchMaxQuestions}</span>
+                </div>
+                <button onclick="window.__anime3.nextRandomAnime()" class="px-5 py-2 rounded-xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-xs sm:text-sm shadow-lg transition">
+                  ⏭️ 다음 랜덤 문제 출제 →
+                </button>
+              </div>
+
+              <!-- 중앙 캐릭터 초상화 영역 (referrerpolicy="no-referrer" + 자동 복구!) -->
+              <div class="flex-1 min-h-0 flex items-center justify-center">
+                <div class="relative h-full w-full max-w-[540px] rounded-3xl bg-slate-950/90 border border-white/15 overflow-hidden flex items-center justify-center p-3">
+                  ${isResolving ? `
+                    <div class="text-center space-y-3 p-6">
+                      <div class="w-12 h-12 mx-auto rounded-full border-4 border-gold/30 border-t-gold animate-spin"></div>
+                      <div class="text-sm font-black text-gold">✨ 고화질 캐릭터 초상화 불러오는 중...</div>
+                      <div class="text-[11px] text-slate-400">5단 자동 복구 엔진이 선명한 이미지를 검증 중입니다</div>
+                    </div>
+                  ` : (cur?.imageUrl && !isFailed ? `
+                    <img
+                      src="${escapeHtml(cur.imageUrl)}"
+                      referrerpolicy="no-referrer"
+                      alt="애니메이션 캐릭터 퀴즈"
+                      onerror="window.__anime3.recoverBrokenImage('${cur.id}')"
+                      class="max-h-full max-w-full object-contain rounded-2xl shadow-2xl select-none"
+                    />
+                    ${state.animeMaskText ? `
+                      <div class="pointer-events-none absolute inset-x-0 top-0 h-[14%] bg-slate-950/95 flex items-center justify-center text-[10px] font-black text-slate-500">✂️ 상단 글자 가림</div>
+                      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-[16%] bg-slate-950/95 flex items-center justify-center text-[10px] font-black text-slate-500">✂️ 하단 글자 가림</div>
+                    ` : ''}
+                  ` : `
+                    <div class="text-center space-y-3 p-6">
+                      <div class="text-4xl">🖼️</div>
+                      <div class="text-sm font-bold text-slate-300">이미지를 불러오는 데 실패했습니다.</div>
+                      <div class="flex flex-wrap justify-center gap-2">
+                        <button onclick="window.__anime3.retryCurrentImage()" class="px-4 py-2 rounded-xl bg-gold text-bgDark font-black text-xs">🔄 다른 출처로 다시 불러오기</button>
+                        <button onclick="window.__anime3.nextRandomAnime()" class="px-4 py-2 rounded-xl bg-emerald text-bgDark font-black text-xs">⏭️ 다음 문제</button>
+                      </div>
+                    </div>
+                  `)}
+                </div>
+              </div>
+
+              <!-- 힌트 · 정답 공개 바 -->
+              <div class="shrink-0 space-y-2">
+                <div class="rounded-2xl bg-slate-950/90 border ${state.animeAnswerRevealed ? 'border-gold/70' : 'border-white/10'} px-4 py-3 text-center">
+                  ${state.animeAnswerRevealed && cur ? `
+                    <div class="text-2xl sm:text-3xl font-black text-gold break-keep">${escapeHtml(cur.animeTitle)}</div>
+                    <div class="text-xs font-bold text-sideB mt-0.5">캐릭터: ${escapeHtml(cur.charName)} · ${escapeHtml(cur.category)}</div>
+                  ` : (state.animeHintRevealed && cur ? `
+                    <div class="text-base sm:text-lg font-black text-sideB">💡 힌트 — 이 캐릭터의 이름은 <span class="text-gold">[${escapeHtml(cur.charName)}]</span>!</div>
+                  ` : `
+                    <div class="text-base sm:text-lg font-black text-gold">이 캐릭터가 나오는 애니메이션 제목은?</div>
+                  `)}
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <button onclick="window.__anime3.toggleHint()" class="px-4 py-2 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs transition">
+                    💡 캐릭터 이름 힌트
+                  </button>
+                  <button onclick="window.__anime3.toggleMask()" class="px-4 py-2 rounded-xl ${state.animeMaskText ? 'bg-sideA text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/15'} font-black text-xs transition">
+                    ✂️ 상·하단 글자 가림 ${state.animeMaskText ? 'ON' : 'OFF'}
+                  </button>
+                  <button onclick="window.__anime3.revealAnswer()" class="px-6 py-2 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/60 text-gold font-black text-xs transition">
+                    👀 애니메이션 제목 공개
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 h-full min-h-0">
+              ${renderHostScoreboardPanel(peekLabel)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 스마트폰 부저 & 👑 방장 비밀 리모컨 화면 (?mode=buzzer)
+    function renderPhoneBuzzerView() {
+      const contestants = state.phoneContestants || [];
+      const me = contestants.find((c) => c.id === state.phoneMyId);
+      const cdRem = Math.max(0, Math.ceil((state.phoneCooldownUntil - Date.now()) / 1000));
+      const isWinnerMe = state.buzzerStatus === 'locked' && state.buzzerWinnerId === state.phoneMyId;
+      const isLockedOther = state.buzzerStatus === 'locked' && state.buzzerWinnerId && state.buzzerWinnerId !== state.phoneMyId;
+      const isAllowed = !state.phoneAllowedIds.length || state.phoneAllowedIds.includes(state.phoneMyId);
+      const isHostRemote = !!state.hostRemoteOpen;
+
+      if (!isHostRemote && !me && contestants.length > 0 && !state.phoneMyName) {
+        return `
+          <div class="h-full flex flex-col justify-center p-5 max-w-md w-full mx-auto gap-5 overflow-y-auto">
+            <div class="text-center space-y-1.5">
+              <span class="inline-block px-3.5 py-1 rounded-full bg-gold/20 border border-gold text-gold text-xs font-black">📺 애니메이션 맞히기 부저 · CODE ${escapeHtml(state.buzzerCode)}</span>
+              <h1 class="text-2xl font-black text-white">본인 이름을 선택하세요!</h1>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${contestants.map((c) => `
+                <button onclick="window.__anime3.phoneSelectSelf('${c.id}')" class="p-4 rounded-2xl bg-slate-900/90 border-2 border-white/15 hover:border-gold text-base font-black text-white active:scale-95 transition">
+                  ${escapeHtml(c.name)}
+                </button>
+              `).join('')}
+            </div>
+            <button onclick="window.__anime3.toggleHostRemote()" class="w-full py-3 rounded-2xl bg-gold/20 border border-gold text-gold font-black text-xs">👑 방장이신가요? 비밀 정답 리모컨 열기</button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-y-auto">
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border ${isHostRemote ? 'border-gold glow-gold' : 'border-white/15'} flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] font-black ${isHostRemote ? 'text-gold' : 'text-sideB'} truncate">
+                ${isHostRemote ? '👑 방장 비밀 리모컨' : '📺 애니메이션 캐릭터 맞히기'} · CODE ${escapeHtml(state.buzzerCode)}
+              </div>
+              <div class="text-base font-black text-white truncate">${isHostRemote ? '애니 맞히기 (5점 내기)' : `${escapeHtml(me?.name || state.phoneMyName || '참가자')} ${me ? `· ${me.score}점` : ''}`}</div>
+            </div>
+            <button onclick="window.__anime3.toggleHostRemote()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black border transition ${isHostRemote ? 'bg-gold text-bgDark border-gold' : 'bg-gold/15 border-gold/50 text-gold'}">
+              ${isHostRemote ? '🔔 부저모드' : '👑 리모컨'}
+            </button>
+          </div>
+
+          ${isHostRemote ? `
+            <div class="flex-1 flex flex-col gap-3">
+              <div class="neon-card rounded-3xl p-4 border-2 border-gold glow-gold text-center space-y-1.5">
+                <div class="text-[11px] font-black text-gold">🔑 방장 전용 비밀 정답 (빔프엔 안 보임!)</div>
+                <div class="text-xl font-black text-white break-keep">${escapeHtml(state.phoneAnswerSummary || '문제 대기 중')}</div>
+              </div>
+
+              ${state.buzzerStatus === 'locked' && state.buzzerWinnerId ? `
+                <div class="animate-pop neon-card rounded-2xl p-3.5 border-2 border-sideA glow-a space-y-2.5">
+                  <div class="text-center text-base font-black text-gold">🔔 부저 선점: ${escapeHtml(state.buzzerWinnerName)}</div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="window.__anime3.remoteCmd('correct', { cid: '${state.buzzerWinnerId}' })" class="py-3 rounded-xl bg-emerald text-bgDark font-black text-sm active:scale-95">🎉 정답 (+1)</button>
+                    <button onclick="window.__anime3.remoteCmd('wrong')" class="py-3 rounded-xl bg-sideA text-white font-black text-sm active:scale-95">❌ 땡! (10초)</button>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="window.__anime3.remoteCmd('hint')" class="py-2.5 rounded-xl bg-sideB/20 border border-sideB/60 text-sideB font-black text-xs active:scale-95">💡 캐릭터 힌트</button>
+                <button onclick="window.__anime3.remoteCmd('mask')" class="py-2.5 rounded-xl bg-sideA/20 border border-sideA/60 text-pink-200 font-black text-xs active:scale-95">✂️ 글자 가림</button>
+                <button onclick="window.__anime3.remoteCmd('reveal')" class="py-2.5 rounded-xl bg-gold/20 border border-gold/60 text-gold font-black text-xs active:scale-95">👀 정답 공개</button>
+              </div>
+
+              <div class="neon-card rounded-2xl p-3 border border-white/10 space-y-2">
+                <div class="text-[11px] font-black text-slate-300">참가자 직접 정답 (+1점)</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${contestants.map((c) => `
+                    <button onclick="window.__anime3.remoteCmd('correct', { cid: '${c.id}' })" class="py-2 px-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-black text-white flex items-center justify-between active:scale-95">
+                      <span class="truncate">${escapeHtml(c.name)}</span>
+                      <span class="text-emerald shrink-0">${c.score}점 +1</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <button onclick="window.__anime3.remoteCmd('next')" class="w-full py-3.5 rounded-2xl bg-emerald text-bgDark font-black text-sm shadow-lg active:scale-95">⏭️ 다음 랜덤 문제 출제</button>
+            </div>
+          ` : `
+            <div class="flex-1 flex flex-col items-center justify-center py-2">
+              ${!isAllowed ? `
+                <div class="text-center space-y-3 p-6 neon-card rounded-3xl border border-white/10">
+                  <div class="text-5xl">👀</div>
+                  <div class="text-xl font-black text-slate-300">서든데스 관전 중</div>
+                </div>
+              ` : (cdRem > 0 ? `
+                <div class="w-64 h-64 rounded-full bg-slate-900 border-8 border-sideA/60 flex flex-col items-center justify-center text-center shadow-2xl">
+                  <div class="text-xs font-black text-sideA">❌ 오답 쿨타임</div>
+                  <div class="text-6xl font-black text-white tabular-nums mt-1">${cdRem}초</div>
+                </div>
+              ` : (isWinnerMe ? `
+                <div class="animate-pop w-72 h-72 rounded-full bg-gradient-to-b from-gold to-amber-500 border-8 border-white glow-gold flex flex-col items-center justify-center text-center shadow-2xl">
+                  <div class="text-5xl">🔔🔥</div>
+                  <div class="text-3xl font-black text-bgDark mt-2">부저 선점!!</div>
+                  <div class="text-sm font-black text-bgDark/80 mt-1">지금 애니메이션 제목을 외치세요!</div>
+                </div>
+              ` : (isLockedOther ? `
+                <div class="w-64 h-64 rounded-full bg-slate-900/90 border-8 border-slate-700 flex flex-col items-center justify-center text-center opacity-80">
+                  <div class="text-4xl">🔒</div>
+                  <div class="text-lg font-black text-gold mt-2">${escapeHtml(state.buzzerWinnerName)}님 답변 중</div>
+                </div>
+              ` : `
+                <button onclick="window.__anime3.pressBuzzer()" class="w-72 h-72 rounded-full bg-gradient-to-b from-gold via-amber-500 to-orange-600 active:scale-90 border-8 border-white/90 glow-gold flex flex-col items-center justify-center text-center shadow-2xl transition-transform">
+                  <span class="text-6xl drop-shadow">🔔</span>
+                  <span class="text-4xl font-black text-bgDark tracking-tight mt-2">부저 누르기!</span>
+                  <span class="text-xs font-black text-bgDark/85 mt-1">가장 먼저 누르고 제목을 외치세요!</span>
+                </button>
+              `)))}
+            </div>
+            <div class="shrink-0 text-center text-[11px] text-slate-400 pb-2">틀려도 10초 뒤 다시 도전할 수 있어요!</div>
+          `}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 12. Modals (Contestants, Anime List + Search, QR)
+    // =========================================================================
+    function renderContestantsModalBody() {
+      const body = document.getElementById('contestants-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-white/10 flex items-center justify-between">
+          <span class="text-xs font-black text-gold">🏆 승리 목표 점수 (기본 5점)</span>
+          <div class="flex gap-1.5">
+            ${[3, 5, 7, 10].map((n) => `
+              <button onclick="window.__anime3.setTargetScore(${n})" class="px-3 py-1 rounded-xl text-xs font-black ${state.matchTargetScore === n ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${n}점</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <input id="new-contestant-name" maxlength="10" placeholder="추가할 참가자 이름 입력"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__anime3.addContestant(); }"
+            class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-gold" />
+          <button onclick="window.__anime3.addContestant()" class="px-4 py-2.5 rounded-xl bg-gold text-bgDark font-black text-xs shrink-0">➕ 추가</button>
+        </div>
+        <div class="space-y-1.5">
+          ${state.matchContestants.map((c) => `
+            <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-xl border border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full" style="background:${c.color}"></span>
+                <span class="text-sm font-black text-white">${escapeHtml(c.name)}</span>
+                <span class="text-xs font-bold text-gold">${c.score}점</span>
+              </div>
+              <button onclick="window.__anime3.removeContestant('${c.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderAnimeListModalBody() {
+      const body = document.getElementById('anime-list-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-gold/35 space-y-2.5">
+          <div class="text-xs font-black text-gold">🔍 캐릭터 검색해서 추가하기 (영문 이름으로 일본 애니 &amp; 디즈니 동시 검색!)</div>
+          <div class="flex gap-2">
+            <input id="anime-search-input" placeholder="영문 캐릭터 이름 입력 (예: Zoro, Stitch, Elsa, Pikachu)"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__anime3.searchCharacter(); }"
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-gold" />
+            <button onclick="window.__anime3.searchCharacter()" class="px-4 py-2 rounded-xl bg-gold text-bgDark font-black text-xs shrink-0">검색</button>
+          </div>
+          ${state.animeSearching ? `<div class="text-xs text-slate-400">검색 중...</div>` : ''}
+          ${state.animeSearchResults.length ? `
+            <div class="space-y-1.5 max-h-48 overflow-y-auto">
+              ${state.animeSearchResults.map((r, idx) => `
+                <div class="flex items-center justify-between gap-2 bg-slate-950/90 p-2 rounded-xl border border-white/10">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="${escapeHtml(r.imageUrl)}" referrerpolicy="no-referrer" class="w-10 h-10 rounded-lg object-cover bg-slate-800 shrink-0" />
+                    <div class="min-w-0">
+                      <div class="text-xs font-black text-white truncate">${escapeHtml(r.animeTitle)}</div>
+                      <div class="text-[10px] text-slate-400 truncate">${escapeHtml(r.charName)} · ${escapeHtml(r.category)}</div>
+                    </div>
+                  </div>
+                  <button onclick="window.__anime3.addSearchedCharacter(${idx})" class="px-3 py-1 rounded-lg bg-emerald text-bgDark font-black text-[11px] shrink-0">➕ 추가</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-black text-slate-300">현재 문제 보관함 (${state.animeItems.length}문제 · 클릭 시 바로 출제)</div>
+          ${state.animeItems.map((a, idx) => `
+            <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl border ${a.id === state.currentAnimeId ? 'border-gold' : 'border-white/10'}">
+              <button onclick="window.__anime3.selectAnimeById('${a.id}')" class="flex-1 text-left min-w-0 truncate">
+                <span class="text-[11px] font-black text-gold mr-1">${idx + 1}.</span>
+                <span class="text-xs font-black text-white">${escapeHtml(a.animeTitle)}</span>
+                <span class="text-[10px] ${a.type === 'global' ? 'text-sideB' : 'text-pink-300'} ml-1">(${escapeHtml(a.charName)} · ${escapeHtml(a.category)})</span>
+              </button>
+              <button onclick="window.__anime3.deleteAnimeById('${a.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white shrink-0">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openBuzzerQrModal(tab = 'buzzer') {
+      state.qrTab = tab === 'remote' ? 'remote' : 'buzzer';
+      const body = document.getElementById('buzzer-qr-body');
+      if (!body) return;
+      const base = (window.location.origin && window.location.origin !== 'null')
+        ? `${window.location.origin}${window.location.pathname}`
+        : window.location.href.split('?')[0];
+      const url = state.qrTab === 'remote'
+        ? `${base}?mode=buzzer&role=hostremote&room=${encodeURIComponent(state.buzzerCode)}`
+        : `${base}?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`;
+
+      body.innerHTML = `
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
+          <button onclick="window.__anime3.openBuzzerQr('buzzer')" class="py-2 rounded-xl text-xs font-black transition ${state.qrTab === 'buzzer' ? 'bg-sideA text-white' : 'text-slate-400 hover:text-white'}">🔔 참가자 폰 부저</button>
+          <button onclick="window.__anime3.openBuzzerQr('remote')" class="py-2 rounded-xl text-xs font-black transition ${state.qrTab === 'remote' ? 'bg-gold text-bgDark' : 'text-slate-400 hover:text-white'}">👑 방장 비밀 리모컨</button>
+        </div>
+        <div class="text-xs text-slate-300 leading-relaxed">
+          ${state.qrTab === 'remote'
+            ? `<b class="text-gold">방장님 스마트폰</b>으로 스캔하면 빔프에 안 보이게 정답을 보며 힌트·글자가림·정답·땡을 조작할 수 있습니다!`
+            : `이미 게임판에서 연결된 참가자 폰은 재스캔 없이 그대로 부저를 누를 수 있습니다!`}
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto">
+          <div id="buzzer-qr-canvas" class="w-[180px] h-[180px] flex items-center justify-center"></div>
+          <div class="text-[11px] font-black text-slate-700 mt-2">연동 코드: ${escapeHtml(state.buzzerCode)}</div>
+        </div>
+        <button onclick="window.__anime3.copyUrl('${escapeHtml(url)}')" class="w-full py-2.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB font-black text-xs">🔗 링크 복사</button>
+      `;
+      openModal('buzzer-qr-modal');
+      setTimeout(() => {
+        const box = document.getElementById('buzzer-qr-canvas');
+        if (box && typeof QRCode !== 'undefined') {
+          box.innerHTML = '';
+          new QRCode(box, { text: url, width: 176, height: 176, colorDark: '#0b0e1d', colorLight: '#ffffff' });
+        }
+      }, 30);
+    }
+
+    function renderFull() {
+      const app = document.getElementById('app');
+      if (!app) return;
+      if (state.mode === 'buzzer') {
+        app.innerHTML = renderPhoneBuzzerView();
+        return;
+      }
+      app.innerHTML = `
+        ${renderHeader()}
+        <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full overflow-hidden">
+          ${renderAnimeQuizView()}
+        </main>
+      `;
+    }
+
+    // =========================================================================
+    // 13. Events, Global API & Init
+    // =========================================================================
+    function bindStaticEvents() {
+      const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+      bindClick('close-contestants-btn', () => closeModal('contestants-modal'));
+      bindClick('close-anime-list-btn', () => closeModal('anime-list-modal'));
+      bindClick('close-buzzer-qr-btn', () => closeModal('buzzer-qr-modal'));
+
+      const upInp = document.getElementById('anime-upload-input');
+      if (upInp) {
+        upInp.onchange = (e) => {
+          handleUploadAnimeImages(e.target.files);
+          e.target.value = '';
+        };
+      }
+      document.addEventListener('fullscreenchange', () => {
+        state.isFullscreen = !!document.fullscreenElement;
+        renderFull();
+      });
+    }
+
+    const brokenRecoveryTried = new Set();
+
+    window.__anime3 = {
+      backToBoard: goBackToBoard,
+      goOrigin: goBackOrigin,
+      resendPhones: async () => {
+        await syncBuzzerDocToFirestore();
+        await broadcastRoomBuzzerSignal(true);
+        sfx.pop();
+        showToast('📡 참가자 스마트폰 부저 연결 신호를 다시 보냈습니다!', 'success');
+      },
+      toggleFullscreen: async () => {
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (_) {}
+      },
+      toggleHostPeek: () => { state.matchHostPeek = !state.matchHostPeek; sfx.pop(); renderFull(); },
+
+      // Anime Quiz Controls
+      toggleHint: () => { state.animeHintRevealed = true; sfx.pop(); renderFull(); },
+      toggleMask: () => { state.animeMaskText = !state.animeMaskText; sfx.pop(); renderFull(); },
+      revealAnswer: () => { state.animeAnswerRevealed = true; sfx.reveal(); renderFull(); },
+      nextRandomAnime: pickNextRandomAnime,
+      loadNew30Anime: () => loadCuratedAnimePreset(true),
+      triggerImageUpload: () => document.getElementById('anime-upload-input')?.click(),
+      openAnimeList: () => { renderAnimeListModalBody(); openModal('anime-list-modal'); },
+
+      recoverBrokenImage: async (id) => {
+        const cur = state.animeItems.find((a) => a.id === id);
+        if (!cur) return;
+        if (brokenRecoveryTried.has(id)) {
+          state.imageFailedId = id;
+          renderFull();
+          return;
+        }
+        brokenRecoveryTried.add(id);
+        cur.imageUrl = '';
+        await ensureCurrentAnimeImageReady(true);
+      },
+      retryCurrentImage: async () => {
+        const cur = getCurrentAnime();
+        if (!cur) return;
+        brokenRecoveryTried.delete(cur.id);
+        cur.imageUrl = '';
+        await ensureCurrentAnimeImageReady(true);
+      },
+
+      selectAnimeById: async (id) => {
+        state.currentAnimeId = id;
+        state.animeHintRevealed = false;
+        state.animeAnswerRevealed = false;
+        resetBuzzerForNewQuestion(true);
+        closeModal('anime-list-modal');
+        await ensureCurrentAnimeImageReady(false);
+      },
+      deleteAnimeById: async (id) => {
+        await idbDelete('anime', id);
+        state.animeItems = state.animeItems.filter((a) => a.id !== id);
+        if (state.currentAnimeId === id) {
+          state.currentAnimeId = state.animeItems[0]?.id || null;
+          await ensureCurrentAnimeImageReady(false);
+        }
+        renderAnimeListModalBody();
+        renderFull();
+      },
+      searchCharacter: async () => {
+        const q = (document.getElementById('anime-search-input')?.value || '').trim();
+        if (!q) return;
+        state.animeSearching = true;
+        renderAnimeListModalBody();
+        try {
+          const results = [];
+          // 1) Disney API 검색
+          const dData = await fetchJsonWithTimeout(`https://api.disneyapi.dev/character?name=${encodeURIComponent(q)}`, {}, 4500);
+          const dArr = Array.isArray(dData?.data) ? dData.data : (dData?.data ? [dData.data] : []);
+          for (const item of dArr.slice(0, 4)) {
+            if (!item?.imageUrl || isBadImageUrl(item.imageUrl)) continue;
+            const cleanUrl = item.imageUrl.replace(/\/revision\/.*$/i, '');
+            results.push({
+              type: 'global',
+              category: '디즈니/글로벌',
+              animeTitle: (item.films && item.films[0]) || (item.tvShows && item.tvShows[0]) || item.name,
+              charName: item.name,
+              imageUrl: buildWsrvProxyUrl(cleanUrl) || cleanUrl,
+            });
+          }
+
+          // 2) AniList 검색
+          const gql = `query ($search: String) { Page(perPage: 5) { characters(search: $search, sort: FAVOURITES_DESC) { name { full } image { large } media(perPage: 1, sort: POPULARITY_DESC) { nodes { title { native romaji english } } } } } }`;
+          const aData = await fetchJsonWithTimeout('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ query: gql, variables: { search: q } }),
+          }, 5000);
+          for (const ch of (aData?.data?.Page?.characters || [])) {
+            if (!ch?.image?.large || isBadImageUrl(ch.image.large)) continue;
+            const m = ch.media?.nodes?.[0]?.title;
+            results.push({
+              type: 'anilist',
+              category: '일본 애니',
+              animeTitle: m?.english || m?.romaji || m?.native || '애니메이션',
+              charName: ch.name?.full || q,
+              imageUrl: ch.image.large,
+            });
+          }
+          state.animeSearchResults = results;
+        } catch (_) {
+          state.animeSearchResults = [];
+        } finally {
+          state.animeSearching = false;
+          renderAnimeListModalBody();
+        }
+      },
+      addSearchedCharacter: async (idx) => {
+        const pick = state.animeSearchResults[idx];
+        if (!pick) return;
+        const docItem = {
+          id: `custom_search_${Date.now()}_${idx}`,
+          isPreset: false,
+          type: pick.type,
+          category: pick.category,
+          animeTitle: pick.animeTitle,
+          charName: pick.charName,
+          imageUrl: pick.imageUrl,
+          createdAt: Date.now(),
+        };
+        await idbPut('anime', docItem);
+        state.animeItems.unshift(docItem);
+        state.currentAnimeId = docItem.id;
+        state.animeHintRevealed = false;
+        state.animeAnswerRevealed = false;
+        state.imageFailedId = '';
+        sfx.reveal();
+        syncBuzzerDocToFirestore();
+        renderAnimeListModalBody();
+        renderFull();
+        showToast(`📺 [${pick.animeTitle} - ${pick.charName}] 문제가 추가되었습니다!`, 'success');
+      },
+
+      // Contestants & Scoreboard
+      openContestants: () => { renderContestantsModalBody(); openModal('contestants-modal'); },
+      setTargetScore: (n) => { state.matchTargetScore = n; syncBuzzerDocToFirestore(); renderContestantsModalBody(); renderFull(); },
+      addContestant: () => {
+        const inp = document.getElementById('new-contestant-name');
+        const name = (inp?.value || '').trim();
+        if (!name) return;
+        state.matchContestants.push({
+          id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name,
+          score: 0,
+          color: CONTESTANT_COLORS[state.matchContestants.length % CONTESTANT_COLORS.length],
+        });
+        if (inp) inp.value = '';
+        syncBuzzerDocToFirestore();
+        renderContestantsModalBody();
+        renderFull();
+      },
+      removeContestant: (id) => {
+        if (state.matchContestants.length <= 1) { showToast('최소 1명 이상 필요합니다!', 'warn'); return; }
+        state.matchContestants = state.matchContestants.filter((c) => c.id !== id);
+        syncBuzzerDocToFirestore();
+        renderContestantsModalBody();
+        renderFull();
+      },
+      awardPoint: awardPointToContestant,
+      markWrong: markBuzzerWrong,
+      undoScore: undoLastScore,
+      resetScores: resetMatchScores,
+      startSuddenDeath: (groupIdx) => {
+        const { tiedGroups } = getMatchRankingSummary();
+        const grp = tiedGroups[groupIdx];
+        if (!grp) return;
+        state.matchFinished = false;
+        state.matchSuddenDeathIds = grp.members.map((m) => m.id);
+        resetBuzzerForNewQuestion(true);
+        sfx.reveal();
+        renderFull();
+        showToast(`⚔️ ${grp.members.map((m) => m.name).join(' vs ')} 서든데스 연장전 시작!`, 'warn');
+      },
+
+      // QR & Phone Buzzer / Remote
+      openBuzzerQr: openBuzzerQrModal,
+      copyUrl: copyTextFallback,
+      phoneSelectSelf: (id) => {
+        const c = state.phoneContestants.find((x) => x.id === id);
+        state.phoneMyId = id;
+        state.phoneMyName = c?.name || '';
+        reportPhonePresence();
+        sfx.pop();
+        renderFull();
+      },
+      toggleHostRemote: () => {
+        state.hostRemoteOpen = !state.hostRemoteOpen;
+        reportPhonePresence();
+        sfx.pop();
+        renderFull();
+      },
+      remoteCmd: (cmd, extra = {}) => sendHostRemoteCommand(cmd, extra),
+      pressBuzzer: pressPhoneBuzzer,
+    };
+
+    async function loadRoomPlayersAsContestants(roomCode) {
+      if (connectionMode !== 'live' || !db || !roomCode) return;
+      try {
+        const qs = await getDocs(collection(db, 'rooms', roomCode, 'players'));
+        const list = [];
+        qs.forEach((d) => {
+          const data = d.data();
+          list.push({ id: d.id, name: data.name || '참가자', joinedAt: Number(data.joinedAt || 0) });
+        });
+        list.sort((a, b) => a.joinedAt - b.joinedAt);
+        if (list.length >= 1) {
+          state.matchContestants = list.slice(0, 10).map((p, i) => ({
+            id: p.id,
+            name: p.name,
+            score: 0,
+            color: CONTESTANT_COLORS[i % CONTESTANT_COLORS.length],
+          }));
+        }
+      } catch (_) {}
+    }
+
+    async function init() {
+      bindStaticEvents();
+      const params = new URLSearchParams(window.location.search);
+      const qMode = (params.get('mode') || '').trim().toLowerCase();
+      const qRole = (params.get('role') || '').trim().toLowerCase();
+      const qRoom = (params.get('room') || '').trim().toUpperCase();
+      const qFrom = (params.get('from') || '').trim().toLowerCase();
+      const qPid = (params.get('pid') || '').trim();
+      const qName = (params.get('name') || '').trim();
+      const qContestants = (params.get('contestants') || '').trim();
+
+      state.fromSource = qFrom;
+
+      if (qMode === 'buzzer') {
+        state.mode = 'buzzer';
+        state.buzzerCode = qRoom || safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+        state.phonePid = qPid;
+        state.phoneMyName = qName;
+        if (qRole === 'hostremote') state.hostRemoteOpen = true;
+        attachPhoneBuzzerListener();
+        renderFull();
+        return;
+      }
+
+      const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+      state.roomCode = qRoom || fallbackRoom;
+      state.buzzerCode = state.roomCode || genShortCode();
+
+      if (qContestants) {
+        const parsed = qContestants.split(',').map((s) => s.trim()).filter(Boolean).map((entry, i) => {
+          const parts = entry.split('|');
+          return {
+            id: parts.length >= 2 ? parts[0] : `tie_${i}`,
+            name: parts.length >= 2 ? parts.slice(1).join('|') : parts[0],
+            score: 0,
+            color: CONTESTANT_COLORS[i % CONTESTANT_COLORS.length],
+          };
+        });
+        if (parsed.length >= 1) state.matchContestants = parsed;
+      } else if (state.roomCode) {
+        await loadRoomPlayersAsContestants(state.roomCode);
+      }
+
+      renderFull();
+      await syncBuzzerDocToFirestore();
+      await broadcastRoomBuzzerSignal(true);
+      attachHostBuzzerListener();
+
+      try {
+        state.animeItems = await idbGetAll('anime');
+        if (state.animeItems.length === 0) {
+          await loadCuratedAnimePreset(false);
+        } else {
+          state.currentAnimeId = state.animeItems[0].id;
+          await ensureCurrentAnimeImageReady(false);
+          prefetchUpcomingInBackground();
+        }
+        await syncBuzzerDocToFirestore();
+      } catch (err) {
+        console.warn('애니 보관함 로드 오류:', err);
+      }
+      renderFull();
+    }
+
+    if (document.readyState === 'complete') init();
+    else window.addEventListener('load', () => init());
+  </script>
+</body>
+</html>
