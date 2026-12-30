@@ -1509,11 +1509,13 @@
       }
     }
 
-    async function playCurrentSongDuration(sec = 2, isHighlight = false) {
+        window.__songSeg = { songId: null, offset: null, sec: 1, count: 1 };
+
+    async function playCurrentSongDuration(sec, isHighlight = false, forceNewSegment = false) {
       const cur = getCurrentSong();
       if (!cur) { showToast('재생할 곡이 없습니다!', 'warn'); return; }
+      if (!isHighlight) window.__songSeg.sec = sec;
       stopSongAudio();
-
       let srcUrl = cur.blobDataUrl || cur.previewUrl || '';
       if (!srcUrl) {
         showToast('🎵 음원 미리듣기를 불러오는 중...', 'info');
@@ -1523,23 +1525,53 @@
         showToast('이 곡의 미리듣기를 찾을 수 없습니다. [⏭️ 다음 랜덤 곡]을 눌러주세요!', 'error');
         return;
       }
-
       try {
-        audioEl.src = srcUrl;
-        audioEl.currentTime = isHighlight ? 8 : 0;
+        if (audioEl.src !== srcUrl) {
+          audioEl.src = srcUrl;
+          await new Promise((res) => {
+            const done = () => { audioEl.removeEventListener('loadedmetadata', done); audioEl.removeEventListener('error', done); res(); };
+            audioEl.addEventListener('loadedmetadata', done);
+            audioEl.addEventListener('error', done);
+            setTimeout(done, 1500);
+          });
+        }
+        const dur = (isFinite(audioEl.duration) && audioEl.duration > 4) ? audioEl.duration : 29.5;
+        const maxStart = Math.max(0.5, dur - sec - 0.6);
+        let startAt = 0;
+        if (isHighlight) {
+          startAt = Math.min(maxStart, Math.max(0, dur * 0.25));
+        } else {
+          if (window.__songSeg.songId !== cur.id || window.__songSeg.offset === null || forceNewSegment) {
+            const prev = (window.__songSeg.songId === cur.id && window.__songSeg.offset !== null) ? window.__songSeg.offset : -99;
+            let nextOff = Math.random() * maxStart;
+            for (let i = 0; i < 10; i++) {
+              const cand = Math.random() * maxStart;
+              if (Math.abs(cand - prev) >= Math.min(5, maxStart * 0.35)) { nextOff = cand; break; }
+            }
+            const nextCnt = (window.__songSeg.songId === cur.id && forceNewSegment) ? (window.__songSeg.count + 1) : 1;
+            window.__songSeg = { songId: cur.id, offset: nextOff, sec, count: nextCnt };
+          }
+          startAt = Math.min(window.__songSeg.offset, maxStart);
+        }
+        audioEl.currentTime = startAt;
         state.songIsPlaying = true;
-        state.songPlayModeLabel = isHighlight ? '🔥 하이라이트 구간 재생 중 (15초)...' : `⚡ ${sec}초 집중 청취 중!!`;
         renderFull();
         await audioEl.play();
-        songStopTimer = setTimeout(() => {
-          stopSongAudio();
-        }, sec * 1000);
+        songStopTimer = setTimeout(() => { stopSongAudio(); }, sec * 1000);
       } catch (err) {
-        console.warn('오디오 재생 오류:', err);
-        stopSongAudio();
+        console.warn('재생 오류:', err);
+        state.songIsPlaying = false;
+        renderFull();
         showToast('오디오 재생에 실패했습니다. 화면을 한 번 클릭 후 다시 눌러주세요!', 'warn');
       }
     }
+
+    window.__changeSongSegment = async function () {
+      const sec = Number(window.__songSeg?.sec || 1);
+      await playCurrentSongDuration(sec, false, true);
+      const off = Number(window.__songSeg?.offset || 0).toFixed(1);
+      showToast('🔀 다른 랜덤 구간(' + off + '초 지점 · ' + sec + '초)으로 변경해 재생합니다!', 'info');
+    };
 
     function revealCurrentSongAnswer() {
       state.songAnswerRevealed = true;
@@ -2576,6 +2608,7 @@
                   <button onclick="window.__custom.playSong(1)" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-sideA to-pink-500 hover:brightness-110 active:scale-95 text-white font-black text-base shadow-xl glow-a transition">⚡ 1초 듣기</button>
                   <button onclick="window.__custom.playSong(2)" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-gold to-amber-400 hover:brightness-110 active:scale-95 text-bgDark font-black text-base shadow-xl glow-gold transition">⚡ 2초 듣기</button>
                   <button onclick="window.__custom.playSong(3)" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-sideB to-cyan-400 hover:brightness-110 active:scale-95 text-bgDark font-black text-base shadow-xl glow-b transition">⚡ 3초 듣기</button>
+                                    <button onclick="window.__changeSongSegment()" class="px-5 py-3.5 rounded-2xl bg-purple-500/30 hover:bg-purple-500/45 active:scale-95 border-2 border-purple-400 text-purple-100 font-black text-sm shadow-lg transition">🔀 다른 구간으로 변경</button>
                   <button onclick="window.__custom.playHighlight()" class="px-5 py-3.5 rounded-2xl bg-emerald/25 hover:bg-emerald/35 border border-emerald text-emerald font-black text-sm transition">🔥 하이라이트 (15초)</button>
                   <button onclick="window.__custom.stopSong()" class="px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm transition">⏹ 정지</button>
                 </div>
