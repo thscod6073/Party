@@ -1089,7 +1089,11 @@
         const pid = encodeURIComponent(state.playerId || '');
         const myName = encodeURIComponent(state.players[state.playerId]?.name || '');
         if (newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
-          window.location.href = `custom.html?mode=buzzer&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${pid}&name=${myName}`;
+          const targetPage = (newRoom.customBuzzer.targetPage === 'custom5.html' || newRoom.customBuzzer.targetPage === 'custom6.html')
+            ? newRoom.customBuzzer.targetPage
+            : 'custom.html';
+          const modeParam = targetPage === 'custom.html' ? 'buzzer' : 'phone';
+          window.location.href = `${targetPage}?mode=${modeParam}&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${pid}&name=${myName}`;
           return;
         }
         if (newRoom.luckSession?.active) {
