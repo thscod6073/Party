@@ -906,9 +906,30 @@
     // 9. Intro-Only Audio Engine (Pause on Buzzer · Resume on Wrong · Strict Intro Cut!)
     // =========================================================================
     const audioEl = new Audio();
-    audioEl.crossOrigin = 'anonymous';
     let introProgressTimer = null;
     let introAutoNextTimer = null;
+
+    // CORS 차단을 완벽 우회하는 JSONP 로더 (iTunes & Deezer 공용)
+    function jsonpRequest(url, callbackParam = 'callback', timeoutMs = 4500) {
+      return new Promise((resolve) => {
+        const cbName = `__jp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        let done = false;
+        const script = document.createElement('script');
+        const cleanup = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+        const timer = setTimeout(() => { cleanup(); resolve(null); }, timeoutMs);
+        window[cbName] = (data) => { cleanup(); resolve(data); };
+        script.onerror = () => { cleanup(); resolve(null); };
+        const sep = url.includes('?') ? '&' : '?';
+        script.src = `${url}${sep}${callbackParam}=${cbName}`;
+        document.head.appendChild(script);
+      });
+    }
 
     function clearIntroAutoNext() {
       if (introAutoNextTimer) { clearTimeout(introAutoNextTimer); introAutoNextTimer = null; }
@@ -999,31 +1020,80 @@
     }
 
     async function resolveSingleIntroPreview(song) {
-      if (!song || song.previewUrl || song.blobDataUrl) return song?.previewUrl || song?.blobDataUrl || '';
+      if (!song) return '';
+      if (song.blobDataUrl) return song.blobDataUrl;
+      if (song.previewUrl) return song.previewUrl;
+
+      const koQuery = `${song.artist} ${song.title}`.trim();
+      const enQuery = (song.q || koQuery).trim();
+
+      // 1단계: iTunes KR (한글 JSONP)
       try {
-        const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 4500);
-        const q = song.q || `${song.artist} ${song.title}`;
-        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=3&country=KR`, { signal: ctrl.signal });
-        clearTimeout(tid);
-        if (!res.ok) return '';
-        const data = await res.json();
-        const found = (data.results || []).find((r) => r.previewUrl);
-        if (found?.previewUrl) {
-          song.previewUrl = found.previewUrl;
-          song.artworkUrl = found.artworkUrl100 || '';
+        const d1 = await jsonpRequest(`https://itunes.apple.com/search?term=${encodeURIComponent(koQuery)}&entity=song&limit=5&country=KR`);
+        const f1 = (d1?.results || []).find((r) => r.previewUrl);
+        if (f1?.previewUrl) {
+          song.previewUrl = f1.previewUrl;
+          song.artworkUrl = f1.artworkUrl100 || '';
           await idbPut('introSongs', song);
           return song.previewUrl;
         }
       } catch (_) {}
+
+      // 2단계: Deezer (한글 JSONP · iTunes 제한 시 완벽 백업)
+      try {
+        const d2 = await jsonpRequest(`https://api.deezer.com/search?q=${encodeURIComponent(koQuery)}&limit=5&output=jsonp`);
+        const f2 = (d2?.data || []).find((r) => r.preview);
+        if (f2?.preview) {
+          song.previewUrl = f2.preview;
+          song.artworkUrl = f2.album?.cover_medium || '';
+          await idbPut('introSongs', song);
+          return song.previewUrl;
+        }
+      } catch (_) {}
+
+      // 3단계: iTunes US (영문 JSONP)
+      if (enQuery && enQuery !== koQuery) {
+        try {
+          const d3 = await jsonpRequest(`https://itunes.apple.com/search?term=${encodeURIComponent(enQuery)}&entity=song&limit=5&country=US`);
+          const f3 = (d3?.results || []).find((r) => r.previewUrl);
+          if (f3?.previewUrl) {
+            song.previewUrl = f3.previewUrl;
+            song.artworkUrl = f3.artworkUrl100 || '';
+            await idbPut('introSongs', song);
+            return song.previewUrl;
+          }
+        } catch (_) {}
+
+        // 4단계: Deezer (영문 JSONP)
+        try {
+          const d4 = await jsonpRequest(`https://api.deezer.com/search?q=${encodeURIComponent(enQuery)}&limit=5&output=jsonp`);
+          const f4 = (d4?.data || []).find((r) => r.preview);
+          if (f4?.preview) {
+            song.previewUrl = f4.preview;
+            song.artworkUrl = f4.album?.cover_medium || '';
+            await idbPut('introSongs', song);
+            return song.previewUrl;
+          }
+        } catch (_) {}
+      }
       return '';
     }
 
-    async function prefetchIntroSongsInBackground() {
-      const missing = state.introSongs.filter((s) => !s.previewUrl && !s.blobDataUrl);
-      for (let i = 0; i < missing.length; i += 4) {
-        const chunk = missing.slice(i, i + 4);
-        await Promise.all(chunk.map((s) => resolveSingleIntroPreview(s)));
+    // 서버 차단(Rate-Limit) 방지를 위해 한 번에 최대 3곡씩만 천천히 선로딩!
+    let introPrefetchRunning = false;
+    async function prefetchIntroSongsInBackground(maxCount = 3) {
+      if (introPrefetchRunning) return;
+      introPrefetchRunning = true;
+      try {
+        const missing = state.introSongs
+          .filter((s) => !s.previewUrl && !s.blobDataUrl && s.id !== state.currentIntroId)
+          .slice(0, maxCount);
+        for (const s of missing) {
+          await resolveSingleIntroPreview(s);
+          await new Promise((r) => setTimeout(r, 650));
+        }
+      } finally {
+        introPrefetchRunning = false;
       }
     }
 
@@ -1169,6 +1239,7 @@
         await resolveSingleIntroPreview(next);
         renderFull();
       }
+      prefetchIntroSongsInBackground(2);
     }
 
     async function handleUploadIntroMp3Files(fileList) {
@@ -1844,15 +1915,32 @@
         state.introSearching = true;
         renderIntroListModalBody();
         try {
-          const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=8&country=KR`);
-          const data = await res.json();
-          state.introSearchResults = (data.results || []).filter((r) => r.previewUrl).map((r) => ({
-            artist: r.artistName || '가수',
-            title: r.trackName || '곡',
-            year: (r.releaseDate || '').slice(0, 4) || '가요',
-            previewUrl: r.previewUrl,
-            artworkUrl: r.artworkUrl100 || '',
-          }));
+          const [itRes, dzRes] = await Promise.all([
+            jsonpRequest(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=6&country=KR`),
+            jsonpRequest(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=6&output=jsonp`),
+          ]);
+          const list = [];
+          for (const r of (itRes?.results || [])) {
+            if (!r.previewUrl) continue;
+            list.push({
+              artist: r.artistName || '가수',
+              title: r.trackName || '곡',
+              year: (r.releaseDate || '').slice(0, 4) || '가요',
+              previewUrl: r.previewUrl,
+              artworkUrl: r.artworkUrl100 || '',
+            });
+          }
+          for (const r of (dzRes?.data || [])) {
+            if (!r.preview) continue;
+            list.push({
+              artist: r.artist?.name || '가수',
+              title: r.title || '곡',
+              year: 'Deezer',
+              previewUrl: r.preview,
+              artworkUrl: r.album?.cover_medium || '',
+            });
+          }
+          state.introSearchResults = list.slice(0, 10);
         } catch (_) {
           state.introSearchResults = [];
         } finally {
