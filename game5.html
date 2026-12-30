@@ -3116,10 +3116,7 @@
                             🌟 최근 10년 아이돌 맞히기 바로 시작! (폰 부저 자동 연결) ↗
                           </button>
                         ` : (isAnime ? `
-                          <button type="button" onclick=window.open('custom3.html?room=...')
-                            class="px-7 py-3 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
-                            📺 애니메이션 맞히기 바로 시작! (폰 부저 자동 연결) ↗
-                          </button>
+                          <button type="button" onclick="window.open('custom3.html?room=${encodeURIComponent(state.roomCode)}&from=game5&contestants=${encodeURIComponent(grp.members.map(m=>m.id+'|'+m.name).join(','))}', '_blank')" class="px-7 py-3 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">📺 애니메이션 맞히기 바로 시작! (폰 부저 자동 연결) ↗</button>
                        ` : (pickedCard.idx === 3 ? `
                                                     <button type="button" onclick="window.open('custom2.html?room=${encodeURIComponent(state.roomCode)}&from=game5&contestants=${encodeURIComponent(grp.members.map(m => m.id + '|' + m.name).join(','))}', '_blank')"
                             class="px-7 py-3 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-emerald transition">
