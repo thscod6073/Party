@@ -1197,6 +1197,11 @@
           (snap) => {
             if (!snap.exists()) { renderFull(); return; }
             const data = snap.data();
+                    // [5·6번 게임 폰 자동 연결] 방장이 허벅지 씨름(custom5.html) 또는 청기 백기(custom6.html)를 열면 폰 자동 이동!
+        if ((data.targetPage === 'custom5.html' || data.targetPage === 'custom6.html') && window.location.protocol !== 'blob:') {
+          window.location.href = `${data.targetPage}?mode=phone&from=hub&room=${encodeURIComponent(state.buzzerCode)}&pid=${encodeURIComponent(state.phonePid || state.phoneMyId || '')}&name=${encodeURIComponent(state.phoneMyName || '')}`;
+          return;
+        }
             const prevSeq = state.buzzerQuestionSeq;
             state.phoneActiveGame = data.activeGame || 'board';
             state.phoneAnswerSummary = data.answerSummary || '';
