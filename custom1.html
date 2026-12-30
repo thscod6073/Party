@@ -2,93 +2,2119 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1번 게임(custom1.html) 풀버전 랜덤 구간 연결 가이드</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2026 연말 파티 · 순위 결정전 1번 게임 (2010년대 노래 풀버전 1~3초 맞히기)</title>
+  <!-- Tailwind CSS & QRCode -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', '"Noto Sans KR"', 'Inter', 'sans-serif'] },
+          colors: {
+            bgDark: '#0b0e1d',
+            cardDark: '#12172e',
+            sideA: '#ff2e93',
+            sideB: '#00f0ff',
+            gold: '#ffd166',
+            emerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
   <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      font-family: 'Noto Sans KR', sans-serif;
-      background: radial-gradient(circle at 20% 10%, #2b1235 0%, #0b0e1d 55%, #060812 100%);
+      background: radial-gradient(circle at 18% 12%, #2b1235 0%, #0b0e1d 52%, #060812 100%);
       color: #f8fafc;
-      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: hidden;
     }
-    .glass-card {
+    .neon-card {
       background: rgba(18, 23, 46, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(14px);
     }
+    .glow-a { box-shadow: 0 0 28px rgba(255, 46, 147, 0.44), inset 0 0 16px rgba(255, 46, 147, 0.16); }
+    .glow-b { box-shadow: 0 0 26px rgba(0, 240, 255, 0.36), inset 0 0 16px rgba(0, 240, 255, 0.12); }
+    .glow-gold { box-shadow: 0 0 34px rgba(255, 209, 102, 0.48), inset 0 0 18px rgba(255, 209, 102, 0.16); }
+    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.42), inset 0 0 16px rgba(16, 185, 129, 0.15); }
+
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.28); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar { animation: eqPulse 0.42s ease-in-out infinite; transform-origin: bottom; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.84); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
   </style>
 </head>
-<body class="p-4 sm:p-8">
-  <div class="max-w-3xl mx-auto space-y-6">
-    <div class="text-center space-y-2">
-      <span class="inline-block px-3.5 py-1 rounded-full bg-pink-500/20 border border-pink-400/50 text-pink-200 text-xs font-black">FULL-TRACK RANDOM GUIDE</span>
-      <h1 class="text-2xl sm:text-3xl font-black text-white">🎵 1번 게임(<code class="text-amber-300">custom1.html</code>) 전체 구간 랜덤 연결 가이드</h1>
-      <p class="text-xs sm:text-sm text-slate-300">
-        1) 새로 생성된 <b>custom1.html</b>을 GitHub 루트에 올리고,<br/>
-        2) <code class="text-amber-300">custom.html</code>과 <code class="text-amber-300">game5.html</code>의 <b>1번 카드 버튼 딱 1줄씩</b>만 교체하면 끝납니다!
-      </p>
-    </div>
+<body class="font-sans antialiased selection:bg-sideA selection:text-white">
 
-    <!-- 1단계: custom1.html 업로드 -->
-    <div class="glass-card rounded-3xl p-5 space-y-2 border border-pink-400/40">
-      <div class="text-sm font-black text-pink-300">1단계 · GitHub 루트에 <code class="text-amber-300">custom1.html</code> 새 파일 생성</div>
-      <p class="text-xs text-slate-300 leading-relaxed">
-        우측의 <b>custom1.html</b>(2010년대 풀버전 40곡 · 3~5분 전체 구간 랜덤)을 전체 복사(<code>Ctrl + A</code> → <code>Ctrl + C</code>)해 GitHub 저장소에 <code>custom1.html</code>로 저장해 주세요!
-      </p>
-    </div>
+  <!-- 빔프로젝터 스포일러 완벽 차단용 숨김 유튜브 풀버전 오디오 플레이어 (화면·제목 절대 미노출!) -->
+  <div id="yt-hidden-wrap" aria-hidden="true" style="position:fixed;left:-9999px;top:-9999px;width:240px;height:160px;opacity:0;pointer-events:none;overflow:hidden;">
+    <div id="yt-song-player"></div>
+  </div>
 
-    <!-- 2단계: custom.html 1번 카드 버튼 교체 -->
-    <div class="glass-card rounded-3xl p-5 space-y-3 border border-amber-400/40">
-      <div class="flex items-center justify-between gap-2">
-        <div class="text-xs text-slate-300">
-          <b class="text-amber-300">2단계 · GitHub의 <code>custom.html</code> 1번 카드 버튼 1줄 교체:</b><br/>
-          <code>Ctrl + F</code>로 <b>enterSongQuiz(${picked.idx})</b> 가 들어있는 <code>&lt;button ...&gt;</code>~<code>&lt;/button&gt;</code>을 아래 1줄로 교체!
+  <!-- 컨페티 캔버스 -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[95] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- 👥 대결 참가자 설정 모달 -->
+  <div id="contestants-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col border border-sideA/45 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg font-black text-pink-200">👥 대결 참가자 &amp; 목표 점수 설정</h2>
+          <p class="text-xs text-slate-400 mt-0.5">2010년대 노래 맞히기 기본 목표는 5점 내기입니다.</p>
         </div>
-        <button onclick="copySnip('c_btn1', this)" class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">📋 복사</button>
+        <button id="close-contestants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
-      <pre id="v-c_btn1" class="bg-slate-950 border border-white/10 rounded-xl p-3 text-xs text-slate-200 overflow-x-auto"></pre>
-    </div>
-
-    <!-- 3단계: game5.html 1번 카드 버튼 교체 -->
-    <div class="glass-card rounded-3xl p-5 space-y-3 border border-cyan-400/40">
-      <div class="flex items-center justify-between gap-2">
-        <div class="text-xs text-slate-300">
-          <b class="text-cyan-300">3단계 · GitHub의 <code>game5.html</code> 1번 카드 버튼 1줄 교체 (5번 게임 연동):</b><br/>
-          <code>Ctrl + F</code>로 <b>launchCustomTiebreak('song')</b> 가 들어있는 <code>&lt;button ...&gt;</code>~<code>&lt;/button&gt;</code>을 아래 1줄로 교체!
-        </div>
-        <button onclick="copySnip('g5_btn1', this)" class="px-3.5 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs shrink-0">📋 복사</button>
-      </div>
-      <pre id="v-g5_btn1" class="bg-slate-950 border border-white/10 rounded-xl p-3 text-xs text-slate-200 overflow-x-auto"></pre>
+      <div id="contestants-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
     </div>
   </div>
 
-  <script>
-    const SNIPS = {
-      c_btn1: '<button onclick="window.location.href=\'custom1.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource||\'hub\')}\'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-gold transition">🎵 노래 1~3초 맞히기 바로 시작! →</button>',
+  <!-- 📜 2010년대 풀버전 곡 목록 & 유튜브/MP3 직접 추가 모달 -->
+  <div id="song-list-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-sideA/45 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-pink-200">🎵 2010~2019 풀버전 원곡 목록 &amp; 직접 추가</h2>
+          <p class="text-xs text-slate-400 mt-0.5">3~5분 전체 원곡에서 완전 랜덤 구간이 재생됩니다! 유튜브 링크나 MP3로 무제한 추가 가능합니다.</p>
+        </div>
+        <button id="close-song-list-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="song-list-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
 
-      g5_btn1: '<button type="button" onclick="window.open(\'custom1.html?room=${encodeURIComponent(state.roomCode)}&from=game5&contestants=${encodeURIComponent(grp.members.map(m=>m.id+\'|\'+m.name).join(\',\'))}\', \'_blank\')" class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">🎵 노래 1~3초 맞히기 바로 시작! (폰 부저 자동 연결) ↗</button>'
+  <!-- 🔔 스마트폰 부저 & 👑 방장 비밀 리모컨 QR 모달 -->
+  <div id="buzzer-qr-modal" class="hidden fixed inset-0 z-[82] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-sideA/50 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
+        <div>
+          <h2 class="text-lg font-black text-pink-200">🔔 폰 부저 · 👑 방장 비밀 리모컨 QR</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">게임판에서 미리 연결해 둔 폰 부저와 방장 리모컨이 재연결 없이 그대로 유지됩니다!</p>
+        </div>
+        <button id="close-buzzer-qr-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="buzzer-qr-body" class="p-5 space-y-4 text-center"></div>
+    </div>
+  </div>
+
+  <!-- 숨겨진 MP3 업로드 인풋 -->
+  <input id="song-upload-input" type="file" accept="audio/*" multiple class="hidden" />
+
+  <!-- 메인 앱 루트 -->
+  <div id="app" class="h-[100dvh] flex flex-col overflow-hidden"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. Firebase Modular SDK v11 (기존 파티 허브·custom.html과 동일 DB 공유!)
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      collection,
+      getDocs,
+      setDoc,
+      onSnapshot,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLUS1yBS8R0KLGvv2W9Xs8aNJ6SV40Vss",
+      authDomain: "partygame-34f81.firebaseapp.com",
+      projectId: "partygame-34f81",
+      storageBucket: "partygame-34f81.firebasestorage.app",
+      messagingSenderId: "889426328625",
+      appId: "1:889426328625:web:b6689646d80001a0e72910"
     };
 
-    Object.entries(SNIPS).forEach(([k, v]) => {
-      const el = document.getElementById('v-' + k);
-      if (el) el.textContent = v;
-    });
+    let db = null;
+    let connectionMode = 'local';
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      connectionMode = 'live';
+    } catch (err) {
+      console.warn('Firebase 초기화 실패 - 로컬 모드로 동작:', err);
+      connectionMode = 'local';
+    }
 
-    function copySnip(key, btn) {
+    // =========================================================================
+    // 2. 2010~2019 Verified Full-Track Song Pool (40 Mega-Hits · 3~5분 풀버전!)
+    //    - durSec: 실제 원곡 전체 길이(초) -> 0:05 ~ (끝 - 10초) 전체 구간에서 완전 랜덤 점프!
+    //    - ytId(메인) + ytBackup(백업) 이중화로 재생 제한 시 자동 전환!
+    // =========================================================================
+    const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_USED_SONG_KEYS = 'party2026_used_2010s_fullsong_v1';
+    const BUZZER_COOLDOWN_MS = 10000;
+    const CONTESTANT_COLORS = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'];
+
+    const CURATED_2010S_FULL_POOL = [
+      { year: 2010, artist: '아이유', title: '좋은 날', ytId: 'V6WWJNpIJN4', ytBackup: 'nVQPNSI9Aw8', durSec: 235 },
+      { year: 2010, artist: '미쓰에이', title: 'Bad Girl Good Girl', ytId: '013T6gtkAXk', ytBackup: 'sdtspSYyQXs', durSec: 217 },
+      { year: 2011, artist: '티아라', title: '롤리폴리 (Roly-Poly)', ytId: 'lcHyGgOLaF4', ytBackup: 'yF17j9oTl_M', durSec: 215 },
+      { year: 2011, artist: '2NE1', title: '내가 제일 잘 나가', ytId: 'rrZxGvUSeAE', ytBackup: 'XQBJJYt37Ec', durSec: 210 },
+      { year: 2011, artist: '인피니트', title: '내꺼하자', ytId: 'gR9JAcxt-XU', ytBackup: 'YnubLDYNNfQ', durSec: 205 },
+      { year: 2011, artist: '비스트', title: 'Fiction', ytId: 'QKRTEpvIjWo', ytBackup: 'whlVRDTobhs', durSec: 234 },
+      { year: 2012, artist: '버스커 버스커', title: '벚꽃 엔딩', ytId: 'uEsT7K_X7Pw', ytBackup: 'UEV2XHIQVl8', durSec: 261 },
+      { year: 2012, artist: '싸이', title: '강남스타일', ytId: 'y5ggaJEyhzU', ytBackup: 'iSF26HsmeRI', durSec: 219 },
+      { year: 2012, artist: '빅뱅', title: 'FANTASTIC BABY', ytId: 'dwNrkaWPc5g', ytBackup: 'VdIVka8TjT0', durSec: 231 },
+      { year: 2013, artist: '엑소', title: '으르렁 (Growl)', ytId: 'VMKeCj6RZN8', ytBackup: 'sOixnh0jUAI', durSec: 207 },
+      { year: 2014, artist: '소유 X 정기고', title: '썸 (Some)', ytId: 'Y6cw_yqWHpA', ytBackup: 'j2NghJuQrRo', durSec: 211 },
+      { year: 2014, artist: '박효신', title: '야생화', ytId: 'D1A7wLNSPhI', ytBackup: 'YSn9J0mMn2s', durSec: 312 },
+      { year: 2014, artist: '태양', title: '눈, 코, 입', ytId: '8diBGaW4Mh4', ytBackup: 'Bjm920Fyo34', durSec: 230 },
+      { year: 2014, artist: '에이핑크', title: 'Mr. Chu', ytId: '8PAbUmvgaeo', ytBackup: 'txlHo6C3P8c', durSec: 205 },
+      { year: 2014, artist: '씨스타', title: 'Touch My Body', ytId: 'BoVGMUWDG6M', ytBackup: 'qBNunVV9LEY', durSec: 207 },
+      { year: 2014, artist: 'EXID', title: '위아래', ytId: 'h9ib-p2kynA', ytBackup: 'fA0_jVKgszQ', durSec: 190 },
+      { year: 2014, artist: '악동뮤지션 (AKMU)', title: '200%', ytId: 'cx3R26DR06I', ytBackup: 'lCbbPNrvV8o', durSec: 194 },
+      { year: 2015, artist: '빅뱅', title: '뱅뱅뱅 (BANG BANG BANG)', ytId: 'CyrGxvdbR5c', ytBackup: 'UwbGi2nGFQg', durSec: 221 },
+      { year: 2015, artist: '여자친구', title: '오늘부터 우리는', ytId: '4nkdpSsN4No', ytBackup: 'qzSpqKWkICE', durSec: 220 },
+      { year: 2015, artist: 'AOA', title: '심쿵해 (Heart Attack)', ytId: 'cYXyzXBhecI', ytBackup: 'nddgpw_hoh8', durSec: 196 },
+      { year: 2016, artist: '트와이스', title: 'CHEER UP', ytId: 'uPm7ZTNAZ0c', ytBackup: 'gYGukeZIhxg', durSec: 209 },
+      { year: 2016, artist: '트와이스', title: 'TT', ytId: 'J9b7gveF_tQ', ytBackup: 'svtqpYNg6D8', durSec: 213 },
+      { year: 2016, artist: '볼빨간사춘기', title: '우주를 줄게', ytId: 'uq8zbeiFY-U', ytBackup: '8DeV-Qax6as', durSec: 214 },
+      { year: 2016, artist: '마마무', title: '데칼코마니', ytId: 'DXI1QjCRkM8', ytBackup: 'wK1i-ckkYAQ', durSec: 217 },
+      { year: 2017, artist: '에일리', title: '첫눈처럼 너에게 가겠다', ytId: '2FhBGUkI4vs', ytBackup: 'By8Iv_TpxCI', durSec: 230 },
+      { year: 2017, artist: '방탄소년단', title: '봄날 (Spring Day)', ytId: '9zNcHOD1Hdk', ytBackup: 'H2HQWHKDREI', durSec: 274 },
+      { year: 2017, artist: '아이유', title: '밤편지', ytId: 'EjMTw4xLcBI', ytBackup: '6744glqD6lk', durSec: 253 },
+      { year: 2017, artist: '위너', title: 'REALLY REALLY', ytId: 'w3HfiOlLhBo', ytBackup: 'AF9u3Sul5TM', durSec: 204 },
+      { year: 2017, artist: '블랙핑크', title: '마지막처럼', ytId: 'ZNruZeiForw', ytBackup: '1qsKHHj7no8', durSec: 213 },
+      { year: 2017, artist: '레드벨벳', title: '빨간 맛 (Red Flavor)', ytId: 'bUwHblpMX1M', ytBackup: '8OQjWX_rfnI', durSec: 191 },
+      { year: 2017, artist: '선미', title: '가시나 (Gashina)', ytId: 'hi6N_zl7f1s', ytBackup: 'iIik7933PQw', durSec: 178 },
+      { year: 2017, artist: '볼빨간사춘기', title: '썸 탈꺼야', ytId: 'ACqroMBJVyA', ytBackup: 'Je-AOvGZVso', durSec: 181 },
+      { year: 2018, artist: '아이콘', title: '사랑을 했다', ytId: 'thyuCZVaaq4', ytBackup: '8pahVbnQhfA', durSec: 209 },
+      { year: 2018, artist: '폴킴', title: '모든 날, 모든 순간', ytId: 'nq0BYGyH2Do', ytBackup: '1q_t6RNuH8c', durSec: 210 },
+      { year: 2018, artist: '블랙핑크', title: '뚜두뚜두 (DDU-DU DDU-DU)', ytId: 'RMc9qFrCqno', ytBackup: 'VWiiOQL4-so', durSec: 208 },
+      { year: 2019, artist: '청하', title: '벌써 12시', ytId: 'Nnc1BIjTXpE', ytBackup: 'R1TMesjiIcA', durSec: 221 },
+      { year: 2019, artist: '방탄소년단', title: '작은 것들을 위한 시', ytId: 'OEnvXsyGZmU', ytBackup: 'WEZKwMVYEoI', durSec: 230 },
+      { year: 2019, artist: '데이식스', title: '한 페이지가 될 수 있게', ytId: 'oYvgISKD5Y8', ytBackup: '_pKSVstK1jc', durSec: 205 },
+      { year: 2019, artist: '장범준', title: '흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야', ytId: 'qKXMZPH6k18', ytBackup: 'w43jyMCGVuk', durSec: 168 },
+      { year: 2019, artist: '아이유', title: 'Blueming (블루밍)', ytId: 'yCFMJrneOUs', ytBackup: 'tQhgEYJo8Dc', durSec: 217 },
+    ];
+
+    // =========================================================================
+    // 3. IndexedDB Storage (2010년대 풀버전 원곡 전용 DB)
+    // =========================================================================
+    const IDB_NAME = 'Party2026FullSong2010sDB_v1';
+    const IDB_VER = 1;
+    let idbPromise = null;
+
+    function openIDB() {
+      if (idbPromise) return idbPromise;
+      idbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, IDB_VER);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains('songs')) {
+              d.createObjectStore('songs', { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return idbPromise;
+    }
+
+    async function idbGetAll(storeName) {
+      const d = await openIDB();
+      if (!d) return [];
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        } catch (_) {
+          resolve([]);
+        }
+      });
+    }
+
+    async function idbPut(storeName, item) {
+      const d = await openIDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).put(item);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    async function idbDelete(storeName, id) {
+      const d = await openIDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. Global State
+    // =========================================================================
+    function safeLSGet(key, fallback = '') {
+      try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
+    }
+    function safeLSSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (_) {}
+    }
+
+    const state = {
+      mode: 'host', // 'host' | 'buzzer'
+      fromSource: '',
+      roomCode: '',
+      buzzerCode: '',
+      isFullscreen: false,
+
+      // Match & Scoreboard (5 Points Default)
+      matchContestants: [
+        { id: 'c1', name: '참가자 1', score: 0, color: CONTESTANT_COLORS[0] },
+        { id: 'c2', name: '참가자 2', score: 0, color: CONTESTANT_COLORS[1] },
+      ],
+      matchTargetScore: 5,
+      matchMaxQuestions: 30,
+      matchQuestionCount: 1,
+      matchFinished: false,
+      matchSuddenDeathIds: [],
+      matchScoreHistory: [],
+      matchHostPeek: false,
+
+      // Full-Song Random Segment Quiz State
+      songs: [],
+      currentSongId: null,
+      playedSongIds: [],
+      songAnswerRevealed: false,
+      songIsPlaying: false,
+      songBuffering: false,
+      songSelectedSec: 1,        // 현재 선택된 재생 길이 (1 | 2 | 3)
+      songPlayingLabel: '',      // '1초' | '2초' | '3초' | '하이라이트 (15초)'
+      songSegmentOffset: null,   // 현재 곡의 랜덤 시작 위치(초 · 전체 3~5분 구간!)
+      songSegmentCount: 1,       // 현재 곡에서 몇 번째 랜덤 구간인지
+      songTotalDurSec: 210,      // 현재 곡 전체 길이(초)
+      isLoadingSongPreset: false,
+      ytLoadedVideoId: '',
+      ytTriedBackupForId: '',
+
+      // Real-Time Buzzer & Host Secret Remote State (Shared custom_buzzers doc!)
+      buzzerStatus: 'open',
+      buzzerWinnerId: null,
+      buzzerWinnerName: '',
+      buzzerWinnerColor: '#ffd166',
+      buzzerCooldowns: {},
+      connectedPhones: {},
+      hostRemoteConnectedAt: 0,
+      lastHandledRemoteSeq: 0,
+      buzzerUnsub: null,
+      buzzerTickInterval: null,
+
+      // Phone / Remote Mode State
+      phoneMyId: '',
+      phoneMyName: '',
+      phonePid: '',
+      phoneContestants: [],
+      phoneAllowedIds: [],
+      phoneCooldownUntil: 0,
+      phoneAnswerSummary: '',
+      hostRemoteOpen: false,
+      qrTab: 'buzzer',
+    };
+
+    // =========================================================================
+    // 5. Web Audio SFX & Confetti
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+
+    const sfx = {
+      pop: () => playTone(560, 0.08, 'triangle', 0.11),
+      reveal: () => { playTone(440, 0.1, 'triangle', 0.11, 0); playTone(659, 0.15, 'triangle', 0.12, 0.08); },
+      buzzer: () => { playTone(880, 0.1, 'square', 0.14, 0); playTone(1174, 0.24, 'square', 0.16, 0.09); },
+      correct: () => { playTone(523, 0.1, 'triangle', 0.13, 0); playTone(659, 0.1, 'triangle', 0.13, 0.08); playTone(784, 0.2, 'triangle', 0.15, 0.16); },
+      wrong: () => { playTone(260, 0.16, 'sawtooth', 0.12, 0); playTone(190, 0.26, 'sawtooth', 0.12, 0.12); },
+      fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08)); },
+    };
+
+    let confettiPieces = [];
+    let confettiRaf = null;
+    function launchConfetti(count = 100) {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        confettiPieces.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 120,
+          w: 7 + Math.random() * 7,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length],
+        });
+      }
+      if (!confettiRaf) animateConfetti();
+    }
+
+    function animateConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces = confettiPieces.filter((p) => p.y < canvas.height + 40);
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.07;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (confettiPieces.length > 0) confettiRaf = requestAnimationFrame(animateConfetti);
+      else confettiRaf = null;
+    }
+
+    // =========================================================================
+    // 6. Common Helpers
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function genShortCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function formatMinSec(sec) {
+      const s = Math.max(0, Math.floor(Number(sec || 0)));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, '0')}`;
+    }
+
+    function extractYoutubeId(input) {
+      const str = String(input || '').trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+      const m = str.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        info: 'bg-slate-800/95 border-sideB/50 text-white',
+        success: 'bg-emerald/95 border-white/40 text-bgDark',
+        warn: 'bg-gold/95 border-white/40 text-bgDark',
+        error: 'bg-sideA/95 border-white/40 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function copyTextFallback(text) {
       const ta = document.createElement('textarea');
-      ta.value = SNIPS[key] || '';
+      ta.value = text;
       ta.style.position = 'fixed';
       ta.style.left = '-9999px';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); } catch (_) {}
+      try {
+        document.execCommand('copy');
+        showToast('클립보드에 복사되었습니다!', 'success');
+      } catch (_) {
+        showToast('복사에 실패했습니다.', 'error');
+      }
       ta.remove();
-      const prev = btn.textContent;
-      btn.textContent = '✅ 복사됨!';
-      setTimeout(() => { btn.textContent = prev; }, 1400);
     }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function getCurrentSong() {
+      return state.songs.find((s) => s.id === state.currentSongId) || state.songs[0] || null;
+    }
+
+    function getSongTotalDuration(song = getCurrentSong()) {
+      if (song?.blobDataUrl && isFinite(audioEl.duration) && audioEl.duration > 10) {
+        return audioEl.duration;
+      }
+      if (ytPlayer && ytReady && typeof ytPlayer.getDuration === 'function') {
+        const ytDur = Number(ytPlayer.getDuration() || 0);
+        if (ytDur > 60 && ytDur < 600 && state.ytLoadedVideoId && (state.ytLoadedVideoId === song?.ytId || state.ytLoadedVideoId === song?.ytBackup)) {
+          return ytDur;
+        }
+      }
+      return Math.max(120, Number(song?.durSec || 210));
+    }
+
+    function getCurrentAnswerSummary() {
+      const cur = getCurrentSong();
+      return cur ? `${cur.artist} - ${cur.title} (${cur.year})` : '곡 대기 중';
+    }
+
+    function getActiveConnectedPhonesList() {
+      const now = Date.now();
+      return Object.values(state.connectedPhones || {}).filter((p) => p && now - Number(p.at || 0) < 180000);
+    }
+
+    function isHostRemoteOnline() {
+      return (Date.now() - Number(state.hostRemoteConnectedAt || 0)) < 180000;
+    }
+
+    // =========================================================================
+    // 7. Real-Time Buzzer & Host Secret Remote Sync (100% Compatible with custom.html!)
+    // =========================================================================
+    async function broadcastRoomBuzzerSignal(active) {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
+      try {
+        await setDoc(doc(db, 'rooms', state.roomCode), {
+          customBuzzer: {
+            active: !!active,
+            buzzerCode: state.buzzerCode,
+            activeGame: 'song_quiz',
+            at: Date.now(),
+          },
+        }, { merge: true });
+      } catch (_) {}
+    }
+
+    async function syncBuzzerDocToFirestore(extra = {}) {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      const payload = {
+        buzzerCode: state.buzzerCode,
+        activeGame: 'song_quiz',
+        status: state.buzzerStatus,
+        winnerId: state.buzzerWinnerId || null,
+        winnerName: state.buzzerWinnerName || '',
+        winnerColor: state.buzzerWinnerColor || '#ffd166',
+        cooldowns: state.buzzerCooldowns || {},
+        allowedIds: state.matchSuddenDeathIds || [],
+        targetScore: state.matchTargetScore,
+        answerSummary: getCurrentAnswerSummary(),
+        contestants: state.matchContestants.map((c) => ({
+          id: c.id,
+          name: c.name,
+          score: c.score,
+          color: c.color,
+        })),
+        updatedAt: Date.now(),
+        ...extra,
+      };
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), payload, { merge: true });
+      } catch (err) {
+        console.warn('부저 동기화 오류:', err);
+      }
+    }
+
+    function handleIncomingHostRemoteCommand(remoteCmd) {
+      if (!remoteCmd || !remoteCmd.cmd) return;
+      const seq = Number(remoteCmd.seq || 0);
+      if (seq <= state.lastHandledRemoteSeq) return;
+      state.lastHandledRemoteSeq = seq;
+
+      const cmd = remoteCmd.cmd;
+      if (cmd === 'correct') {
+        const cid = remoteCmd.cid || state.buzzerWinnerId;
+        if (cid) awardPointToContestant(cid);
+      } else if (cmd === 'wrong') {
+        markBuzzerWrong();
+      } else if (cmd === 'undo') {
+        undoLastScore();
+      } else if (cmd === 'next') {
+        pickNextRandomSong();
+      } else if (cmd === 'reveal') {
+        stopSongAudio();
+        state.songAnswerRevealed = true;
+        sfx.reveal();
+        renderFull();
+      } else if (cmd === 'play1') {
+        playSongClip(1, false, false);
+      } else if (cmd === 'play2') {
+        playSongClip(2, false, false);
+      } else if (cmd === 'play3') {
+        playSongClip(3, false, false);
+      } else if (cmd === 'changeSeg') {
+        changeRandomSegmentAndPlay();
+      } else if (cmd === 'playHighlight') {
+        playSongClip(15, true, false);
+      } else if (cmd === 'stopSong') {
+        stopSongAudio();
+        renderFull();
+      } else if (cmd === 'toBoard') {
+        goBackToBoard();
+      }
+    }
+
+    function attachHostBuzzerListener() {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
+      try {
+        state.buzzerUnsub = onSnapshot(doc(db, 'custom_buzzers', state.buzzerCode), (snap) => {
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (d.connectedPhones && typeof d.connectedPhones === 'object') {
+            state.connectedPhones = d.connectedPhones;
+          }
+          if (d.hostRemoteAt) {
+            const wasOnline = isHostRemoteOnline();
+            state.hostRemoteConnectedAt = Number(d.hostRemoteAt || 0);
+            if (!wasOnline && isHostRemoteOnline()) {
+              showToast('👑 방장 비밀 리모컨이 연결되었습니다!', 'success');
+              const qrModal = document.getElementById('buzzer-qr-modal');
+              if (qrModal && !qrModal.classList.contains('hidden') && state.qrTab === 'remote') {
+                closeModal('buzzer-qr-modal');
+              }
+            }
+          }
+
+          if (d.hostRemoteCmd && Number(d.hostRemoteCmd.seq || 0) > state.lastHandledRemoteSeq) {
+            handleIncomingHostRemoteCommand(d.hostRemoteCmd);
+            return;
+          }
+
+          // 참가자 폰이 부저를 누르면 음악 즉시 정지!
+          if (d.status === 'locked' && d.winnerId && state.buzzerWinnerId !== d.winnerId) {
+            state.buzzerStatus = 'locked';
+            state.buzzerWinnerId = d.winnerId;
+            state.buzzerWinnerName = d.winnerName || '참가자';
+            state.buzzerWinnerColor = d.winnerColor || '#ffd166';
+            stopSongAudio();
+            sfx.buzzer();
+            showToast(`🔔 ${state.buzzerWinnerName}님 부저 선점!!`, 'warn');
+          }
+          renderFull();
+        });
+      } catch (err) {
+        console.warn('부저 리스너 연결 실패:', err);
+      }
+    }
+
+    async function sendHostRemoteCommand(cmd, extra = {}) {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), {
+          hostRemoteAt: Date.now(),
+          hostRemoteCmd: { cmd, seq: Date.now(), ...extra },
+        }, { merge: true });
+        sfx.pop();
+        if (navigator.vibrate) navigator.vibrate(35);
+      } catch (err) {
+        console.warn('원격 명령 오류:', err);
+        showToast('원격 명령 전송 실패', 'error');
+      }
+    }
+
+    async function reportPhonePresence() {
+      if (state.mode !== 'buzzer' || connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.hostRemoteOpen) {
+        try {
+          await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), { hostRemoteAt: Date.now() }, { merge: true });
+        } catch (_) {}
+        return;
+      }
+      const key = state.phoneMyId || state.phonePid || `guest_${Date.now()}`;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.buzzerCode), {
+          connectedPhones: { [key]: { id: key, name: state.phoneMyName || '참가자', at: Date.now() } },
+        }, { merge: true });
+      } catch (_) {}
+    }
+
+    function attachPhoneBuzzerListener() {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (state.buzzerUnsub) { state.buzzerUnsub(); state.buzzerUnsub = null; }
+      reportPhonePresence();
+      state.buzzerUnsub = onSnapshot(doc(db, 'custom_buzzers', state.buzzerCode), (snap) => {
+        if (!snap.exists()) { renderFull(); return; }
+        const data = snap.data();
+        state.buzzerStatus = data.status || 'open';
+        state.buzzerWinnerId = data.winnerId || null;
+        state.buzzerWinnerName = data.winnerName || '';
+        state.buzzerWinnerColor = data.winnerColor || '#ffd166';
+        state.phoneContestants = Array.isArray(data.contestants) ? data.contestants : [];
+        state.phoneAllowedIds = Array.isArray(data.allowedIds) ? data.allowedIds : [];
+        state.phoneAnswerSummary = data.answerSummary || '';
+
+        if (state.phoneContestants.length > 0 && !state.phoneMyId && !state.hostRemoteOpen) {
+          const byId = state.phonePid && state.phoneContestants.find((c) => c.id === state.phonePid);
+          const byName = state.phoneMyName && state.phoneContestants.find((c) => c.name === state.phoneMyName);
+          const matched = byId || byName;
+          if (matched) {
+            state.phoneMyId = matched.id;
+            state.phoneMyName = matched.name;
+            reportPhonePresence();
+          }
+        }
+        if (state.phoneMyId && data.cooldowns?.[state.phoneMyId]) {
+          state.phoneCooldownUntil = Math.max(state.phoneCooldownUntil, Number(data.cooldowns[state.phoneMyId]));
+        }
+        renderFull();
+      });
+
+      if (state.buzzerTickInterval) clearInterval(state.buzzerTickInterval);
+      state.buzzerTickInterval = setInterval(() => {
+        if (state.phoneCooldownUntil > Date.now()) renderFull();
+      }, 400);
+    }
+
+    async function pressPhoneBuzzer() {
+      if (connectionMode !== 'live' || !db || !state.buzzerCode) return;
+      if (!state.phoneMyId) { showToast('먼저 본인 이름을 선택해 주세요!', 'warn'); return; }
+      if (Date.now() < state.phoneCooldownUntil) { showToast('오답 쿨타임(10초) 대기 중입니다!', 'warn'); return; }
+      if (state.phoneAllowedIds.length > 0 && !state.phoneAllowedIds.includes(state.phoneMyId)) {
+        showToast('현재 연장전 대상자만 부저를 누를 수 있습니다!', 'warn');
+        return;
+      }
+      const me = state.phoneContestants.find((c) => c.id === state.phoneMyId);
+      const myName = me?.name || state.phoneMyName || '참가자';
+      const myColor = me?.color || '#ffd166';
+      try {
+        const ref = doc(db, 'custom_buzzers', state.buzzerCode);
+        let wonLock = false;
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (d.status === 'locked' && d.winnerId) return;
+          if (d.cooldowns?.[state.phoneMyId] && Date.now() < Number(d.cooldowns[state.phoneMyId])) return;
+          tx.update(ref, {
+            status: 'locked',
+            winnerId: state.phoneMyId,
+            winnerName: myName,
+            winnerColor: myColor,
+            lockedAt: Date.now(),
+          });
+          wonLock = true;
+        });
+        if (wonLock) {
+          sfx.buzzer();
+          if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
+        } else {
+          sfx.wrong();
+          showToast('아쉽습니다! 다른 분이 먼저 눌렀습니다!', 'warn');
+        }
+      } catch (err) {
+        console.warn('부저 입력 오류:', err);
+        showToast('네트워크 지연으로 부저 입력에 실패했습니다.', 'error');
+      }
+    }
+
+    function resetBuzzerForNewQuestion(clearCooldowns = true) {
+      state.buzzerStatus = 'open';
+      state.buzzerWinnerId = null;
+      state.buzzerWinnerName = '';
+      if (clearCooldowns) state.buzzerCooldowns = {};
+      syncBuzzerDocToFirestore();
+    }
+
+    // =========================================================================
+    // 8. Scoreboard & Match Rules (5 Points Default · Sudden Death)
+    // =========================================================================
+    function awardPointToContestant(cid) {
+      const target = state.matchContestants.find((c) => c.id === cid);
+      if (!target) return;
+      state.matchScoreHistory.push({
+        scores: state.matchContestants.map((c) => ({ id: c.id, score: c.score })),
+        finished: state.matchFinished,
+        suddenIds: [...state.matchSuddenDeathIds],
+      });
+
+      target.score += 1;
+      stopSongAudio();
+      state.songAnswerRevealed = true;
+
+      if (state.matchSuddenDeathIds.length > 0 && state.matchSuddenDeathIds.includes(cid)) {
+        state.matchSuddenDeathIds = [];
+        state.matchFinished = true;
+        sfx.fanfare();
+        launchConfetti(150);
+        showToast(`🏆 서든데스 승리! ${target.name}님 최종 우승!!`, 'success');
+      } else if (target.score >= state.matchTargetScore) {
+        state.matchFinished = true;
+        sfx.fanfare();
+        launchConfetti(150);
+        showToast(`🏆 ${target.name}님 ${state.matchTargetScore}점 선취 최종 승리!!`, 'success');
+      } else {
+        sfx.correct();
+        launchConfetti(55);
+        showToast(`🎉 ${target.name}님 정답! (+1점 → 현재 ${target.score}점)`, 'success');
+      }
+
+      resetBuzzerForNewQuestion(true);
+      renderFull();
+    }
+
+    function markBuzzerWrong() {
+      const wid = state.buzzerWinnerId;
+      const wName = state.buzzerWinnerName;
+      if (wid) {
+        state.buzzerCooldowns = {
+          ...(state.buzzerCooldowns || {}),
+          [wid]: Date.now() + BUZZER_COOLDOWN_MS,
+        };
+      }
+      state.buzzerStatus = 'open';
+      state.buzzerWinnerId = null;
+      state.buzzerWinnerName = '';
+      sfx.wrong();
+      syncBuzzerDocToFirestore();
+      renderFull();
+      if (wName) showToast(`❌ ${wName}님 땡! 10초 동안 부저가 잠깁니다. 다른 분 도전!`, 'error');
+    }
+
+    function undoLastScore() {
+      const prev = state.matchScoreHistory.pop();
+      if (!prev) { showToast('되돌릴 점수 기록이 없습니다.', 'info'); return; }
+      for (const s of prev.scores) {
+        const c = state.matchContestants.find((x) => x.id === s.id);
+        if (c) c.score = s.score;
+      }
+      state.matchFinished = prev.finished;
+      state.matchSuddenDeathIds = prev.suddenIds;
+      sfx.pop();
+      syncBuzzerDocToFirestore();
+      renderFull();
+      showToast('↩️ 직전 점수 부여를 취소했습니다.', 'info');
+    }
+
+    function resetMatchScores() {
+      stopSongAudio();
+      state.matchContestants.forEach((c) => { c.score = 0; });
+      state.matchQuestionCount = 1;
+      state.matchFinished = false;
+      state.matchSuddenDeathIds = [];
+      state.matchScoreHistory = [];
+      state.songAnswerRevealed = false;
+      resetBuzzerForNewQuestion(true);
+      sfx.pop();
+      renderFull();
+    }
+
+    function getMatchRankingSummary() {
+      const sorted = [...state.matchContestants].sort((a, b) => b.score - a.score);
+      const groups = [];
+      for (const c of sorted) {
+        const last = groups[groups.length - 1];
+        if (last && last.score === c.score) last.members.push(c);
+        else groups.push({ score: c.score, members: [c] });
+      }
+      const tiedGroups = groups.filter((g) => g.members.length > 1);
+      return { sorted, groups, tiedGroups };
+    }
+
+    // =========================================================================
+    // 9. Full-Track Audio Engine (Hidden YouTube 3~5분 원곡 + Local MP3)
+    //    - 버퍼링 시간이 1~3초를 깎아먹지 않도록 실제 재생(PLAYING) 시작 후 정확히 N초 카운트!
+    //    - 전체 곡(0:05 ~ 끝 - 10초)에서 균등 랜덤 구간 선택 (최소 35초 이상 멀리 점프!)
+    // =========================================================================
+    const audioEl = new Audio();
+    let ytPlayer = null;
+    let ytReady = false;
+    let ytReadyResolve = null;
+    const ytReadyPromise = new Promise((res) => { ytReadyResolve = res; });
+    let clipMonitorTimer = null;
+    let clipRequestToken = 0;
+
+    function initYoutubeIframeApi() {
+      if (state.mode !== 'host') return;
+      window.onYouTubeIframeAPIReady = () => {
+        try {
+          const pv = {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            rel: 0,
+          };
+          if (window.location.origin && window.location.origin.startsWith('http')) {
+            pv.origin = window.location.origin;
+          }
+          ytPlayer = new window.YT.Player('yt-song-player', {
+            height: '160',
+            width: '240',
+            videoId: 'V6WWJNpIJN4',
+            playerVars: pv,
+            events: {
+              onReady: () => {
+                ytReady = true;
+                try { ytPlayer.setVolume(100); } catch (_) {}
+                if (ytReadyResolve) ytReadyResolve(true);
+                const cur = getCurrentSong();
+                if (cur?.ytId && !state.songIsPlaying) {
+                  cueSongInHiddenYoutube(cur);
+                }
+              },
+              onError: () => {
+                const cur = getCurrentSong();
+                if (state.songIsPlaying && cur?.ytBackup && state.ytTriedBackupForId !== cur.id) {
+                  state.ytTriedBackupForId = cur.id;
+                  state.ytLoadedVideoId = cur.ytBackup;
+                  const targetOff = Number(state.songSegmentOffset || 30);
+                  try {
+                    ytPlayer.loadVideoById({ videoId: cur.ytBackup, startSeconds: targetOff });
+                  } catch (_) {}
+                  showToast('🔄 백업 원곡으로 자동 전환 중...', 'info');
+                } else if (state.songIsPlaying) {
+                  stopSongAudio();
+                  renderFull();
+                  showToast('⚠️ 이 곡의 음원 재생이 제한되었습니다. [⏭️ 다음 랜덤 곡]을 눌러주세요!', 'error');
+                }
+              },
+            },
+          });
+        } catch (err) {
+          console.warn('YouTube Player 생성 오류:', err);
+          if (ytReadyResolve) ytReadyResolve(false);
+        }
+      };
+
+      if (!document.getElementById('yt-iframe-api-script')) {
+        const tag = document.createElement('script');
+        tag.id = 'yt-iframe-api-script';
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+    }
+
+    function stopSongAudio() {
+      clipRequestToken++;
+      if (clipMonitorTimer) {
+        clearInterval(clipMonitorTimer);
+        clipMonitorTimer = null;
+      }
+      try { audioEl.pause(); } catch (_) {}
+      try { if (ytPlayer && ytReady) ytPlayer.pauseVideo(); } catch (_) {}
+      state.songIsPlaying = false;
+      state.songBuffering = false;
+      state.songPlayingLabel = '';
+    }
+
+    function cueSongInHiddenYoutube(song) {
+      if (!song || song.blobDataUrl || !song.ytId || !ytPlayer || !ytReady) return;
+      try {
+        ytPlayer.cueVideoById({ videoId: song.ytId, startSeconds: 0 });
+        state.ytLoadedVideoId = song.ytId;
+      } catch (_) {}
+    }
+
+    // 전체 3~5분 구간에서 균등하게 완전 랜덤 시작 지점 선택!
+    function pickRandomOffsetInFullSong(song, clipSec = 3, prevOffset = null) {
+      const totalDur = getSongTotalDuration(song);
+      state.songTotalDurSec = totalDur;
+      const minStart = 5;
+      const maxStart = Math.max(minStart + 10, totalDur - clipSec - 12);
+
+      // 이전 구간과 최소 35초 이상 떨어진 곳으로 점프하도록 15회 시도 (초반/중반/후반 골고루!)
+      const minGap = Math.min(40, (maxStart - minStart) * 0.25);
+      let chosen = minStart + Math.random() * (maxStart - minStart);
+      if (prevOffset !== null && isFinite(prevOffset)) {
+        for (let i = 0; i < 15; i++) {
+          const cand = minStart + Math.random() * (maxStart - minStart);
+          if (Math.abs(cand - prevOffset) >= minGap) {
+            chosen = cand;
+            break;
+          }
+        }
+      }
+      return Math.floor(chosen);
+    }
+
+    async function playSongClip(sec = 1, isHighlight = false, forceNewSegment = false) {
+      const cur = getCurrentSong();
+      if (!cur) { showToast('재생할 곡이 없습니다!', 'warn'); return; }
+
+      stopSongAudio();
+      const myToken = clipRequestToken;
+      if (!isHighlight) state.songSelectedSec = sec;
+
+      const totalDur = getSongTotalDuration(cur);
+      state.songTotalDurSec = totalDur;
+
+      let startAt = 0;
+      if (isHighlight) {
+        // 하이라이트(후렴구 부근: 전체 곡의 32% 지점)
+        startAt = Math.floor(Math.max(15, Math.min(totalDur - 18, totalDur * 0.32)));
+        state.songPlayingLabel = '하이라이트 (15초)';
+      } else {
+        if (state.songSegmentOffset === null || forceNewSegment) {
+          const prev = forceNewSegment ? state.songSegmentOffset : null;
+          state.songSegmentOffset = pickRandomOffsetInFullSong(cur, sec, prev);
+          state.songSegmentCount = forceNewSegment ? (state.songSegmentCount + 1) : 1;
+        }
+        startAt = Math.max(0, Math.min(totalDur - sec - 3, Number(state.songSegmentOffset)));
+        state.songPlayingLabel = `${sec}초 (${formatMinSec(startAt)} 지점)`;
+      }
+
+      // 1) 직접 업로드한 풀버전 MP3 파일인 경우
+      if (cur.blobDataUrl) {
+        try {
+          if (audioEl.src !== cur.blobDataUrl) {
+            audioEl.src = cur.blobDataUrl;
+            await new Promise((res) => {
+              const done = () => { audioEl.removeEventListener('loadedmetadata', done); audioEl.removeEventListener('error', done); res(); };
+              audioEl.addEventListener('loadedmetadata', done);
+              audioEl.addEventListener('error', done);
+              setTimeout(done, 1500);
+            });
+          }
+          if (myToken !== clipRequestToken) return;
+          if (isFinite(audioEl.duration) && audioEl.duration > 10) {
+            state.songTotalDurSec = audioEl.duration;
+            if (!isHighlight && (state.songSegmentOffset === null || forceNewSegment)) {
+              state.songSegmentOffset = pickRandomOffsetInFullSong(cur, sec, forceNewSegment ? startAt : null);
+              startAt = state.songSegmentOffset;
+            }
+          }
+          audioEl.currentTime = startAt;
+          state.songIsPlaying = true;
+          state.songBuffering = false;
+          renderFull();
+          await audioEl.play();
+
+          const startedMs = performance.now();
+          clipMonitorTimer = setInterval(() => {
+            if (myToken !== clipRequestToken || !state.songIsPlaying) {
+              clearInterval(clipMonitorTimer); clipMonitorTimer = null; return;
+            }
+            if (performance.now() - startedMs >= sec * 1000 || audioEl.ended) {
+              stopSongAudio();
+              renderFull();
+            }
+          }, 40);
+        } catch (_) {
+          stopSongAudio();
+          renderFull();
+          showToast('화면을 한 번 클릭한 뒤 다시 재생 버튼을 눌러주세요!', 'warn');
+        }
+        return;
+      }
+
+      // 2) 숨김 YouTube 풀버전 원곡 오디오 (3~5분 전체 구간!)
+      if (!cur.ytId) {
+        showToast('이 곡의 원곡 음원 ID가 없습니다. [⏭️ 다음 랜덤 곡]을 눌러주세요!', 'error');
+        return;
+      }
+
+      if (!ytReady) {
+        state.songIsPlaying = true;
+        state.songBuffering = true;
+        renderFull();
+        const ok = await Promise.race([ytReadyPromise, new Promise((r) => setTimeout(() => r(false), 4500))]);
+        if (myToken !== clipRequestToken) return;
+        if (!ok || !ytPlayer) {
+          stopSongAudio();
+          renderFull();
+          showToast('유튜브 오디오 엔진 로딩 지연입니다. 2초 후 다시 눌러주세요!', 'warn');
+          return;
+        }
+      }
+
+      const activeVid = (state.ytTriedBackupForId === cur.id && cur.ytBackup) ? cur.ytBackup : cur.ytId;
+      state.songIsPlaying = true;
+      state.songBuffering = true;
+      renderFull();
+
+      try {
+        ytPlayer.setVolume(100);
+        if (state.ytLoadedVideoId !== activeVid) {
+          state.ytLoadedVideoId = activeVid;
+          ytPlayer.loadVideoById({ videoId: activeVid, startSeconds: startAt });
+        } else {
+          ytPlayer.seekTo(startAt, true);
+          ytPlayer.playVideo();
+        }
+
+        // 버퍼링 종료 후 실제 소리(PLAYING)가 나오는 순간부터 정확히 sec초 카운트!
+        let playingStartedAt = 0;
+        const reqStartedAt = performance.now();
+
+        clipMonitorTimer = setInterval(() => {
+          if (myToken !== clipRequestToken || !state.songIsPlaying) {
+            clearInterval(clipMonitorTimer); clipMonitorTimer = null; return;
+          }
+          const pState = ytPlayer.getPlayerState?.();
+          if (pState === 1) {
+            // 실제 재생 중!
+            if (playingStartedAt === 0) {
+              const curT = Number(ytPlayer.getCurrentTime?.() || 0);
+              // seekTo 직후 이전 위치에서 0.1초 튀는 현상 방지
+              if (Math.abs(curT - startAt) <= 3.5 || (performance.now() - reqStartedAt) > 900) {
+                playingStartedAt = performance.now();
+                const realDur = Number(ytPlayer.getDuration?.() || 0);
+                if (realDur > 60 && realDur < 600) state.songTotalDurSec = realDur;
+                if (state.songBuffering) {
+                  state.songBuffering = false;
+                  renderFull();
+                }
+              }
+            } else {
+              const elapsedMs = performance.now() - playingStartedAt;
+              if (elapsedMs >= sec * 1000) {
+                stopSongAudio();
+                renderFull();
+              }
+            }
+          } else if (pState === 0) {
+            stopSongAudio();
+            renderFull();
+          } else if (performance.now() - reqStartedAt > 12000 && playingStartedAt === 0) {
+            stopSongAudio();
+            renderFull();
+            showToast('음원 로딩이 지연되었습니다. 다시 한 번 눌러주세요!', 'warn');
+          }
+        }, 35);
+      } catch (err) {
+        console.warn('풀버전 재생 오류:', err);
+        stopSongAudio();
+        renderFull();
+        showToast('오디오 재생에 실패했습니다. 다시 눌러주세요!', 'warn');
+      }
+    }
+
+    async function changeRandomSegmentAndPlay() {
+      const sec = Number(state.songSelectedSec || 1);
+      await playSongClip(sec, false, true);
+      if (state.songSegmentOffset !== null) {
+        showToast(`🔀 전체 원곡 중 새 랜덤 구간 (${formatMinSec(state.songSegmentOffset)} 지점 · ${sec}초) 재생!`, 'info');
+      }
+    }
+
+    function getUsedSongKeysSet() {
+      try {
+        const arr = JSON.parse(safeLSGet(LS_USED_SONG_KEYS, '[]'));
+        if (Array.isArray(arr)) return new Set(arr);
+      } catch (_) {}
+      return new Set();
+    }
+
+    function saveUsedSongKeysSet(s) {
+      safeLSSet(LS_USED_SONG_KEYS, JSON.stringify([...s]));
+    }
+
+    function getRemainingSongPoolCount() {
+      const used = getUsedSongKeysSet();
+      return CURATED_2010S_FULL_POOL.filter((s) => !used.has(`${s.artist}_${s.title}`)).length;
+    }
+
+    async function loadCurated2010sPreset(rotateNew30 = false) {
+      if (state.isLoadingSongPreset) return;
+      state.isLoadingSongPreset = true;
+      renderFull();
+      try {
+        let used = getUsedSongKeysSet();
+        if (getRemainingSongPoolCount() < 15) used = new Set();
+        const avail = shuffleArray(CURATED_2010S_FULL_POOL.filter((s) => !used.has(`${s.artist}_${s.title}`)));
+        const picked = avail.slice(0, Math.min(30, avail.length));
+        picked.forEach((s) => used.add(`${s.artist}_${s.title}`));
+        saveUsedSongKeysSet(used);
+
+        const existingCustom = state.songs.filter((s) => !s.isPreset);
+        const existingPresets = state.songs.filter((s) => s.isPreset);
+        for (const old of existingPresets) await idbDelete('songs', old.id);
+
+        const newDocs = picked.map((item, idx) => ({
+          id: `preset_full2010_${Date.now()}_${idx}`,
+          isPreset: true,
+          year: item.year,
+          artist: item.artist,
+          title: item.title,
+          ytId: item.ytId,
+          ytBackup: item.ytBackup || '',
+          durSec: item.durSec || 210,
+          createdAt: Date.now() + idx,
+        }));
+        for (const d of newDocs) await idbPut('songs', d);
+
+        state.songs = [...existingCustom, ...newDocs];
+        state.playedSongIds = [];
+        state.songAnswerRevealed = false;
+        state.songSegmentOffset = null;
+        state.songSegmentCount = 1;
+        state.ytTriedBackupForId = '';
+        state.currentSongId = state.songs[0]?.id || null;
+        if (state.songs[0]) {
+          state.songTotalDurSec = state.songs[0].durSec || 210;
+          cueSongInHiddenYoutube(state.songs[0]);
+        }
+        if (rotateNew30) {
+          stopSongAudio();
+          state.matchQuestionCount = 1;
+          resetBuzzerForNewQuestion(true);
+        }
+        await syncBuzzerDocToFirestore();
+        showToast(`🎵 2010년대 풀버전(3~5분) 원곡 ${newDocs.length}곡을 불러왔습니다!`, 'success');
+      } catch (err) {
+        console.warn('곡 로드 오류:', err);
+        showToast('곡을 불러오는 중 오류가 발생했습니다.', 'error');
+      } finally {
+        state.isLoadingSongPreset = false;
+        renderFull();
+      }
+    }
+
+    async function pickNextRandomSong() {
+      if (!state.songs.length) return;
+      stopSongAudio();
+      if (state.currentSongId && !state.playedSongIds.includes(state.currentSongId)) {
+        state.playedSongIds.push(state.currentSongId);
+      }
+      let pool = state.songs.filter((s) => !state.playedSongIds.includes(s.id));
+      if (!pool.length) {
+        state.playedSongIds = [];
+        pool = [...state.songs];
+        showToast('보유 곡을 모두 풀었습니다! [🔄 새로운 30곡]으로 새 곡을 받을 수 있어요!', 'info');
+      }
+      const next = pool[Math.floor(Math.random() * pool.length)];
+      state.currentSongId = next.id;
+      state.songAnswerRevealed = false;
+      state.songSegmentOffset = null;
+      state.songSegmentCount = 1;
+      state.songTotalDurSec = next.durSec || 210;
+      state.ytTriedBackupForId = '';
+      state.matchQuestionCount += 1;
+      cueSongInHiddenYoutube(next);
+      resetBuzzerForNewQuestion(true);
+      sfx.pop();
+      renderFull();
+    }
+
+    async function handleUploadMp3Files(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let added = 0;
+      for (const f of files) {
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(f);
+        });
+        if (!dataUrl) continue;
+        const clean = f.name.replace(/\.[^/.]+$/, '');
+        const parts = clean.split('-').map((x) => x.trim());
+        const item = {
+          id: `custom_mp3_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          isPreset: false,
+          artist: parts.length >= 2 ? parts[0] : '직접 업로드',
+          title: parts.length >= 2 ? parts.slice(1).join(' - ') : clean,
+          year: 'MP3',
+          durSec: 210,
+          blobDataUrl: dataUrl,
+          createdAt: Date.now(),
+        };
+        await idbPut('songs', item);
+        state.songs.unshift(item);
+        added++;
+      }
+      if (added > 0) {
+        stopSongAudio();
+        state.currentSongId = state.songs[0].id;
+        state.songAnswerRevealed = false;
+        state.songSegmentOffset = null;
+        state.songSegmentCount = 1;
+        sfx.reveal();
+        syncBuzzerDocToFirestore();
+        renderFull();
+        showToast(`📁 풀버전 MP3 파일 ${added}곡이 추가되었습니다!`, 'success');
+      }
+    }
+
+    function goBackToBoard() {
+      stopSongAudio();
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다.', 'info');
+        return;
+      }
+      const qs = [];
+      if (state.roomCode) qs.push(`room=${encodeURIComponent(state.roomCode)}`);
+      if (state.fromSource) qs.push(`from=${encodeURIComponent(state.fromSource)}`);
+      window.location.href = `custom.html${qs.length ? `?${qs.join('&')}` : ''}`;
+    }
+
+    async function goBackOrigin() {
+      stopSongAudio();
+      await broadcastRoomBuzzerSignal(false);
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다.', 'info');
+        return;
+      }
+      if (state.fromSource === 'game5') {
+        window.close();
+        setTimeout(() => {
+          window.location.href = state.roomCode ? `game5.html?room=${encodeURIComponent(state.roomCode)}&role=host` : 'game5.html';
+        }, 200);
+        return;
+      }
+      if (state.roomCode) {
+        window.location.href = `index.html?room=${encodeURIComponent(state.roomCode)}&role=host`;
+      } else {
+        window.location.href = 'index.html';
+      }
+    }
+
+    // =========================================================================
+    // 10. UI Renderers (Header, Wide 2-Column Song Quiz, Scoreboard, Phone)
+    // =========================================================================
+    function renderHeader() {
+      const phones = getActiveConnectedPhonesList();
+      const remoteOn = isHostRemoteOnline();
+      return `
+        <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2">
+          <div class="w-full max-w-[1760px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="window.__song1.backToBoard()" class="text-sm sm:text-base font-black text-white hover:text-sideA transition">⚔️ 순위 결정전 · GAME #1</button>
+              <span class="px-2 py-0.5 rounded-lg bg-sideA/20 border border-sideA/40 text-pink-200 font-black text-[11px]">ROOM ${escapeHtml(state.buzzerCode)}</span>
+              <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${phones.length > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
+                📱 폰 부저: ${phones.length}명
+              </span>
+              <button onclick="window.__song1.openBuzzerQr('remote')" class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border transition ${remoteOn ? 'bg-gold/25 border-gold text-gold glow-gold' : 'bg-amber-500/15 border-amber-400/50 text-amber-200 hover:bg-amber-500/25'}">
+                ${remoteOn ? '👑 방장리모컨 연결됨 ✓' : '👑 방장리모컨 연결'}
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__song1.backToBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">🎴 게임판으로</button>
+              <button onclick="window.__song1.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
+              <button onclick="window.__song1.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
+              <button onclick="window.__song1.goOrigin()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+                ${state.fromSource === 'game5' ? '🏆 5번 게임 복귀' : '🏠 허브 (폰 복귀)'}
+              </button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderHostScoreboardPanel(peekLabel) {
+      const { sorted, tiedGroups } = getMatchRankingSummary();
+      const compactGrid = state.matchContestants.length >= 6;
+      const cols = compactGrid ? 'grid-cols-2' : (state.matchContestants.length <= 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3');
+
+      return `
+        <div class="neon-card rounded-3xl p-3.5 sm:p-4 border border-gold/40 flex flex-col gap-2.5 h-full min-h-0 overflow-hidden">
+          <div class="shrink-0 flex flex-wrap items-center justify-between gap-1.5">
+            <div class="text-xs sm:text-sm font-black text-gold">👑 방장 점수판 · ${state.matchTargetScore}점 선취 승리</div>
+            <div class="flex items-center gap-1">
+              <button onclick="window.__song1.toggleHostPeek()" class="px-2.5 py-1 rounded-lg ${state.matchHostPeek ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300 border border-white/15'} text-[11px] font-black transition">
+                ${state.matchHostPeek ? '🙈 정답 숨김' : '🫣 빔프 정답보기'}
+              </button>
+              ${state.matchScoreHistory.length ? `<button onclick="window.__song1.undoScore()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-bold">↩️</button>` : ''}
+              <button onclick="window.__song1.resetScores()" class="px-2 py-1 rounded-lg bg-sideB/20 border border-sideB/40 text-sideB text-[11px] font-black">🔄</button>
+            </div>
+          </div>
+
+          ${state.matchHostPeek ? `
+            <div class="shrink-0 rounded-xl bg-amber-500/15 border border-gold/50 px-3 py-1.5">
+              <div class="text-[10px] font-black text-amber-300">🔑 [방장 정답 확인 · 빔프 노출 주의!]</div>
+              <div class="text-xs sm:text-sm font-black text-white truncate">${peekLabel}</div>
+            </div>
+          ` : `
+            <div class="shrink-0 rounded-xl bg-slate-900/90 border border-white/10 px-3 py-1.5 flex items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-slate-400 truncate">🛡️ 빔프 정답 숨김 중 (👑 방장 폰 리모컨에서 확인!)</div>
+              <button onclick="window.__song1.openBuzzerQr('remote')" class="px-2 py-0.5 rounded-lg bg-gold/20 border border-gold/50 text-gold text-[10px] font-black shrink-0">👑 리모컨</button>
+            </div>
+          `}
+
+          ${state.buzzerStatus === 'locked' && state.buzzerWinnerId ? `
+            <div class="shrink-0 animate-pop rounded-2xl bg-gradient-to-r from-sideA/30 via-amber-500/20 to-gold/30 border-2 border-gold glow-gold p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-base sm:text-lg font-black text-white truncate">🔔 <span class="text-gold">${escapeHtml(state.buzzerWinnerName)}</span>님 부저 선점!</div>
+                <span class="px-2 py-0.5 rounded-full bg-gold text-bgDark text-[10px] font-black shrink-0">정답 발언 중</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="window.__song1.awardPoint('${state.buzzerWinnerId}')" class="py-2.5 rounded-xl bg-emerald hover:brightness-110 text-bgDark font-black text-xs sm:text-sm shadow-lg transition">🎉 정답! (+1)</button>
+                <button onclick="window.__song1.markWrong()" class="py-2.5 rounded-xl bg-sideA hover:brightness-110 text-white font-black text-xs sm:text-sm shadow-lg transition">❌ 땡! (10초 잠금)</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${state.matchFinished ? `
+            <div class="shrink-0 animate-pop rounded-2xl bg-emerald/15 border-2 border-emerald p-3 space-y-2 text-center">
+              <div class="text-base sm:text-lg font-black text-gold">🏆 최종 우승: ${escapeHtml(sorted[0]?.name || '')} (${sorted[0]?.score || 0}점)!</div>
+              <div class="flex flex-wrap justify-center gap-1.5">
+                ${sorted.map((c, i) => `<span class="px-2.5 py-0.5 rounded-full bg-slate-900 border border-white/15 text-[11px] font-black text-white">${i + 1}위 ${escapeHtml(c.name)} (${c.score}점)</span>`).join('')}
+              </div>
+              ${tiedGroups.length > 0 ? `
+                <div class="pt-1 flex flex-wrap justify-center gap-1.5">
+                  ${tiedGroups.map((g, gi) => `
+                    <button onclick="window.__song1.startSuddenDeath(${gi})" class="px-3 py-1.5 rounded-xl bg-sideA text-white text-[11px] font-black">⚔️ 동점자(${g.members.map((m) => m.name).join('·')}) 서든데스!</button>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <div class="flex-1 min-h-0 overflow-y-auto pr-0.5">
+            <div class="grid ${cols} gap-2">
+              ${state.matchContestants.map((c) => {
+                const isWinnerLocked = state.buzzerStatus === 'locked' && state.buzzerWinnerId === c.id;
+                const pct = Math.min(100, Math.round((c.score / Math.max(1, state.matchTargetScore)) * 100));
+                return `
+                  <div class="rounded-2xl ${compactGrid ? 'p-2' : 'p-2.5'} bg-slate-900/90 border-2 transition ${isWinnerLocked ? 'border-gold glow-gold' : 'border-white/10'} flex flex-col justify-between gap-1.5">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-xs sm:text-sm font-black text-white truncate"><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${c.color}"></span>${escapeHtml(c.name)}</span>
+                      <span class="text-sm sm:text-base font-black text-gold tabular-nums">${c.score}<span class="text-[10px] text-slate-400">/${state.matchTargetScore}</span></span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${c.color}"></div>
+                    </div>
+                    <button onclick="window.__song1.awardPoint('${c.id}')" class="w-full py-1.5 rounded-xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-[11px] shadow transition">
+                      🎉 정답! (+1)
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSongQuizView() {
+      const cur = getCurrentSong();
+      const remPool = getRemainingSongPoolCount();
+      const unplayedCount = Math.max(0, state.songs.length - state.playedSongIds.length);
+      const peekLabel = cur ? `${escapeHtml(cur.artist)} - ${escapeHtml(cur.title)} (${cur.year})` : '곡 없음';
+      const totalDur = getSongTotalDuration(cur);
+      const hasOffset = state.songSegmentOffset !== null;
+      const segPct = hasOffset ? Math.min(96, Math.max(2, Math.round((state.songSegmentOffset / totalDur) * 100))) : 0;
+
+      const statusText = state.songBuffering
+        ? `⏳ 풀버전 원곡 ${state.songPlayingLabel} 구간 불러오는 중...`
+        : (state.songIsPlaying
+            ? `🎵 ${state.songPlayingLabel} 재생 중!! (${hasOffset ? `${formatMinSec(state.songSegmentOffset)} 지점` : '원곡 재생'})`
+            : (hasOffset
+                ? `🎯 현재 랜덤 구간 #${state.songSegmentCount} · ${formatMinSec(state.songSegmentOffset)} / ${formatMinSec(totalDur)} 지점`
+                : `🎵 아래 1초 / 2초 / 3초 버튼을 눌러 전체 원곡에서 랜덤 구간을 들려주세요!`));
+
+      return `
+        <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1720px] mx-auto overflow-hidden">
+          <!-- 상단 게임 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-sideA/45 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-lg bg-sideA/20 border border-sideA/60 text-pink-200 text-[11px] font-black">GAME #1</span>
+              <h1 class="text-base sm:text-lg font-black text-white">🎵 2010년대 노래 1~3초 듣고 맞히기</h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold text-[11px] font-black">문제 ${state.matchQuestionCount} / ${state.matchMaxQuestions} · 목표 ${state.matchTargetScore}점</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-sideB/15 border border-sideB/40 text-sideB text-[11px] font-black">풀버전 ${state.songs.length}곡 (미출제 ${unplayedCount})</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__song1.openBuzzerQr('buzzer')" class="px-3 py-1.5 rounded-xl bg-sideA/25 hover:bg-sideA/40 border border-sideA text-pink-100 text-xs font-black transition">🔔 폰 부저 · 리모컨 QR</button>
+              <button onclick="window.__song1.openContestants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/30 border border-emerald/50 text-emerald text-xs font-black transition">👥 대결 참가자 (${state.matchContestants.length}명)</button>
+              <button onclick="window.__song1.loadNew30Songs()" ${state.isLoadingSongPreset ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-sideA to-gold text-bgDark text-xs font-black hover:brightness-110 transition ${unplayedCount <= 1 ? 'animate-bounce' : ''}">
+                ${state.isLoadingSongPreset ? '⏳ 로딩...' : `🔄 새로운 30곡 (남은 ${remPool}곡)`}
+              </button>
+              <button onclick="window.__song1.triggerMp3Upload()" class="px-3 py-1.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/35 border border-purple-400/50 text-purple-200 text-xs font-black transition">📁 MP3 업로드</button>
+              <button onclick="window.__song1.openSongList()" class="px-3 py-1.5 rounded-xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB text-xs font-black transition">📜 곡 목록 (${state.songs.length})</button>
+            </div>
+          </div>
+
+          <!-- 와이드 2단 본문 -->
+          <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+            <div class="lg:col-span-7 h-full min-h-0 neon-card rounded-3xl p-4 sm:p-6 border border-white/15 flex flex-col justify-between gap-3.5 overflow-hidden">
+              <div class="shrink-0 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-3 py-1 rounded-full bg-sideA/20 text-pink-200 text-xs font-black">🎧 2010~2019 FULL-TRACK RANDOM</span>
+                  <span class="px-3 py-1 rounded-full bg-gold/20 text-gold text-xs font-black">❓ TRACK ${state.matchQuestionCount} / ${state.matchMaxQuestions}</span>
+                </div>
+                <button onclick="window.__song1.nextRandomSong()" class="px-5 py-2 rounded-xl bg-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-xs sm:text-sm shadow-lg transition">
+                  ⏭️ 다음 랜덤 곡 출제 →
+                </button>
+              </div>
+
+              <!-- 중앙 풀버전 랜덤 구간 플레이어 -->
+              <div class="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 bg-slate-950/85 rounded-3xl border border-sideA/25 p-5">
+                <div class="flex items-end justify-center gap-2 h-20">
+                  ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `
+                    <div class="w-3 sm:w-4 rounded-full bg-gradient-to-t from-sideA via-gold to-sideB ${state.songIsPlaying && !state.songBuffering ? 'eq-bar' : ''}"
+                      style="height:${state.songIsPlaying && !state.songBuffering ? (42 + (i % 4) * 12) : 16}px; animation-delay:${i * 0.07}s;"></div>
+                  `).join('')}
+                </div>
+
+                <div class="text-center space-y-1 max-w-xl">
+                  <div class="text-lg sm:text-xl font-black ${state.songIsPlaying ? 'text-sideA animate-pulse' : 'text-white'} break-keep">
+                    ${statusText}
+                  </div>
+                  <div class="text-[11px] sm:text-xs text-slate-400">
+                    3~5분 원곡 <b class="text-gold">전체 구간(초반·중반·후반)</b>에서 랜덤 추출! · <b class="text-purple-300">[🔀 다른 구간으로 변경]</b>으로 새 위치 점프!
+                  </div>
+                </div>
+
+                <!-- 전체 원곡 타임라인 위치 표시바 (스포일러 없이 전체 곡 중 어디 구간인지 시각 확인!) -->
+                <div class="w-full max-w-lg space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px] font-black text-slate-400">
+                    <span>0:00</span>
+                    <span class="text-purple-300">
+                      ${hasOffset ? `📍 전체 ${formatMinSec(totalDur)} 중 ${formatMinSec(state.songSegmentOffset)} 지점 (${state.songSelectedSec}초 선택됨)` : `전체 원곡 길이: 약 ${formatMinSec(totalDur)} (재생 시 랜덤 위치 배정)`}
+                    </span>
+                    <span>${formatMinSec(totalDur)}</span>
+                  </div>
+                  <div class="relative w-full h-3 rounded-full bg-slate-900 border border-white/15 overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-r from-sideA/20 via-gold/20 to-sideB/20"></div>
+                    ${hasOffset ? `
+                      <div class="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-sideA via-gold to-sideB shadow-lg transition-all duration-300" style="left:${segPct}%; width:max(14px, 4%);"></div>
+                    ` : ''}
+                  </div>
+                </div>
+
+                <!-- 1초 / 2초 / 3초 듣기 + 다른 구간으로 변경 버튼 -->
+                <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  <button onclick="window.__song1.playSec(1)" class="px-6 py-3.5 rounded-2xl bg-sideA hover:brightness-110 active:scale-95 text-white font-black text-base shadow-xl ${state.songSelectedSec === 1 ? 'ring-2 ring-white glow-a' : 'opacity-90'} transition">
+                    ⚡ 1초 듣기
+                  </button>
+                  <button onclick="window.__song1.playSec(2)" class="px-6 py-3.5 rounded-2xl bg-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-base shadow-xl ${state.songSelectedSec === 2 ? 'ring-2 ring-white glow-gold' : 'opacity-90'} transition">
+                    ⚡ 2초 듣기
+                  </button>
+                  <button onclick="window.__song1.playSec(3)" class="px-6 py-3.5 rounded-2xl bg-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-base shadow-xl ${state.songSelectedSec === 3 ? 'ring-2 ring-white glow-b' : 'opacity-90'} transition">
+                    ⚡ 3초 듣기
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <button onclick="window.__song1.changeSegment()" class="px-6 py-3 rounded-2xl bg-purple-500/30 hover:bg-purple-500/45 active:scale-95 border-2 border-purple-400 text-purple-100 font-black text-sm shadow-lg transition">
+                    🔀 다른 구간으로 변경 (${state.songSelectedSec}초)
+                  </button>
+                  <button onclick="window.__song1.playHighlight()" class="px-5 py-3 rounded-2xl bg-emerald/20 hover:bg-emerald/35 border border-emerald/60 text-emerald font-black text-xs sm:text-sm transition">
+                    🔥 하이라이트 (15초)
+                  </button>
+                  <button onclick="window.__song1.stopAudio()" class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-black text-xs sm:text-sm transition">
+                    ⏹ 정지
+                  </button>
+                </div>
+              </div>
+
+              <!-- 정답 표시 바 -->
+              <div class="shrink-0 space-y-2">
+                <div class="rounded-2xl bg-slate-950/90 border ${state.songAnswerRevealed ? 'border-gold/70' : 'border-white/10'} px-4 py-3 text-center">
+                  ${state.songAnswerRevealed && cur ? `
+                    <div class="text-2xl sm:text-3xl font-black text-gold break-keep">${escapeHtml(cur.artist)} - ${escapeHtml(cur.title)}</div>
+                    <div class="text-xs font-bold text-pink-300 mt-0.5">${escapeHtml(cur.year)}년 발매 · 2010년대 히트곡</div>
+                  ` : `
+                    <div class="text-base sm:text-lg font-black text-gold">이 노래의 가수와 제목은?</div>
+                  `}
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <button onclick="window.__song1.revealAnswer()" class="px-6 py-2.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/60 text-gold font-black text-xs transition">
+                    👀 전체 정답 공개
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 h-full min-h-0">
+              ${renderHostScoreboardPanel(peekLabel)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 스마트폰 부저 & 👑 방장 비밀 리모컨 화면 (?mode=buzzer)
+    function renderPhoneBuzzerView() {
+      const contestants = state.phoneContestants || [];
+      const me = contestants.find((c) => c.id === state.phoneMyId);
+      const cdRem = Math.max(0, Math.ceil((state.phoneCooldownUntil - Date.now()) / 1000));
+      const isWinnerMe = state.buzzerStatus === 'locked' && state.buzzerWinnerId === state.phoneMyId;
+      const isLockedOther = state.buzzerStatus === 'locked' && state.buzzerWinnerId && state.buzzerWinnerId !== state.phoneMyId;
+      const isAllowed = !state.phoneAllowedIds.length || state.phoneAllowedIds.includes(state.phoneMyId);
+      const isHostRemote = !!state.hostRemoteOpen;
+
+      if (!isHostRemote && !me && contestants.length > 0 && !state.phoneMyName) {
+        return `
+          <div class="h-full flex flex-col justify-center p-5 max-w-md w-full mx-auto gap-5 overflow-y-auto">
+            <div class="text-center space-y-1.5">
+              <span class="inline-block px-3.5 py-1 rounded-full bg-sideA/20 border border-sideA text-pink-200 text-xs font-black">🎵 노래 맞히기 부저 · CODE ${escapeHtml(state.buzzerCode)}</span>
+              <h1 class="text-2xl font-black text-white">본인 이름을 선택하세요!</h1>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${contestants.map((c) => `
+                <button onclick="window.__song1.phoneSelectSelf('${c.id}')" class="p-4 rounded-2xl bg-slate-900/90 border-2 border-white/15 hover:border-gold text-base font-black text-white active:scale-95 transition">
+                  ${escapeHtml(c.name)}
+                </button>
+              `).join('')}
+            </div>
+            <button onclick="window.__song1.toggleHostRemote()" class="w-full py-3 rounded-2xl bg-gold/20 border border-gold text-gold font-black text-xs">👑 방장이신가요? 비밀 정답 리모컨 열기</button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-y-auto">
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border ${isHostRemote ? 'border-gold glow-gold' : 'border-white/15'} flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] font-black ${isHostRemote ? 'text-gold' : 'text-pink-300'} truncate">
+                ${isHostRemote ? '👑 방장 비밀 리모컨' : '🎵 2010년대 노래 맞히기'} · CODE ${escapeHtml(state.buzzerCode)}
+              </div>
+              <div class="text-base font-black text-white truncate">${isHostRemote ? '풀버전 1~3초 맞히기' : `${escapeHtml(me?.name || state.phoneMyName || '참가자')} ${me ? `· ${me.score}점` : ''}`}</div>
+            </div>
+            <button onclick="window.__song1.toggleHostRemote()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black border transition ${isHostRemote ? 'bg-gold text-bgDark border-gold' : 'bg-gold/15 border-gold/50 text-gold'}">
+              ${isHostRemote ? '🔔 부저모드' : '👑 리모컨'}
+            </button>
+          </div>
+
+          ${isHostRemote ? `
+            <div class="flex-1 flex flex-col gap-3">
+              <div class="neon-card rounded-3xl p-4 border-2 border-gold glow-gold text-center space-y-1.5">
+                <div class="text-[11px] font-black text-gold">🔑 방장 전용 비밀 정답 (빔프엔 안 보임!)</div>
+                <div class="text-xl font-black text-white break-keep">${escapeHtml(state.phoneAnswerSummary || '곡 대기 중')}</div>
+              </div>
+
+              ${state.buzzerStatus === 'locked' && state.buzzerWinnerId ? `
+                <div class="animate-pop neon-card rounded-2xl p-3.5 border-2 border-sideA glow-a space-y-2.5">
+                  <div class="text-center text-base font-black text-gold">🔔 부저 선점: ${escapeHtml(state.buzzerWinnerName)}</div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="window.__song1.remoteCmd('correct', { cid: '${state.buzzerWinnerId}' })" class="py-3 rounded-xl bg-emerald text-bgDark font-black text-sm active:scale-95">🎉 정답 (+1)</button>
+                    <button onclick="window.__song1.remoteCmd('wrong')" class="py-3 rounded-xl bg-sideA text-white font-black text-sm active:scale-95">❌ 땡! (10초)</button>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="window.__song1.remoteCmd('play1')" class="py-2.5 rounded-xl bg-sideA/25 border border-sideA text-pink-100 font-black text-xs active:scale-95">⚡ 1초</button>
+                <button onclick="window.__song1.remoteCmd('play2')" class="py-2.5 rounded-xl bg-gold/25 border border-gold text-gold font-black text-xs active:scale-95">⚡ 2초</button>
+                <button onclick="window.__song1.remoteCmd('play3')" class="py-2.5 rounded-xl bg-sideB/25 border border-sideB text-sideB font-black text-xs active:scale-95">⚡ 3초</button>
+                <button onclick="window.__song1.remoteCmd('changeSeg')" class="col-span-2 py-2.5 rounded-xl bg-purple-500/30 border border-purple-400 text-purple-100 font-black text-xs active:scale-95">🔀 다른 랜덤 구간</button>
+                <button onclick="window.__song1.remoteCmd('reveal')" class="py-2.5 rounded-xl bg-gold/20 border border-gold/60 text-gold font-black text-xs active:scale-95">👀 정답 공개</button>
+              </div>
+
+              <div class="neon-card rounded-2xl p-3 border border-white/10 space-y-2">
+                <div class="text-[11px] font-black text-slate-300">참가자 직접 정답 (+1점)</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${contestants.map((c) => `
+                    <button onclick="window.__song1.remoteCmd('correct', { cid: '${c.id}' })" class="py-2 px-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-black text-white flex items-center justify-between active:scale-95">
+                      <span class="truncate">${escapeHtml(c.name)}</span>
+                      <span class="text-emerald shrink-0">${c.score}점 +1</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <button onclick="window.__song1.remoteCmd('next')" class="w-full py-3.5 rounded-2xl bg-emerald text-bgDark font-black text-sm shadow-lg active:scale-95">⏭️ 다음 랜덤 곡 출제</button>
+            </div>
+          ` : `
+            <div class="flex-1 flex flex-col items-center justify-center py-2">
+              ${!isAllowed ? `
+                <div class="text-center space-y-3 p-6 neon-card rounded-3xl border border-white/10">
+                  <div class="text-5xl">👀</div>
+                  <div class="text-xl font-black text-slate-300">서든데스 관전 중</div>
+                </div>
+              ` : (cdRem > 0 ? `
+                <div class="w-64 h-64 rounded-full bg-slate-900 border-8 border-sideA/60 flex flex-col items-center justify-center text-center shadow-2xl">
+                  <div class="text-xs font-black text-sideA">❌ 오답 쿨타임</div>
+                  <div class="text-6xl font-black text-white tabular-nums mt-1">${cdRem}초</div>
+                </div>
+              ` : (isWinnerMe ? `
+                <div class="animate-pop w-72 h-72 rounded-full bg-gradient-to-b from-gold to-amber-500 border-8 border-white glow-gold flex flex-col items-center justify-center text-center shadow-2xl">
+                  <div class="text-5xl">🔔🔥</div>
+                  <div class="text-3xl font-black text-bgDark mt-2">부저 선점!!</div>
+                  <div class="text-sm font-black text-bgDark/80 mt-1">지금 정답을 외치세요!</div>
+                </div>
+              ` : (isLockedOther ? `
+                <div class="w-64 h-64 rounded-full bg-slate-900/90 border-8 border-slate-700 flex flex-col items-center justify-center text-center opacity-80">
+                  <div class="text-4xl">🔒</div>
+                  <div class="text-lg font-black text-gold mt-2">${escapeHtml(state.buzzerWinnerName)}님 답변 중</div>
+                </div>
+              ` : `
+                <button onclick="window.__song1.pressBuzzer()" class="w-72 h-72 rounded-full bg-gradient-to-b from-sideA via-pink-600 to-rose-700 active:scale-90 border-8 border-white/90 glow-a flex flex-col items-center justify-center text-center shadow-2xl transition-transform">
+                  <span class="text-6xl drop-shadow">🔔</span>
+                  <span class="text-4xl font-black text-white tracking-tight mt-2">부저 누르기!</span>
+                  <span class="text-xs font-black text-pink-100 mt-1">가장 먼저 누르고 정답을 외치세요!</span>
+                </button>
+              `)))}
+            </div>
+            <div class="shrink-0 text-center text-[11px] text-slate-400 pb-2">틀려도 10초 뒤 다시 도전할 수 있어요!</div>
+          `}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. Modals (Contestants, Song List + YouTube URL Add, QR)
+    // =========================================================================
+    function renderContestantsModalBody() {
+      const body = document.getElementById('contestants-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-white/10 flex items-center justify-between">
+          <span class="text-xs font-black text-gold">🏆 승리 목표 점수 (기본 5점)</span>
+          <div class="flex gap-1.5">
+            ${[3, 5, 7, 10].map((n) => `
+              <button onclick="window.__song1.setTargetScore(${n})" class="px-3 py-1 rounded-xl text-xs font-black ${state.matchTargetScore === n ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${n}점</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <input id="new-contestant-name" maxlength="10" placeholder="추가할 참가자 이름 입력"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__song1.addContestant(); }"
+            class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-sideA" />
+          <button onclick="window.__song1.addContestant()" class="px-4 py-2.5 rounded-xl bg-sideA text-white font-black text-xs shrink-0">➕ 추가</button>
+        </div>
+        <div class="space-y-1.5">
+          ${state.matchContestants.map((c) => `
+            <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-xl border border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full" style="background:${c.color}"></span>
+                <span class="text-sm font-black text-white">${escapeHtml(c.name)}</span>
+                <span class="text-xs font-bold text-gold">${c.score}점</span>
+              </div>
+              <button onclick="window.__song1.removeContestant('${c.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderSongListModalBody() {
+      const body = document.getElementById('song-list-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-sideA/35 space-y-2.5">
+          <div class="text-xs font-black text-pink-200">➕ 유튜브 풀버전 링크로 2010년대 곡 직접 추가하기</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="add-yt-artist" placeholder="가수 (예: 샤이니)" class="px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-sideA" />
+            <input id="add-yt-title" placeholder="노래 제목 (예: View)" class="px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-sideA" />
+            <input id="add-yt-url" placeholder="유튜브 주소 또는 11자리 영상 ID" class="px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-sideA" />
+            <div class="flex gap-2">
+              <input id="add-yt-year" placeholder="연도 (예: 2015)" value="2015" class="w-24 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-sideA" />
+              <button onclick="window.__song1.addCustomYoutubeSong()" class="flex-1 px-4 py-2 rounded-xl bg-sideA text-white font-black text-xs">➕ 곡 추가</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-black text-slate-300">현재 풀버전 보관함 (${state.songs.length}곡 · 클릭 시 바로 출제)</div>
+          ${state.songs.map((s, idx) => `
+            <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl border ${s.id === state.currentSongId ? 'border-sideA' : 'border-white/10'}">
+              <button onclick="window.__song1.selectSongById('${s.id}')" class="flex-1 text-left min-w-0 truncate">
+                <span class="text-[11px] font-black text-gold mr-1">${idx + 1}.</span>
+                <span class="text-xs font-black text-white">${escapeHtml(s.artist)} - ${escapeHtml(s.title)}</span>
+                <span class="text-[10px] text-pink-300 ml-1">(${escapeHtml(s.year)} · ${formatMinSec(s.durSec || 210)})</span>
+              </button>
+              <button onclick="window.__song1.deleteSongById('${s.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white shrink-0">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openBuzzerQrModal(tab = 'buzzer') {
+      state.qrTab = tab === 'remote' ? 'remote' : 'buzzer';
+      const body = document.getElementById('buzzer-qr-body');
+      if (!body) return;
+      const base = (window.location.origin && window.location.origin !== 'null')
+        ? `${window.location.origin}${window.location.pathname}`
+        : window.location.href.split('?')[0];
+      const url = state.qrTab === 'remote'
+        ? `${base}?mode=buzzer&role=hostremote&room=${encodeURIComponent(state.buzzerCode)}`
+        : `${base}?mode=buzzer&room=${encodeURIComponent(state.buzzerCode)}`;
+
+      body.innerHTML = `
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
+          <button onclick="window.__song1.openBuzzerQr('buzzer')" class="py-2 rounded-xl text-xs font-black transition ${state.qrTab === 'buzzer' ? 'bg-sideA text-white' : 'text-slate-400 hover:text-white'}">🔔 참가자 폰 부저</button>
+          <button onclick="window.__song1.openBuzzerQr('remote')" class="py-2 rounded-xl text-xs font-black transition ${state.qrTab === 'remote' ? 'bg-gold text-bgDark' : 'text-slate-400 hover:text-white'}">👑 방장 비밀 리모컨</button>
+        </div>
+        <div class="text-xs text-slate-300 leading-relaxed">
+          ${state.qrTab === 'remote'
+            ? `<b class="text-gold">방장님 스마트폰</b>으로 스캔하면 빔프에 안 보이게 정답을 보며 1~3초 재생·다른 구간·정답·땡을 조작할 수 있습니다!`
+            : `이미 게임판에서 연결된 참가자 폰은 재스캔 없이 그대로 부저를 누를 수 있습니다!`}
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto">
+          <div id="buzzer-qr-canvas" class="w-[180px] h-[180px] flex items-center justify-center"></div>
+          <div class="text-[11px] font-black text-slate-700 mt-2">연동 코드: ${escapeHtml(state.buzzerCode)}</div>
+        </div>
+        <button onclick="window.__song1.copyUrl('${escapeHtml(url)}')" class="w-full py-2.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB font-black text-xs">🔗 링크 복사</button>
+      `;
+      openModal('buzzer-qr-modal');
+      setTimeout(() => {
+        const box = document.getElementById('buzzer-qr-canvas');
+        if (box && typeof QRCode !== 'undefined') {
+          box.innerHTML = '';
+          new QRCode(box, { text: url, width: 176, height: 176, colorDark: '#0b0e1d', colorLight: '#ffffff' });
+        }
+      }, 30);
+    }
+
+    function renderFull() {
+      const app = document.getElementById('app');
+      if (!app) return;
+      if (state.mode === 'buzzer') {
+        app.innerHTML = renderPhoneBuzzerView();
+        return;
+      }
+      app.innerHTML = `
+        ${renderHeader()}
+        <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full overflow-hidden">
+          ${renderSongQuizView()}
+        </main>
+      `;
+    }
+
+    // =========================================================================
+    // 12. Events, Global API & Init
+    // =========================================================================
+    function bindStaticEvents() {
+      const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+      bindClick('close-contestants-btn', () => closeModal('contestants-modal'));
+      bindClick('close-song-list-btn', () => closeModal('song-list-modal'));
+      bindClick('close-buzzer-qr-btn', () => closeModal('buzzer-qr-modal'));
+
+      const songInp = document.getElementById('song-upload-input');
+      if (songInp) {
+        songInp.onchange = (e) => {
+          handleUploadMp3Files(e.target.files);
+          e.target.value = '';
+        };
+      }
+      document.addEventListener('fullscreenchange', () => {
+        state.isFullscreen = !!document.fullscreenElement;
+        renderFull();
+      });
+    }
+
+    window.__song1 = {
+      backToBoard: goBackToBoard,
+      goOrigin: goBackOrigin,
+      resendPhones: async () => {
+        await syncBuzzerDocToFirestore();
+        await broadcastRoomBuzzerSignal(true);
+        sfx.pop();
+        showToast('📡 참가자 스마트폰 부저 연결 신호를 다시 보냈습니다!', 'success');
+      },
+      toggleFullscreen: async () => {
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (_) {}
+      },
+      toggleHostPeek: () => { state.matchHostPeek = !state.matchHostPeek; sfx.pop(); renderFull(); },
+
+      // Song Controls
+      playSec: (sec) => playSongClip(sec, false, false),
+      changeSegment: () => changeRandomSegmentAndPlay(),
+      playHighlight: () => playSongClip(15, true, false),
+      stopAudio: () => { stopSongAudio(); renderFull(); },
+      revealAnswer: () => {
+        stopSongAudio();
+        state.songAnswerRevealed = true;
+        sfx.reveal();
+        renderFull();
+      },
+      nextRandomSong: pickNextRandomSong,
+      loadNew30Songs: () => loadCurated2010sPreset(true),
+      triggerMp3Upload: () => document.getElementById('song-upload-input')?.click(),
+      openSongList: () => { renderSongListModalBody(); openModal('song-list-modal'); },
+      selectSongById: (id) => {
+        stopSongAudio();
+        state.currentSongId = id;
+        state.songAnswerRevealed = false;
+        state.songSegmentOffset = null;
+        state.songSegmentCount = 1;
+        state.ytTriedBackupForId = '';
+        const cur = getCurrentSong();
+        if (cur) {
+          state.songTotalDurSec = cur.durSec || 210;
+          cueSongInHiddenYoutube(cur);
+        }
+        resetBuzzerForNewQuestion(true);
+        closeModal('song-list-modal');
+        renderFull();
+      },
+      deleteSongById: async (id) => {
+        await idbDelete('songs', id);
+        state.songs = state.songs.filter((s) => s.id !== id);
+        if (state.currentSongId === id) {
+          stopSongAudio();
+          state.currentSongId = state.songs[0]?.id || null;
+          state.songSegmentOffset = null;
+          cueSongInHiddenYoutube(getCurrentSong());
+        }
+        renderSongListModalBody();
+        renderFull();
+      },
+      addCustomYoutubeSong: async () => {
+        const artist = (document.getElementById('add-yt-artist')?.value || '').trim();
+        const title = (document.getElementById('add-yt-title')?.value || '').trim();
+        const ytId = extractYoutubeId(document.getElementById('add-yt-url')?.value || '');
+        const year = (document.getElementById('add-yt-year')?.value || '').trim() || '2010s';
+        if (!artist || !title || !ytId) {
+          showToast('가수, 제목, 올바른 유튜브 링크(또는 ID)를 모두 입력해 주세요!', 'warn');
+          return;
+        }
+        const docItem = {
+          id: `custom_yt_song_${Date.now()}`,
+          isPreset: false,
+          year,
+          artist,
+          title,
+          ytId,
+          ytBackup: '',
+          durSec: 210,
+          createdAt: Date.now(),
+        };
+        await idbPut('songs', docItem);
+        state.songs.unshift(docItem);
+        stopSongAudio();
+        state.currentSongId = docItem.id;
+        state.songAnswerRevealed = false;
+        state.songSegmentOffset = null;
+        state.songSegmentCount = 1;
+        cueSongInHiddenYoutube(docItem);
+        sfx.reveal();
+        renderSongListModalBody();
+        renderFull();
+        showToast(`🎵 [${artist} - ${title}] 풀버전 곡이 추가되었습니다!`, 'success');
+      },
+
+      // Contestants & Scoreboard
+      openContestants: () => { renderContestantsModalBody(); openModal('contestants-modal'); },
+      setTargetScore: (n) => { state.matchTargetScore = n; syncBuzzerDocToFirestore(); renderContestantsModalBody(); renderFull(); },
+      addContestant: () => {
+        const inp = document.getElementById('new-contestant-name');
+        const name = (inp?.value || '').trim();
+        if (!name) return;
+        state.matchContestants.push({
+          id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name,
+          score: 0,
+          color: CONTESTANT_COLORS[state.matchContestants.length % CONTESTANT_COLORS.length],
+        });
+        if (inp) inp.value = '';
+        syncBuzzerDocToFirestore();
+        renderContestantsModalBody();
+        renderFull();
+      },
+      removeContestant: (id) => {
+        if (state.matchContestants.length <= 1) { showToast('최소 1명 이상 필요합니다!', 'warn'); return; }
+        state.matchContestants = state.matchContestants.filter((c) => c.id !== id);
+        syncBuzzerDocToFirestore();
+        renderContestantsModalBody();
+        renderFull();
+      },
+      awardPoint: awardPointToContestant,
+      markWrong: markBuzzerWrong,
+      undoScore: undoLastScore,
+      resetScores: resetMatchScores,
+      startSuddenDeath: (groupIdx) => {
+        const { tiedGroups } = getMatchRankingSummary();
+        const grp = tiedGroups[groupIdx];
+        if (!grp) return;
+        state.matchFinished = false;
+        state.matchSuddenDeathIds = grp.members.map((m) => m.id);
+        resetBuzzerForNewQuestion(true);
+        sfx.reveal();
+        renderFull();
+        showToast(`⚔️ ${grp.members.map((m) => m.name).join(' vs ')} 서든데스 연장전 시작!`, 'warn');
+      },
+
+      // QR & Phone Buzzer / Remote
+      openBuzzerQr: openBuzzerQrModal,
+      copyUrl: copyTextFallback,
+      phoneSelectSelf: (id) => {
+        const c = state.phoneContestants.find((x) => x.id === id);
+        state.phoneMyId = id;
+        state.phoneMyName = c?.name || '';
+        reportPhonePresence();
+        sfx.pop();
+        renderFull();
+      },
+      toggleHostRemote: () => {
+        state.hostRemoteOpen = !state.hostRemoteOpen;
+        reportPhonePresence();
+        sfx.pop();
+        renderFull();
+      },
+      remoteCmd: (cmd, extra = {}) => sendHostRemoteCommand(cmd, extra),
+      pressBuzzer: pressPhoneBuzzer,
+    };
+
+    async function loadRoomPlayersAsContestants(roomCode) {
+      if (connectionMode !== 'live' || !db || !roomCode) return;
+      try {
+        const qs = await getDocs(collection(db, 'rooms', roomCode, 'players'));
+        const list = [];
+        qs.forEach((d) => {
+          const data = d.data();
+          list.push({ id: d.id, name: data.name || '참가자', joinedAt: Number(data.joinedAt || 0) });
+        });
+        list.sort((a, b) => a.joinedAt - b.joinedAt);
+        if (list.length >= 1) {
+          state.matchContestants = list.slice(0, 10).map((p, i) => ({
+            id: p.id,
+            name: p.name,
+            score: 0,
+            color: CONTESTANT_COLORS[i % CONTESTANT_COLORS.length],
+          }));
+        }
+      } catch (_) {}
+    }
+
+    async function init() {
+      bindStaticEvents();
+      const params = new URLSearchParams(window.location.search);
+      const qMode = (params.get('mode') || '').trim().toLowerCase();
+      const qRole = (params.get('role') || '').trim().toLowerCase();
+      const qRoom = (params.get('room') || '').trim().toUpperCase();
+      const qFrom = (params.get('from') || '').trim().toLowerCase();
+      const qPid = (params.get('pid') || '').trim();
+      const qName = (params.get('name') || '').trim();
+      const qContestants = (params.get('contestants') || '').trim();
+
+      state.fromSource = qFrom;
+
+      if (qMode === 'buzzer') {
+        state.mode = 'buzzer';
+        state.buzzerCode = qRoom || safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+        state.phonePid = qPid;
+        state.phoneMyName = qName;
+        if (qRole === 'hostremote') state.hostRemoteOpen = true;
+        attachPhoneBuzzerListener();
+        renderFull();
+        return;
+      }
+
+      initYoutubeIframeApi();
+
+      const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+      state.roomCode = qRoom || fallbackRoom;
+      state.buzzerCode = state.roomCode || genShortCode();
+
+      if (qContestants) {
+        const parsed = qContestants.split(',').map((s) => s.trim()).filter(Boolean).map((entry, i) => {
+          const parts = entry.split('|');
+          return {
+            id: parts.length >= 2 ? parts[0] : `tie_${i}`,
+            name: parts.length >= 2 ? parts.slice(1).join('|') : parts[0],
+            score: 0,
+            color: CONTESTANT_COLORS[i % CONTESTANT_COLORS.length],
+          };
+        });
+        if (parsed.length >= 1) state.matchContestants = parsed;
+      } else if (state.roomCode) {
+        await loadRoomPlayersAsContestants(state.roomCode);
+      }
+
+      renderFull();
+      await syncBuzzerDocToFirestore();
+      await broadcastRoomBuzzerSignal(true);
+      attachHostBuzzerListener();
+
+      try {
+        state.songs = await idbGetAll('songs');
+        if (state.songs.length === 0) {
+          await loadCurated2010sPreset(false);
+        } else {
+          state.currentSongId = state.songs[0].id;
+          state.songTotalDurSec = state.songs[0].durSec || 210;
+          cueSongInHiddenYoutube(state.songs[0]);
+        }
+        await syncBuzzerDocToFirestore();
+      } catch (err) {
+        console.warn('곡 보관함 로드 오류:', err);
+      }
+      renderFull();
+    }
+
+    if (document.readyState === 'complete') init();
+    else window.addEventListener('load', () => init());
   </script>
 </body>
 </html>
