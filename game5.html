@@ -3109,10 +3109,7 @@
                       </div>
                       <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
                         ${isSong ? `
-                          <button type="button" onclick="window.__g5.launchCustomTiebreak('song')"
-                            class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
-                            🎵 노래 1~2초 맞히기 바로 시작! (폰 부저 자동 연결) ↗
-                          </button>
+                          <button type="button" onclick="window.open('custom1.html?room=${encodeURIComponent(state.roomCode)}&from=game5&contestants=${encodeURIComponent(grp.members.map(m=>m.id+'|'+m.name).join(','))}', '_blank')" class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">🎵 노래 1~3초 맞히기 바로 시작! (폰 부저 자동 연결) ↗</button>
                         ` : (isIdol ? `
                           <button type="button" onclick="window.__g5.launchCustomTiebreak('idol')"
                             class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideB via-cyan-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-b transition">
