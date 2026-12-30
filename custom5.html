@@ -411,24 +411,33 @@
       phoneData: null,
       phoneLocalTaps: 0,
       phoneLastSyncedTaps: 0,
+      phoneAckedTaps: 0,
       phoneSyncedMatchRunId: '',
       phoneFlushTimer: null,
+      phoneSawOwnSession: false,
+      phoneHeartbeatTimer: null,
+      phoneUiSig: '',
     };
 
     // =========================================================================
     // 4. Web Audio SFX & Confetti Engine
     // =========================================================================
     let audioCtx = null;
+
     function getAudioCtx() {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (_) {}
       return audioCtx;
     }
 
-    function playTone(freq, dur = 0.1, type = 'sine', gainVal = 0.12, delay = 0) {
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
       try {
         const ctx = getAudioCtx();
         if (!ctx) return;
@@ -447,25 +456,18 @@
 
     const sfx = {
       pop: () => playTone(560, 0.08, 'triangle', 0.11),
-      tap: () => playTone(720 + Math.random() * 140, 0.035, 'triangle', 0.07),
-      count: () => playTone(440, 0.15, 'square', 0.11),
-      go: () => {
-        playTone(660, 0.1, 'sawtooth', 0.14, 0);
-        playTone(880, 0.28, 'sawtooth', 0.16, 0.09);
-      },
-      // 가랑이 찢어짐 코믹 효과음!
+      countdown: () => playTone(660, 0.12, 'triangle', 0.12),
+      go: () => { playTone(523, 0.08, 'triangle', 0.13, 0); playTone(880, 0.22, 'triangle', 0.15, 0.06); },
+      tap: () => playTone(380 + Math.random() * 140, 0.04, 'triangle', 0.06),
       rip: () => {
-        playTone(620, 0.07, 'sawtooth', 0.16, 0);
-        playTone(460, 0.09, 'sawtooth', 0.16, 0.06);
-        playTone(280, 0.14, 'sawtooth', 0.18, 0.13);
-        playTone(150, 0.22, 'square', 0.15, 0.22);
+        playTone(620, 0.08, 'sawtooth', 0.14, 0);
+        playTone(280, 0.18, 'sawtooth', 0.15, 0.06);
+        playTone(120, 0.26, 'square', 0.14, 0.14);
       },
-      // 다리 쪼그라듦 코믹 효과음!
       shrink: () => {
-        playTone(540, 0.09, 'triangle', 0.14, 0);
-        playTone(420, 0.09, 'triangle', 0.14, 0.08);
-        playTone(300, 0.12, 'triangle', 0.14, 0.16);
-        playTone(190, 0.22, 'sine', 0.15, 0.25);
+        playTone(540, 0.09, 'sine', 0.13, 0);
+        playTone(340, 0.1, 'sine', 0.13, 0.08);
+        playTone(180, 0.18, 'triangle', 0.14, 0.16);
       },
       fanfare: () => {
         [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08));
@@ -474,20 +476,21 @@
 
     let confettiPieces = [];
     let confettiRaf = null;
-    function launchConfetti(count = 110) {
+
+    function launchConfetti(count = 100) {
       const canvas = document.getElementById('confetti-canvas');
       if (!canvas) return;
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      const colors = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#ffffff'];
+      const colors = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#ffffff', '#a855f7'];
       for (let i = 0; i < count; i++) {
         confettiPieces.push({
           x: Math.random() * canvas.width,
-          y: -20 - Math.random() * 120,
+          y: -20 - Math.random() * 140,
           w: 7 + Math.random() * 7,
           h: 10 + Math.random() * 8,
-          vx: (Math.random() - 0.5) * 6.5,
-          vy: 3.2 + Math.random() * 5,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
           rot: Math.random() * 360,
           vrot: (Math.random() - 0.5) * 14,
           color: colors[i % colors.length],
@@ -519,7 +522,7 @@
     }
 
     // =========================================================================
-    // 5. Common Helpers
+    // 5. General Helpers (XSS Escape, Toast, Clipboard, Modal, Active Phones)
     // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
@@ -566,288 +569,101 @@
       }, 2800);
     }
 
-    function copyTextFallback(text, msg = '클립보드에 복사되었습니다!') {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
+    // iFrame 환경에서도 안전하게 동작하는 클립보드 복사 헬퍼
+    function copyTextFallback(text, customMsg = '클립보드에 복사되었습니다!') {
       try {
-        document.execCommand('copy');
-        showToast(msg, 'success');
-      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = String(text ?? '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (ok) {
+          showToast(customMsg, 'success');
+        } else {
+          showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.', 'error');
+        }
+      } catch (err) {
+        console.warn('복사 오류:', err);
         showToast('복사에 실패했습니다.', 'error');
       }
-      ta.remove();
     }
+    window.copyTextFallback = copyTextFallback;
 
     function openModal(id) {
       const el = document.getElementById(id);
-      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+      if (el) {
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
     }
 
     function closeModal(id) {
       const el = document.getElementById(id);
-      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+      if (el) {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    }
+
+    function getActiveConnectedPhonesList() {
+      const now = Date.now();
+      return Object.values(state.connectedPhones || {}).filter(
+        (p) => p && now - Number(p.at || 0) < 180000
+      );
+    }
+
+    // =========================================================================
+    // 6. Bracket (2-Player / 4-Player Tournament), Role Order & Scene Helpers
+    // =========================================================================
+    function isValidPlayerCount() {
+      return state.contestants.length === 2 || state.contestants.length === 4;
     }
 
     function getCurrentMatch() {
       return state.matches[state.currentMatchIdx] || null;
     }
 
-    function getActiveConnectedPhonesList() {
-      const now = Date.now();
-      return Object.values(state.connectedPhones || {}).filter((p) => p && now - Number(p.at || 0) < 180000);
-    }
-
-    function isValidPlayerCount() {
-      return state.contestants.length === 2 || state.contestants.length === 4;
-    }
-
-    // 두 선수를 이름(가나다)순으로 정렬하여 앞선 사람이 왼쪽(공격), 뒤인 사람이 오른쪽(수비)이 되도록 세팅!
-    function sortPairByNameOrder(a, b) {
-      if (!a || !b) return [a, b];
-      return a.name.localeCompare(b.name, 'ko') <= 0 ? [a, b] : [b, a];
-    }
-
-    // =========================================================================
-    // 6. Tournament Bracket Builder (동전 던지기 제거 · 이름순 자동 공·수 배정!)
-    // =========================================================================
     function clearMatchTimers() {
-      if (state.battleRafId) { cancelAnimationFrame(state.battleRafId); state.battleRafId = null; }
-      if (state.countdownTimer) { clearInterval(state.countdownTimer); state.countdownTimer = null; }
+      if (state.countdownTimer) {
+        clearInterval(state.countdownTimer);
+        state.countdownTimer = null;
+      }
+      if (state.battleRafId) {
+        cancelAnimationFrame(state.battleRafId);
+        state.battleRafId = null;
+      }
     }
 
-    function applyNameOrderRolesToCurrentMatch() {
-      const m = getCurrentMatch();
+    // 동전 던지기 없이 가나다(이름)순으로 왼쪽=공격(벌리기), 오른쪽=수비(버티기) 자동 배정
+    function assignRolesByNameOrder(m) {
       if (!m || !m.p1 || !m.p2) return;
-      const [first, second] = sortPairByNameOrder(m.p1, m.p2);
-      m.p1 = first;  // 이름순 앞선 사람 = 왼쪽 = 공격(벌리기)
-      m.p2 = second; // 이름순 뒤인 사람 = 오른쪽 = 수비(버티기)
+      const cmp = String(m.p1.name || '').localeCompare(String(m.p2.name || ''), 'ko');
+      if (cmp > 0) {
+        const tmp = m.p1;
+        m.p1 = m.p2;
+        m.p2 = tmp;
+      }
       state.attackerSide = 'left';
       state.defenderSide = 'right';
-      state.roleBannerText = `이름순 자동 배정 · ⚔️ 공격(벌리기): ${m.p1.name}  vs  🛡️ 수비(버티기): ${m.p2.name}`;
-    }
-
-    function resetCurrentMatchState(newPhase = 'pose_ready') {
-      clearMatchTimers();
-      state.phase = newPhase;
-      state.countdownVal = 3;
-      state.battleStartAt = 0;
-      state.battleEndAt = 0;
-      state.battleRemainingMs = state.timeLimitSec * 1000;
-      state.tapsLeft = 0;
-      state.tapsRight = 0;
-      state.localTapsLeft = 0;
-      state.localTapsRight = 0;
-      state.remoteTapsLeft = 0;
-      state.remoteTapsRight = 0;
-      state.gauge = 50;
-      state.matchWinnerSide = '';
-      state.matchWinReason = '';
-      state.currentDisplayedArtKey = 'ready';
-      state.matchRunId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      if (newPhase === 'pose_ready') {
-        applyNameOrderRolesToCurrentMatch();
-      }
-    }
-
-    function rebuildBracket(shouldShuffle = false) {
-      clearMatchTimers();
-      state.finalRankings = [];
-      state.currentMatchIdx = 0;
-
-      if (!isValidPlayerCount()) {
-        state.matches = [];
-        resetCurrentMatchState('invalid');
-        syncSessionToFirestore();
-        renderFull();
-        return;
-      }
-
-      const list = shouldShuffle ? shuffleArray(state.contestants) : [...state.contestants];
-      if (shouldShuffle) state.contestants = list;
-
-      if (list.length === 2) {
-        const [p1, p2] = sortPairByNameOrder(list[0], list[1]);
-        state.matches = [
-          {
-            id: 'm0',
-            label: '🏆 1:1 단판 결승전',
-            shortLabel: '결승',
-            p1, p2,
-            winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0,
-          },
-        ];
-      } else if (list.length === 4) {
-        const [a1, a2] = sortPairByNameOrder(list[0], list[1]);
-        const [b1, b2] = sortPairByNameOrder(list[2], list[3]);
-        state.matches = [
-          { id: 'm0', label: '🔥 준결승 1경기 (4강 A조)', shortLabel: '4강 1경기', p1: a1, p2: a2, winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0 },
-          { id: 'm1', label: '🔥 준결승 2경기 (4강 B조)', shortLabel: '4강 2경기', p1: b1, p2: b2, winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0 },
-          { id: 'm2', label: '🥉 3·4위 결정전', shortLabel: '3·4위전', p1: null, p2: null, winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0 },
-          { id: 'm3', label: '🏆 대망의 결승전 (1·2위전)', shortLabel: '결승전', p1: null, p2: null, winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0 },
-        ];
-      }
-
-      resetCurrentMatchState('pose_ready');
-      attachHostTapListeners();
-      syncSessionToFirestore();
-      renderFull();
-    }
-
-    function advanceToNextMatch() {
-      if (state.matches.length === 1) {
-        const m = state.matches[0];
-        if (m.done && m.winner && m.loser) {
-          state.finalRankings = [
-            { rank: 1, player: m.winner },
-            { rank: 2, player: m.loser },
-          ];
-          state.phase = 'tournament_done';
-          sfx.fanfare();
-          launchConfetti(160);
-          syncSessionToFirestore();
-          renderFull();
-        }
-        return;
-      }
-
-      const m0 = state.matches[0];
-      const m1 = state.matches[1];
-      const m2 = state.matches[2];
-      const m3 = state.matches[3];
-
-      if (m0.done && m1.done) {
-        if (!m2.p1) {
-          const [l1, l2] = sortPairByNameOrder(m0.loser, m1.loser);
-          m2.p1 = l1; m2.p2 = l2;
-        }
-        if (!m3.p1) {
-          const [w1, w2] = sortPairByNameOrder(m0.winner, m1.winner);
-          m3.p1 = w1; m3.p2 = w2;
-        }
-      }
-
-      if (state.currentMatchIdx < state.matches.length - 1) {
-        state.currentMatchIdx += 1;
-        resetCurrentMatchState('pose_ready');
-        attachHostTapListeners();
-        syncSessionToFirestore();
-        sfx.pop();
-        renderFull();
-      } else if (m2.done && m3.done) {
-        state.finalRankings = [
-          { rank: 1, player: m3.winner },
-          { rank: 2, player: m3.loser },
-          { rank: 3, player: m2.winner },
-          { rank: 4, player: m2.loser },
-        ];
-        state.phase = 'tournament_done';
-        sfx.fanfare();
-        launchConfetti(180);
-        syncSessionToFirestore();
-        renderFull();
-      }
+      state.roleBannerText = `이름순 자동 배정: ${m.p1.name}(⚔️ 공격) vs ${m.p2.name}(🛡️ 수비)`;
     }
 
     function swapAttackDefense() {
       const m = getCurrentMatch();
-      if (!m || state.phase !== 'pose_ready') return;
-      const prevAtk = state.attackerSide;
-      state.attackerSide = state.defenderSide;
-      state.defenderSide = prevAtk;
+      if (!m || !m.p1 || !m.p2 || state.phase !== 'pose_ready') return;
+      state.attackerSide = state.attackerSide === 'left' ? 'right' : 'left';
+      state.defenderSide = state.attackerSide === 'left' ? 'right' : 'left';
       const atkName = state.attackerSide === 'left' ? m.p1.name : m.p2.name;
       const defName = state.defenderSide === 'left' ? m.p1.name : m.p2.name;
-      state.roleBannerText = `⚔️ 공격(벌리기): ${atkName}  vs  🛡️ 수비(버티기): ${defName}`;
+      state.roleBannerText = `공·수 교대: ${atkName}(⚔️ 공격) vs ${defName}(🛡️ 수비)`;
       sfx.pop();
       syncSessionToFirestore();
       renderFull();
-    }
-
-    // =========================================================================
-    // 7. 3, 2, 1 Countdown -> Rapid-Tap Battle Loop -> Dramatic Win Finish!
-    // =========================================================================
-    async function startCountdownAndBattle() {
-      const m = getCurrentMatch();
-      if (!m || !m.p1 || !m.p2 || !state.attackerSide) return;
-      if (state.phase !== 'pose_ready' && state.phase !== 'match_result') return;
-
-      clearMatchTimers();
-      state.tapsLeft = 0;
-      state.tapsRight = 0;
-      state.localTapsLeft = 0;
-      state.localTapsRight = 0;
-      state.remoteTapsLeft = 0;
-      state.remoteTapsRight = 0;
-      state.gauge = 50;
-      state.matchWinnerSide = '';
-      state.matchWinReason = '';
-      state.currentDisplayedArtKey = 'ready';
-      state.matchRunId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      state.phase = 'countdown';
-      state.countdownVal = 3;
-      state.battleRemainingMs = state.timeLimitSec * 1000;
-
-      await resetTapDocsForCurrentRun();
-      attachHostTapListeners();
-      await syncSessionToFirestore();
-      sfx.count();
-      renderFull();
-
-      state.countdownTimer = setInterval(async () => {
-        state.countdownVal -= 1;
-        if (state.countdownVal > 0) {
-          sfx.count();
-          syncSessionToFirestore();
-          renderFull();
-        } else {
-          clearInterval(state.countdownTimer);
-          state.countdownTimer = null;
-          beginLiveBattle();
-        }
-      }, 900);
-    }
-
-    function beginLiveBattle() {
-      const now = Date.now();
-      state.phase = 'battling';
-      state.battleStartAt = now;
-      state.battleEndAt = now + state.timeLimitSec * 1000;
-      state.battleRemainingMs = state.timeLimitSec * 1000;
-      state.currentDisplayedArtKey = 'neutral';
-      sfx.go();
-      syncSessionToFirestore();
-      renderFull();
-
-      const loop = () => {
-        if (state.phase !== 'battling') return;
-        const rem = Math.max(0, state.battleEndAt - Date.now());
-        state.battleRemainingMs = rem;
-        recomputeBattleGaugeAndDom();
-
-        // 공격자 압도적 KO (다리 완전 개방 -> 가랑이 찢어짐!)
-        if (state.gauge >= 100) {
-          finishCurrentBattle(state.attackerSide, 'ko');
-          return;
-        }
-
-        // 제한시간 종료!
-        if (rem <= 0) {
-          const atkTaps = state.attackerSide === 'left' ? state.tapsLeft : state.tapsRight;
-          const defTaps = state.defenderSide === 'left' ? state.tapsLeft : state.tapsRight;
-          if (atkTaps > defTaps) {
-            finishCurrentBattle(state.attackerSide, 'attack_win');
-          } else {
-            finishCurrentBattle(state.defenderSide, 'defense_win');
-          }
-          return;
-        }
-
-        state.battleRafId = requestAnimationFrame(loop);
-      };
-      state.battleRafId = requestAnimationFrame(loop);
     }
 
     function getSceneKeyForCurrentState() {
@@ -855,154 +671,346 @@
         return state.matchWinnerSide === state.attackerSide ? 'attack_win' : 'defense_win';
       }
       if (state.phase === 'battling') {
-        if (state.gauge > 64) return 'attack_adv';
-        if (state.gauge < 36) return 'defense_adv';
+        if (state.gauge >= 62) return 'attack_adv';
+        if (state.gauge <= 38) return 'defense_adv';
         return 'neutral';
       }
       return 'ready';
     }
 
     function getResolvedCustomArtUrl(sceneKey) {
-      if (state.customArt[sceneKey]) return state.customArt[sceneKey];
-      // 대체 폴백: 전투 중 이미지가 일부만 업로드됐을 때 neutral 또는 ready 사용
-      if ((sceneKey === 'attack_adv' || sceneKey === 'defense_adv') && state.customArt.neutral) return state.customArt.neutral;
-      if (sceneKey === 'neutral' && state.customArt.ready) return state.customArt.ready;
-      return '';
+      return state.customArt[sceneKey] || '';
     }
 
-    function recomputeBattleGaugeAndDom() {
-      state.tapsLeft = state.remoteTapsLeft + state.localTapsLeft;
-      state.tapsRight = state.remoteTapsRight + state.localTapsRight;
-
-      const atkTaps = state.attackerSide === 'left' ? state.tapsLeft : state.tapsRight;
-      const defTaps = state.defenderSide === 'left' ? state.tapsLeft : state.tapsRight;
-      const diff = atkTaps - defTaps;
-
-      const targetGauge = Math.max(0, Math.min(100, 50 + (diff / KO_DIFF_THRESHOLD) * 50));
-      state.gauge += (targetGauge - state.gauge) * 0.25;
-      if (Math.abs(targetGauge - state.gauge) < 0.25) state.gauge = targetGauge;
-
-      const timerEl = document.getElementById('battle-timer-txt');
-      if (timerEl) timerEl.textContent = `${(state.battleRemainingMs / 1000).toFixed(1)}초`;
-
-      const lTapEl = document.getElementById('taps-left-num');
-      const rTapEl = document.getElementById('taps-right-num');
-      if (lTapEl) lTapEl.textContent = `${state.tapsLeft}`;
-      if (rTapEl) rTapEl.textContent = `${state.tapsRight}`;
-
-      const gaugeFill = document.getElementById('tension-gauge-fill');
-      const gaugeKnob = document.getElementById('tension-gauge-knob');
-      const gaugeStatus = document.getElementById('tension-status-txt');
-      if (gaugeFill) gaugeFill.style.width = `${state.gauge.toFixed(1)}%`;
-      if (gaugeKnob) gaugeKnob.style.left = `calc(${state.gauge.toFixed(1)}% - 12px)`;
-      if (gaugeStatus) {
-        if (diff > 0) gaugeStatus.textContent = `⚔️ 공격 우세! 수비자 다리가 벌어지고 있습니다 (+${diff}타)`;
-        else if (diff < 0) gaugeStatus.textContent = `🛡️ 수비 우세! 공격자 다리가 쪼그라드는 중 (+${Math.abs(diff)}타)`;
-        else gaugeStatus.textContent = `🔥 팽팽한 힘겨루기!! (동타)`;
-      }
-
-      // 커스텀 이미지가 있으면 상태에 맞춰 src만 즉시 스왑 (깜빡임 제로!)
-      const customImgEl = document.getElementById('arena-custom-img');
-      if (customImgEl) {
-        const nextKey = getSceneKeyForCurrentState();
-        if (nextKey !== state.currentDisplayedArtKey) {
-          state.currentDisplayedArtKey = nextKey;
-          const nextUrl = getResolvedCustomArtUrl(nextKey);
-          if (nextUrl && customImgEl.src !== nextUrl) customImgEl.src = nextUrl;
-        }
-      } else {
-        updateSvgArenaAngles();
-      }
-    }
-
-    function finishCurrentBattle(winnerSide, reason) {
+    function resetCurrentMatchState(targetPhase = 'pose_ready') {
       clearMatchTimers();
+      state.matchRunId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      state.tapsLeft = 0;
+      state.tapsRight = 0;
+      state.localTapsLeft = 0;
+      state.localTapsRight = 0;
+      state.remoteTapsLeft = 0;
+      state.remoteTapsRight = 0;
+      state.gauge = 50;
+      state.countdownVal = 3;
+      state.battleStartAt = 0;
+      state.battleEndAt = 0;
+      state.battleRemainingMs = state.timeLimitSec * 1000;
+      state.matchWinnerSide = '';
+      state.matchWinReason = '';
+      state.phase = targetPhase;
+
       const m = getCurrentMatch();
-      if (!m) return;
+      if (m && m.p1 && m.p2) assignRolesByNameOrder(m);
+    }
 
-      state.phase = 'match_result';
-      state.matchWinnerSide = winnerSide;
-      state.matchWinReason = reason;
-      state.tapsLeft = state.remoteTapsLeft + state.localTapsLeft;
-      state.tapsRight = state.remoteTapsRight + state.localTapsRight;
+    function rebuildBracket(shuffle = false) {
+      clearMatchTimers();
+      state.finalRankings = [];
+      state.currentMatchIdx = 0;
 
-      const isAttackWin = winnerSide === state.attackerSide;
-      if (isAttackWin) {
-        state.gauge = 100;
-        sfx.rip();
-        setTimeout(() => sfx.fanfare(), 350);
-      } else {
-        state.gauge = 0;
-        sfx.shrink();
-        setTimeout(() => sfx.fanfare(), 350);
+      if (!isValidPlayerCount()) {
+        state.matches = [];
+        state.phase = 'invalid';
+        syncSessionToFirestore();
+        renderFull();
+        return;
       }
 
-      const winner = winnerSide === 'left' ? m.p1 : m.p2;
-      const loser = winnerSide === 'left' ? m.p2 : m.p1;
-      m.winner = winner;
-      m.loser = loser;
-      m.done = true;
-      m.tapsP1 = state.tapsLeft;
-      m.tapsP2 = state.tapsRight;
+      const list = shuffle ? shuffleArray(state.contestants) : [...state.contestants];
+      if (list.length === 2) {
+        state.matches = [
+          { id: 'final', shortLabel: '결승 (1:1)', label: '1:1 단판 결승전', p1: list[0], p2: list[1], done: false, winner: null, loser: null },
+        ];
+      } else {
+        state.matches = [
+          { id: 'sf1', shortLabel: '준결승 1', label: '4강 준결승 1경기', p1: list[0], p2: list[1], done: false, winner: null, loser: null },
+          { id: 'sf2', shortLabel: '준결승 2', label: '4강 준결승 2경기', p1: list[2], p2: list[3], done: false, winner: null, loser: null },
+          { id: 'third', shortLabel: '3·4위전', label: '🥉 3·4위 결정전', p1: null, p2: null, done: false, winner: null, loser: null },
+          { id: 'final', shortLabel: '결승전', label: '🏆 대망의 결승전', p1: null, p2: null, done: false, winner: null, loser: null },
+        ];
+      }
 
-      launchConfetti(130);
+      resetCurrentMatchState('pose_ready');
+      resetTapDocsForCurrentRun();
       syncSessionToFirestore();
       renderFull();
     }
 
+    // =========================================================================
+    // 7. Battle Engine (Countdown · 60fps Gauge · KO / Timeout · Next Match)
+    // =========================================================================
+    function recomputeBattleGaugeAndDom() {
+      // PC 테스트 연타와 스마트폰 원격 연타를 모두 합산해 로컬/실전 모두 자연스럽게 작동
+      state.tapsLeft = state.localTapsLeft + state.remoteTapsLeft;
+      state.tapsRight = state.localTapsRight + state.remoteTapsRight;
+
+      const atkTaps = state.attackerSide === 'left' ? state.tapsLeft : state.tapsRight;
+      const defTaps = state.defenderSide === 'left' ? state.tapsLeft : state.tapsRight;
+      const diff = atkTaps - defTaps;
+      state.gauge = Math.max(0, Math.min(100, 50 + (diff / KO_DIFF_THRESHOLD) * 50));
+
+      const leftEl = document.getElementById('taps-left-num');
+      const rightEl = document.getElementById('taps-right-num');
+      const fillEl = document.getElementById('tension-gauge-fill');
+      const knobEl = document.getElementById('tension-gauge-knob');
+      const statusEl = document.getElementById('tension-status-txt');
+
+      if (leftEl) leftEl.textContent = String(state.tapsLeft);
+      if (rightEl) rightEl.textContent = String(state.tapsRight);
+      if (fillEl) fillEl.style.width = `${state.gauge.toFixed(1)}%`;
+      if (knobEl) knobEl.style.left = `calc(${state.gauge.toFixed(1)}% - 12px)`;
+      if (statusEl) {
+        if (state.gauge >= 68) statusEl.textContent = '💥 공격 압도! 수비자 다리가 크게 벌어집니다!!';
+        else if (state.gauge <= 32) statusEl.textContent = '🛡️ 수비 철벽! 공격자 다리가 꽉 조여집니다!!';
+        else statusEl.textContent = '🔥 막상막하 초접전! 더 빠르게 연타하세요!!';
+      }
+
+      // 커스텀 그림 사용 시 게이지 구간에 따라 이미지 실시간 교체
+      const imgEl = document.getElementById('arena-custom-img');
+      if (imgEl) {
+        const nextKey = getSceneKeyForCurrentState();
+        if (nextKey !== state.currentDisplayedArtKey) {
+          const nextUrl = getResolvedCustomArtUrl(nextKey);
+          if (nextUrl) {
+            state.currentDisplayedArtKey = nextKey;
+            imgEl.src = nextUrl;
+          }
+        }
+      } else {
+        updateSvgArenaAngles();
+      }
+
+      // 공격자가 KO 차이 이상 앞서면 다리 완전 개방 즉시 KO 승리
+      if (state.phase === 'battling' && diff >= KO_DIFF_THRESHOLD) {
+        finishCurrentMatch(state.attackerSide, 'ko');
+      }
+    }
+
+    async function startCountdownAndBattle() {
+      const m = getCurrentMatch();
+      if (!m || !m.p1 || !m.p2 || state.phase !== 'pose_ready') return;
+
+      clearMatchTimers();
+      state.matchRunId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      state.tapsLeft = 0;
+      state.tapsRight = 0;
+      state.localTapsLeft = 0;
+      state.localTapsRight = 0;
+      state.remoteTapsLeft = 0;
+      state.remoteTapsRight = 0;
+      state.gauge = 50;
+      state.countdownVal = 3;
+      state.battleRemainingMs = state.timeLimitSec * 1000;
+      state.matchWinnerSide = '';
+      state.matchWinReason = '';
+      state.phase = 'countdown';
+
+      sfx.countdown();
+      renderFull();
+      await resetTapDocsForCurrentRun();
+      await syncSessionToFirestore();
+
+      state.countdownTimer = setInterval(() => {
+        state.countdownVal -= 1;
+        if (state.countdownVal > 0) {
+          sfx.countdown();
+          syncSessionToFirestore();
+          renderFull();
+        } else {
+          clearInterval(state.countdownTimer);
+          state.countdownTimer = null;
+          beginBattleLoop();
+        }
+      }, 850);
+    }
+
+    function beginBattleLoop() {
+      state.phase = 'battling';
+      state.battleStartAt = Date.now();
+      state.battleEndAt = state.battleStartAt + state.timeLimitSec * 1000;
+      state.battleRemainingMs = state.timeLimitSec * 1000;
+      sfx.go();
+      syncSessionToFirestore();
+      renderFull();
+
+      const tick = () => {
+        if (state.phase !== 'battling') {
+          state.battleRafId = null;
+          return;
+        }
+        const rem = Math.max(0, state.battleEndAt - Date.now());
+        state.battleRemainingMs = rem;
+        const timerEl = document.getElementById('battle-timer-txt');
+        if (timerEl) {
+          timerEl.textContent = `${(rem / 1000).toFixed(1)}초`;
+          timerEl.className = `text-3xl sm:text-5xl font-black tabular-nums ${rem <= 3000 ? 'text-sideA animate-pulse' : 'text-gold'}`;
+        }
+
+        if (rem <= 0) {
+          state.battleRafId = null;
+          const atkTaps = state.attackerSide === 'left' ? state.tapsLeft : state.tapsRight;
+          const defTaps = state.defenderSide === 'left' ? state.tapsLeft : state.tapsRight;
+          // 공격자는 제한시간 내 수비자보다 더 많이 연타해 다리를 벌려야 승리, 동률이면 버틴 수비자 승리
+          if (atkTaps > defTaps) {
+            finishCurrentMatch(state.attackerSide, 'attack_win');
+          } else {
+            finishCurrentMatch(state.defenderSide, 'defense_win');
+          }
+          return;
+        }
+        state.battleRafId = requestAnimationFrame(tick);
+      };
+      state.battleRafId = requestAnimationFrame(tick);
+    }
+
     function triggerLocalTestTap(side) {
       if (state.phase !== 'battling') return;
+      getAudioCtx();
+      sfx.tap();
       if (side === 'left') state.localTapsLeft += 1;
       else state.localTapsRight += 1;
-      sfx.tap();
       recomputeBattleGaugeAndDom();
     }
 
+    function finishCurrentMatch(winnerSide, reason) {
+      if (state.phase === 'match_result') return;
+      clearMatchTimers();
+      state.phase = 'match_result';
+      state.matchWinnerSide = winnerSide;
+      state.matchWinReason = reason;
+
+      const m = getCurrentMatch();
+      if (m) {
+        m.done = true;
+        m.winner = winnerSide === 'left' ? m.p1 : m.p2;
+        m.loser = winnerSide === 'left' ? m.p2 : m.p1;
+        if (state.matches.length === 4) {
+          if (state.currentMatchIdx === 0) {
+            state.matches[2].p1 = m.loser;
+            state.matches[3].p1 = m.winner;
+          } else if (state.currentMatchIdx === 1) {
+            state.matches[2].p2 = m.loser;
+            state.matches[3].p2 = m.winner;
+          }
+        }
+      }
+
+      if (winnerSide === state.attackerSide) {
+        state.gauge = 100;
+        sfx.rip();
+      } else {
+        state.gauge = 0;
+        sfx.shrink();
+      }
+      sfx.fanfare();
+      launchConfetti(120);
+      syncSessionToFirestore();
+      renderFull();
+    }
+
+    function advanceToNextMatch() {
+      if (state.matches.length === 1) {
+        const m = state.matches[0];
+        state.finalRankings = [
+          { rank: 1, player: m.winner },
+          { rank: 2, player: m.loser },
+        ];
+        state.phase = 'tournament_done';
+        sfx.fanfare();
+        launchConfetti(180);
+        syncSessionToFirestore();
+        renderFull();
+        return;
+      }
+
+      if (state.currentMatchIdx < state.matches.length - 1) {
+        state.currentMatchIdx += 1;
+        resetCurrentMatchState('pose_ready');
+        resetTapDocsForCurrentRun();
+        sfx.pop();
+        syncSessionToFirestore();
+        renderFull();
+        return;
+      }
+
+      const thirdMatch = state.matches[2];
+      const finalMatch = state.matches[3];
+      state.finalRankings = [
+        { rank: 1, player: finalMatch.winner },
+        { rank: 2, player: finalMatch.loser },
+        { rank: 3, player: thirdMatch.winner },
+        { rank: 4, player: thirdMatch.loser },
+      ];
+      state.phase = 'tournament_done';
+      sfx.fanfare();
+      launchConfetti(180);
+      syncSessionToFirestore();
+      renderFull();
+    }
+
     // =========================================================================
-    // 8. Firestore Real-Time Sync (Host <-> Phone Tap Pads)
+    // 8. Firestore Real-Time Sync (Shared 'custom_buzzers' + 'rooms' Auto-Redirect!)
+    //    - 1~4번 게임과 동일한 custom_buzzers/{sessionCode} 문서를 사용해 보안규칙 충돌 0%!
+    //    - rooms/{roomCode}.customBuzzer 신호로 대기실/4번게임/게임판 폰 자동 호출!
     // =========================================================================
-    async function resetTapDocsForCurrentRun() {
-      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode || !state.matchRunId) return;
+    let phoneFlushInFlight = false;
+
+    async function broadcastRoomBuzzerSignal(active, targetPage = 'custom5.html') {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
       try {
-        await Promise.all([
-          setDoc(doc(db, 'custom_thigh', state.sessionCode, 'taps', `${state.matchRunId}_left`), { count: 0, at: Date.now() }),
-          setDoc(doc(db, 'custom_thigh', state.sessionCode, 'taps', `${state.matchRunId}_right`), { count: 0, at: Date.now() }),
-        ]);
+        await setDoc(doc(db, 'rooms', state.roomCode), {
+          customBuzzer: {
+            active: !!active,
+            buzzerCode: state.sessionCode || state.roomCode,
+            activeGame: active ? (targetPage ? 'thigh_quiz' : 'board') : 'board',
+            targetPage: active ? (targetPage || '') : '',
+            at: Date.now(),
+          },
+        }, { merge: true });
+      } catch (err) {
+        console.warn('방 폰 자동 호출 신호 오류:', err);
+      }
+    }
+
+    async function clearBridgeOnExit(dest = 'board') {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+          activeGame: 'board',
+          targetPage: '',
+          exitTo: dest === 'hub' ? 'hub' : 'board',
+          updatedAt: Date.now(),
+        }, { merge: true });
       } catch (_) {}
     }
 
+    async function resetTapDocsForCurrentRun() {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode || !state.matchRunId) return;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+          thighTaps: {
+            left: { runId: state.matchRunId, count: 0, playerId: '', at: Date.now() },
+            right: { runId: state.matchRunId, count: 0, playerId: '', at: Date.now() },
+          },
+        }, { merge: true });
+      } catch (err) {
+        console.warn('연타 초기화 오류:', err);
+      }
+    }
+
     function attachHostTapListeners() {
+      // 모든 연타 수신은 attachHostSessionPresenceListener()의 단일 custom_buzzers 리스너로 통합 처리됩니다.
       if (state.unsubTapLeft) { state.unsubTapLeft(); state.unsubTapLeft = null; }
       if (state.unsubTapRight) { state.unsubTapRight(); state.unsubTapRight = null; }
-      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode || !state.matchRunId) return;
-
-      try {
-        state.unsubTapLeft = onSnapshot(doc(db, 'custom_thigh', state.sessionCode, 'taps', `${state.matchRunId}_left`), (snap) => {
-          if (!snap.exists()) return;
-          const cnt = Number(snap.data()?.count || 0);
-          if (cnt > state.remoteTapsLeft) {
-            state.remoteTapsLeft = cnt;
-            if (state.phase === 'battling') recomputeBattleGaugeAndDom();
-          }
-        });
-        state.unsubTapRight = onSnapshot(doc(db, 'custom_thigh', state.sessionCode, 'taps', `${state.matchRunId}_right`), (snap) => {
-          if (!snap.exists()) return;
-          const cnt = Number(snap.data()?.count || 0);
-          if (cnt > state.remoteTapsRight) {
-            state.remoteTapsRight = cnt;
-            if (state.phase === 'battling') recomputeBattleGaugeAndDom();
-          }
-        });
-      } catch (err) {
-        console.warn('연타 리스너 오류:', err);
-      }
     }
 
     async function syncSessionToFirestore() {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
       const m = getCurrentMatch();
-      const payload = {
+      const thighPayload = {
         sessionCode: state.sessionCode,
+        hubRoomCode: state.roomCode || '',
         phase: state.phase,
         matchRunId: state.matchRunId,
         matchLabel: m?.label || '',
@@ -1022,9 +1030,18 @@
         updatedAt: Date.now(),
       };
       try {
-        await setDoc(doc(db, 'custom_thigh', state.sessionCode), payload, { merge: true });
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+          buzzerCode: state.sessionCode,
+          hubRoomCode: state.roomCode || '',
+          activeGame: 'thigh_quiz',
+          targetPage: 'custom5.html',
+          exitTo: '',
+          thighState: thighPayload,
+          updatedAt: Date.now(),
+        }, { merge: true });
       } catch (err) {
         console.warn('허벅지 세션 동기화 오류:', err);
+        showToast('실시간 서버 동기화 오류: 네트워크를 확인해 주세요.', 'error');
       }
     }
 
@@ -1032,27 +1049,61 @@
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
       if (state.unsubSession) { state.unsubSession(); state.unsubSession = null; }
       try {
-        state.unsubSession = onSnapshot(doc(db, 'custom_thigh', state.sessionCode), (snap) => {
-          if (!snap.exists()) return;
-          const d = snap.data();
-          if (d.connectedPhones && typeof d.connectedPhones === 'object') {
-            state.connectedPhones = d.connectedPhones;
-            if (state.phase === 'battling') {
-              const badge = document.getElementById('host-phone-count-badge');
-              if (badge) badge.textContent = `📱 폰 연타패드: ${getActiveConnectedPhonesList().length}명`;
-            } else {
-              renderFull();
+        state.unsubSession = onSnapshot(
+          doc(db, 'custom_buzzers', state.sessionCode),
+          (snap) => {
+            if (!snap.exists()) return;
+            const d = snap.data();
+
+            // 1) 좌·우 스마트폰 실시간 연타 수신 (현재 matchRunId 일치 시에만 반영!)
+            const tt = d.thighTaps;
+            let tapChanged = false;
+            if (tt && state.matchRunId) {
+              if (tt.left?.runId === state.matchRunId) {
+                const lCnt = Number(tt.left.count || 0);
+                if (lCnt > state.remoteTapsLeft) {
+                  state.remoteTapsLeft = lCnt;
+                  tapChanged = true;
+                }
+              }
+              if (tt.right?.runId === state.matchRunId) {
+                const rCnt = Number(tt.right.count || 0);
+                if (rCnt > state.remoteTapsRight) {
+                  state.remoteTapsRight = rCnt;
+                  tapChanged = true;
+                }
+              }
             }
+            if (tapChanged && state.phase === 'battling') {
+              recomputeBattleGaugeAndDom();
+            }
+
+            // 2) 접속 중인 스마트폰 카운트 갱신 (전투 중 리렌더 방지!)
+            if (d.connectedPhones && typeof d.connectedPhones === 'object') {
+              state.connectedPhones = d.connectedPhones;
+              const badge = document.getElementById('host-phone-count-badge');
+              if (badge) {
+                const cnt = getActiveConnectedPhonesList().length;
+                badge.textContent = `📱 폰 연타패드: ${cnt}명`;
+                badge.className = `px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${cnt > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}`;
+              }
+            }
+          },
+          (err) => {
+            console.warn('허벅지 호스트 리스너 오류:', err);
+            showToast('폰 연동 수신 오류: 새로고침 후 다시 시도해 주세요.', 'error');
           }
-        });
-      } catch (_) {}
+        );
+      } catch (err) {
+        console.warn('허벅지 호스트 리스너 등록 실패:', err);
+      }
     }
 
     async function reportPhonePresence() {
       if (state.mode !== 'phone' || connectionMode !== 'live' || !db || !state.sessionCode) return;
       const key = state.phoneMyId || state.phonePid || `guest_${Date.now()}`;
       try {
-        await setDoc(doc(db, 'custom_thigh', state.sessionCode), {
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
           connectedPhones: { [key]: { id: key, name: state.phoneMyName || '참가자', at: Date.now() } },
         }, { merge: true });
       } catch (_) {}
@@ -1063,41 +1114,98 @@
       if (state.unsubSession) { state.unsubSession(); state.unsubSession = null; }
       reportPhonePresence();
 
-      state.unsubSession = onSnapshot(doc(db, 'custom_thigh', state.sessionCode), (snap) => {
-        if (!snap.exists()) { renderFull(); return; }
-        const data = snap.data();
-        const prevPhase = state.phoneData?.phase;
-        state.phoneData = data;
+      if (state.phoneHeartbeatTimer) clearInterval(state.phoneHeartbeatTimer);
+      state.phoneHeartbeatTimer = setInterval(() => reportPhonePresence(), 30000);
 
-        const allC = Array.isArray(data.contestants) ? data.contestants : [];
-        if (allC.length > 0 && !state.phoneMyId) {
-          const byId = state.phonePid && allC.find((c) => c.id === state.phonePid);
-          const byName = state.phoneMyName && allC.find((c) => c.name === state.phoneMyName);
-          const matched = byId || byName;
-          if (matched) {
-            state.phoneMyId = matched.id;
-            state.phoneMyName = matched.name;
-            reportPhonePresence();
+      state.unsubSession = onSnapshot(
+        doc(db, 'custom_buzzers', state.sessionCode),
+        (snap) => {
+          if (!snap.exists()) { renderFull(); return; }
+          const docData = snap.data();
+
+          // 방장이 다른 게임(6번 등)으로 전환하거나 게임판/허브로 복귀하면 폰 자동 이동!
+          const tp = String(docData.targetPage || '');
+          const ag = String(docData.activeGame || '');
+          if (tp === 'custom5.html' || ag === 'thigh_quiz') {
+            state.phoneSawOwnSession = true;
+          } else if (state.phoneSawOwnSession && window.location.protocol !== 'blob:') {
+            const hubCode = docData.hubRoomCode || state.roomCode || state.sessionCode;
+            const pidEnc = encodeURIComponent(state.phonePid || state.phoneMyId || '');
+            const nameEnc = encodeURIComponent(state.phoneMyName || '');
+            if (tp && tp !== 'custom5.html') {
+              window.location.href = `${tp}?mode=phone&from=hub&room=${encodeURIComponent(state.sessionCode)}&pid=${pidEnc}&name=${nameEnc}`;
+              return;
+            }
+            if (docData.exitTo === 'hub' && hubCode) {
+              window.location.href = `index.html?room=${encodeURIComponent(hubCode)}&role=player&pid=${pidEnc}`;
+              return;
+            }
+            window.location.href = `custom.html?mode=buzzer&from=hub&room=${encodeURIComponent(state.sessionCode)}&pid=${pidEnc}&name=${nameEnc}`;
+            return;
           }
-        }
 
-        if (data.matchRunId && state.phoneSyncedMatchRunId !== data.matchRunId) {
-          state.phoneSyncedMatchRunId = data.matchRunId;
-          state.phoneLocalTaps = 0;
-          state.phoneLastSyncedTaps = 0;
-        }
+          const data = docData.thighState || null;
+          if (!data) { renderFull(); return; }
+          const prevPhase = state.phoneData?.phase;
+          state.phoneData = data;
+          if (data.hubRoomCode && !state.roomCode) state.roomCode = data.hubRoomCode;
 
-        if (data.phase === 'battling' && prevPhase !== 'battling') {
-          sfx.go();
-          if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
-        } else if (data.phase === 'match_result' && prevPhase === 'battling') {
-          flushPhoneTapsToFirestore(true);
-          sfx.fanfare();
-          if (navigator.vibrate) navigator.vibrate(180);
-        }
+          const allC = Array.isArray(data.contestants) ? data.contestants : [];
+          if (allC.length > 0 && !state.phoneMyId) {
+            const byId = state.phonePid && allC.find((c) => c.id === state.phonePid);
+            const byName = state.phoneMyName && allC.find((c) => c.name === state.phoneMyName);
+            const matched = byId || byName;
+            if (matched) {
+              state.phoneMyId = matched.id;
+              state.phoneMyName = matched.name;
+              reportPhonePresence();
+            }
+          }
 
-        renderFull();
-      });
+          if (data.matchRunId && state.phoneSyncedMatchRunId !== data.matchRunId) {
+            state.phoneSyncedMatchRunId = data.matchRunId;
+            state.phoneLocalTaps = 0;
+            state.phoneLastSyncedTaps = 0;
+            state.phoneAckedTaps = 0;
+          }
+
+          if (data.phase === 'battling' && prevPhase !== 'battling') {
+            sfx.go();
+            if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
+          } else if (data.phase === 'match_result' && prevPhase === 'battling') {
+            flushPhoneTapsToFirestore(true);
+            sfx.fanfare();
+            if (navigator.vibrate) navigator.vibrate(180);
+          }
+
+          // 광속 연타 도중(battling) 버튼 DOM 파괴 방지! 핵심 UI 상태 변경 시에만 리렌더!
+          const uiSig = [
+            state.phoneMyId,
+            data.phase,
+            data.matchRunId || '',
+            data.countdownVal || 0,
+            data.attackerSide || '',
+            data.p1?.id || '',
+            data.p2?.id || '',
+            data.matchWinnerSide || '',
+            data.tapsLeft || 0,
+            data.tapsRight || 0,
+            allC.map((c) => c.id).join(','),
+          ].join('|');
+          if (data.phase === 'battling' && prevPhase === 'battling' && state.phoneUiSig) {
+            const prevKey = state.phoneUiSig.split('|').slice(0, 7).join('|');
+            const nextKey = uiSig.split('|').slice(0, 7).join('|');
+            if (prevKey === nextKey) return;
+          }
+          if (uiSig === state.phoneUiSig) return;
+          state.phoneUiSig = uiSig;
+          renderFull();
+        },
+        (err) => {
+          console.warn('허벅지 폰 리스너 오류:', err);
+          showToast('실시간 서버 연결에 실패했습니다.', 'error');
+        }
+      );
 
       if (state.phoneFlushTimer) clearInterval(state.phoneFlushTimer);
       state.phoneFlushTimer = setInterval(() => {
@@ -1117,19 +1225,31 @@
       const d = state.phoneData;
       if (!d || !db || !state.sessionCode || !d.matchRunId) return;
       if (!force && d.phase !== 'battling') return;
+      if (phoneFlushInFlight && !force) return;
       const mySide = getMyPhoneSide();
       if (!mySide) return;
-      if (!force && state.phoneLocalTaps === state.phoneLastSyncedTaps) return;
+      if (!force && state.phoneLocalTaps <= state.phoneAckedTaps) return;
 
       const countToSend = state.phoneLocalTaps;
-      state.phoneLastSyncedTaps = countToSend;
+      phoneFlushInFlight = true;
       try {
-        await setDoc(doc(db, 'custom_thigh', state.sessionCode, 'taps', `${d.matchRunId}_${mySide}`), {
-          count: countToSend,
-          playerId: state.phoneMyId,
-          at: Date.now(),
-        });
-      } catch (_) {}
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+          thighTaps: {
+            [mySide]: {
+              runId: d.matchRunId,
+              count: countToSend,
+              playerId: state.phoneMyId,
+              at: Date.now(),
+            },
+          },
+        }, { merge: true });
+        state.phoneAckedTaps = Math.max(state.phoneAckedTaps, countToSend);
+        state.phoneLastSyncedTaps = state.phoneAckedTaps;
+      } catch (err) {
+        console.warn('연타 전송 실패(다음 주기 자동 재시도):', err);
+      } finally {
+        phoneFlushInFlight = false;
+      }
     }
 
     function handlePhoneTapPress() {
@@ -1137,6 +1257,7 @@
       if (!d || d.phase !== 'battling') return;
       const mySide = getMyPhoneSide();
       if (!mySide) return;
+      getAudioCtx();
       state.phoneLocalTaps += 1;
       sfx.tap();
       if (navigator.vibrate) navigator.vibrate(14);
@@ -1419,8 +1540,10 @@
     // =========================================================================
     // 10. Navigation Helpers
     // =========================================================================
-    function goBackToBoard() {
+    async function goBackToBoard() {
       clearMatchTimers();
+      await clearBridgeOnExit('board');
+      await broadcastRoomBuzzerSignal(true, '');
       if (window.location.protocol === 'blob:') {
         showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다.', 'info');
         return;
@@ -1431,8 +1554,10 @@
       window.location.href = `custom.html${qs.length ? `?${qs.join('&')}` : ''}`;
     }
 
-    function goBackOrigin() {
+    async function goBackOrigin() {
       clearMatchTimers();
+      await clearBridgeOnExit('hub');
+      await broadcastRoomBuzzerSignal(false, '');
       if (window.location.protocol === 'blob:') {
         showToast('프리뷰 환경에서는 페이지 이동이 제한됩니다.', 'info');
         return;
@@ -1466,6 +1591,7 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <button onclick="window.__thigh.openArtModal()" class="px-3 py-1.5 rounded-xl bg-sideA/25 hover:bg-sideA/40 border border-sideA text-xs font-black text-pink-100 transition">🖼️ 허벅지 그림 설정 (${uploadedCount}/6)</button>
               <button onclick="window.__thigh.openPhoneQr()" class="px-3 py-1.5 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-xs font-black text-cyan-100 transition">📱 폰 연타패드 QR</button>
+              <button onclick="window.__thigh.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
               <button onclick="window.__thigh.openContestants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/35 border border-emerald/50 text-xs font-black text-emerald transition">👥 참가자 (${state.contestants.length}명)</button>
               <button onclick="window.__thigh.backToBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">🎴 게임판으로</button>
               <button onclick="window.__thigh.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
@@ -2055,6 +2181,12 @@
     window.__thigh = {
       backToBoard: goBackToBoard,
       goOrigin: goBackOrigin,
+      resendPhones: async () => {
+        await syncSessionToFirestore();
+        await broadcastRoomBuzzerSignal(true, 'custom5.html');
+        sfx.pop();
+        showToast('📡 참가자 스마트폰에 허벅지 씨름 연타패드 호출 신호를 다시 보냈습니다!', 'success');
+      },
       toggleFullscreen: async () => {
         try {
           if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
@@ -2189,6 +2321,7 @@
         const c = (state.phoneData?.contestants || []).find((x) => x.id === id);
         state.phoneMyId = id;
         state.phoneMyName = c?.name || '';
+        state.phoneUiSig = '';
         reportPhonePresence();
         sfx.pop();
         renderFull();
@@ -2196,6 +2329,7 @@
       phoneChangeSelf: () => {
         state.phoneMyId = '';
         state.phoneMyName = '';
+        state.phoneUiSig = '';
         renderFull();
       },
       phoneTap: handlePhoneTapPress,
@@ -2279,6 +2413,7 @@
 
       attachHostSessionPresenceListener();
       rebuildBracket(false);
+      await broadcastRoomBuzzerSignal(true, 'custom5.html');
     }
 
     if (document.readyState === 'complete') init();
