@@ -60,15 +60,6 @@
     }
     .animate-countdown { animation: countdownPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
-    @keyframes coinSpin3D {
-      0% { transform: rotateY(0deg) translateY(0px) scale(1); }
-      25% { transform: rotateY(540deg) translateY(-48px) scale(1.18); }
-      50% { transform: rotateY(1080deg) translateY(-64px) scale(1.24); }
-      75% { transform: rotateY(1620deg) translateY(-28px) scale(1.1); }
-      100% { transform: rotateY(2160deg) translateY(0px) scale(1); }
-    }
-    .coin-spinning { animation: coinSpin3D 1.65s cubic-bezier(0.25, 0.85, 0.35, 1) forwards; }
-
     @keyframes strainShake {
       0%, 100% { transform: translate(0, 0); }
       25% { transform: translate(-2.5px, 1.5px); }
@@ -76,6 +67,23 @@
       75% { transform: translate(-1.5px, -2px); }
     }
     .strain-active { animation: strainShake 0.14s linear infinite; }
+
+    @keyframes ripImpact {
+      0% { transform: scale(0.85) rotate(-3deg); filter: brightness(1.5); }
+      25% { transform: scale(1.06) rotate(2deg); }
+      50% { transform: scale(0.98) rotate(-1.5deg); }
+      75% { transform: scale(1.03) rotate(1deg); }
+      100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+    }
+    .animate-rip { animation: ripImpact 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes shrinkSqueeze {
+      0% { transform: scaleX(1.12) scaleY(0.92); }
+      35% { transform: scaleX(0.88) scaleY(1.08); }
+      65% { transform: scaleX(1.04) scaleY(0.97); }
+      100% { transform: scaleX(1) scaleY(1); }
+    }
+    .animate-shrink { animation: shrinkSqueeze 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
     @keyframes sparkPulse {
       0%, 100% { opacity: 0.35; transform: scale(0.85); }
@@ -117,6 +125,20 @@
         <button id="close-contestants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
       <div id="contestants-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 🖼️ 커스텀 허벅지 씨름 그림 업로드 & AI 프롬프트 모달 -->
+  <div id="art-modal" class="hidden fixed inset-0 z-[81] bg-black/88 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col border border-sideA/50 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-pink-200">🖼️ 허벅지 씨름 커스텀 그림 업로드 &amp; AI 프롬프트</h2>
+          <p class="text-xs text-slate-400 mt-0.5">각 장면의 AI 프롬프트를 복사해 이미지를 생성한 뒤 업로드하면 경기 상황·승패 연출에 실시간 자동 전환됩니다! (브라우저 영구 저장)</p>
+        </div>
+        <button id="close-art-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="art-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
     </div>
   </div>
 
@@ -172,7 +194,150 @@
     }
 
     // =========================================================================
-    // 2. Constants & Global State
+    // 2. IndexedDB Storage for Custom Uploaded Thigh Wrestling Images (6 Scenes)
+    // =========================================================================
+    const ART_DB_NAME = 'Party2026ThighArtDB_v1';
+    const ART_DB_VER = 1;
+    let artDbPromise = null;
+
+    function openArtDB() {
+      if (artDbPromise) return artDbPromise;
+      artDbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(ART_DB_NAME, ART_DB_VER);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains('scenes')) {
+              d.createObjectStore('scenes', { keyPath: 'key' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return artDbPromise;
+    }
+
+    async function artIdbGetAll() {
+      const d = await openArtDB();
+      if (!d) return {};
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('scenes', 'readonly');
+          const req = tx.objectStore('scenes').getAll();
+          req.onsuccess = () => {
+            const map = {};
+            for (const row of (req.result || [])) {
+              if (row?.key && row?.dataUrl) map[row.key] = row.dataUrl;
+            }
+            resolve(map);
+          };
+          req.onerror = () => resolve({});
+        } catch (_) { resolve({}); }
+      });
+    }
+
+    async function artIdbPut(key, dataUrl) {
+      const d = await openArtDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('scenes', 'readwrite');
+          tx.objectStore('scenes').put({ key, dataUrl, updatedAt: Date.now() });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) { resolve(); }
+      });
+    }
+
+    async function artIdbDelete(key) {
+      const d = await openArtDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('scenes', 'readwrite');
+          tx.objectStore('scenes').delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) { resolve(); }
+      });
+    }
+
+    function compressSceneImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 960;
+            const scale = Math.min(1, maxW / Math.max(1, img.width));
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.84));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 6가지 장면 정의 & 복붙용 고퀄리티 AI 이미지 생성 프롬프트 (왼쪽=공격자, 오른쪽=수비자 통일 구도!)
+    const SCENE_SLOTS = [
+      {
+        key: 'ready',
+        badge: '1. 대기 / 자세 잡기',
+        title: '경기 시작 전 · 허벅지 맞물림 준비',
+        desc: '왼쪽(공격자)이 안쪽 다리, 오른쪽(수비자)이 바깥쪽 다리로 흰색 의자에 마주 앉아 긴장하는 장면',
+        prompt: 'High-energy Korean variety show style vibrant 2D webtoon illustration, slightly high-angle 3/4 view, two athletic cartoon characters sitting face-to-face on two white plastic chairs on a clean indoor party game stage. LEFT character (ATTACKER, wearing hot pink sporty t-shirt and dark shorts) places their knees INSIDE the right character knees, gripping the chair sides tightly with a determined grin. RIGHT character (DEFENDER, wearing bright cyan sporty t-shirt and dark shorts) wraps their knees firmly OUTSIDE the left character knees, gripping the chair sides with serious focus. Tension lightning sparks between their eyes, clean crisp anime lineart, cel-shaded vibrant colors, dark navy neon arena background, 16:9 widescreen, no text, no watermark.',
+      },
+      {
+        key: 'neutral',
+        badge: '2. 팽팽한 힘겨루기',
+        title: '연타 대결 중 · 50:50 박빙 승부',
+        desc: '양쪽 모두 얼굴이 빨개지며 땀방울과 번개 스파크가 튀는 팽팽한 대치 장면',
+        prompt: 'High-energy Korean variety show style vibrant 2D webtoon illustration, slightly high-angle 3/4 view, intense thigh wrestling clash on two white plastic chairs. LEFT character (ATTACKER in hot pink sportswear, knees inside) and RIGHT character (DEFENDER in bright cyan sportswear, knees outside) are straining with maximum effort, flushed faces, gritted teeth, comical sweat drops flying, glowing golden shockwave and electric sparks bursting right where their knees press against each other. Dynamic manga speed lines in the background, dark navy neon arena lighting, 16:9 widescreen, no text, no watermark.',
+      },
+      {
+        key: 'attack_adv',
+        badge: '3. 공격 우세 (벌어짐)',
+        title: '공격자 우세 · 수비자 다리가 벌어지는 중!',
+        desc: '왼쪽 공격자가 힘껏 다리를 밀어내어 오른쪽 수비자의 다리가 점점 벌어지며 당황하는 장면',
+        prompt: 'High-energy Korean variety show style vibrant 2D webtoon illustration, slightly high-angle 3/4 view, dramatic thigh wrestling moment on two white plastic chairs. LEFT character (ATTACKER in hot pink sportswear, knees inside) roars with fiery pink aura, forcefully pushing their legs outward. RIGHT character (DEFENDER in bright cyan sportswear, knees outside) is panicking with wide shocked eyes and heavy sweat as their legs are visibly forced wide apart against their will. Dynamic pink outward impact arrows and speed lines, dark navy neon arena background, 16:9 widescreen, no text, no watermark.',
+      },
+      {
+        key: 'defense_adv',
+        badge: '4. 수비 우세 (조여짐)',
+        title: '수비자 우세 · 공격자 다리가 꽉 조여지는 중!',
+        desc: '오른쪽 수비자가 철벽 방어로 왼쪽 공격자의 다리를 안쪽으로 꽉 조여 압박하는 장면',
+        prompt: 'High-energy Korean variety show style vibrant 2D webtoon illustration, slightly high-angle 3/4 view, dramatic thigh wrestling defense on two white plastic chairs. RIGHT character (DEFENDER in bright cyan sportswear, knees outside) glows with intense cyan iron-wall aura, clamping their legs tightly inward with immense power. LEFT character (ATTACKER in hot pink sportswear, knees inside) grimaces in comedic struggle as their knees are squeezed tightly together. Dynamic cyan inward compression lines and sparks, dark navy neon arena background, 16:9 widescreen, no text, no watermark.',
+      },
+      {
+        key: 'attack_win',
+        badge: '5. 공격 승리 💥 (가랑이 찢어짐!)',
+        title: '공격자 승리! · 수비자 가랑이 쩍! 찢어짐 연출',
+        desc: '공격자가 다리를 활짝 벌려 승리하고, 수비자의 바지 가랑이 부분이 코믹하게 찢어지는 폭소 엔딩!',
+        prompt: 'Hilarious Korean variety show style vibrant 2D comic webtoon illustration, slightly high-angle 3/4 view, comedic thigh wrestling knockout finish on two white plastic chairs. LEFT character (ATTACKER in hot pink sportswear) throws arms up in triumphant victory pose with golden stars. RIGHT character (DEFENDER in bright cyan sportswear) has their legs forced completely wide open into an exaggerated 180-degree split, with a comical cartoon lightning-bolt RIP/TEAR effect right at the crotch seam of their dark shorts (family-friendly funny cartoon gag showing white patterned boxer shorts peeking slightly, hilarious shocked anime expression, soul leaving mouth, flying sweat drops and comic shock lines). Dark navy neon arena background, 16:9 widescreen, no text, no watermark.',
+      },
+      {
+        key: 'defense_win',
+        badge: '6. 수비 승리 🗜️ (다리 쪼그라듦!)',
+        title: '수비자 승리! · 공격자 다리 꾸깃 쪼그라듦 연출',
+        desc: '수비자가 철벽 방어로 승리하고, 공격자의 다리가 바짝 오그라들어 쪼그라든 폭소 엔딩!',
+        prompt: 'Hilarious Korean variety show style vibrant 2D comic webtoon illustration, slightly high-angle 3/4 view, comedic thigh wrestling defense victory on two white plastic chairs. RIGHT character (DEFENDER in bright cyan sportswear) flexes confidently in triumph with glowing cyan victory aura. LEFT character (ATTACKER in hot pink sportswear) has both legs comically squished and shriveled tightly inward like a crumpled accordion, knees pressed together in an exaggerated tiny shrunken pose, dizzy spiral anime eyes, comical exhaustion steam and blue gloom lines above their head. Dark navy neon arena background, 16:9 widescreen, no text, no watermark.',
+      },
+    ];
+
+    // =========================================================================
+    // 3. Constants & Global State
     // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const PLAYER_COLORS = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e'];
@@ -189,43 +354,45 @@
       sessionCode: '',
       isFullscreen: false,
 
-      // Room all players cache (for picking 2 or 4 in modal)
+      // Custom Uploaded Scene Images (key -> dataUrl)
+      customArt: {},
+      currentDisplayedArtKey: 'ready',
+
+      // Room all players cache
       roomPlayersPool: [],
 
-      // Active contestants for Thigh Wrestling (MUST be 2 or 4 to play!)
+      // Active contestants (MUST be 2 or 4 to play!)
       contestants: [
         { id: 'p1', name: '윤식', color: PLAYER_COLORS[0], avatar: '' },
         { id: 'p2', name: '지수', color: PLAYER_COLORS[1], avatar: '' },
       ],
 
       // Tournament / Bracket State
-      // 2명: [ { id:'m0', label:'🏆 1:1 결승전', p1, p2, winner, loser, done } ]
-      // 4명: [ 준결승1, 준결승2, 3·4위전, 결승전 ]
       matches: [],
       currentMatchIdx: 0,
-      finalRankings: [], // [{ rank:1, player }, ...]
+      finalRankings: [],
 
-      // Current 1:1 Match Phase
-      // 'invalid' | 'coin_ready' | 'coin_spinning' | 'pose_ready' | 'countdown' | 'battling' | 'match_result' | 'tournament_done'
-      phase: 'coin_ready',
+      // Current 1:1 Match Phase (동전 던지기 제거! 이름순 자동 배정 후 바로 pose_ready!)
+      // 'invalid' | 'pose_ready' | 'countdown' | 'battling' | 'match_result' | 'tournament_done'
+      phase: 'pose_ready',
       timeLimitSec: 10,          // 7 | 10 | 15
-      attackerSide: '',          // 'left' | 'right' (left = p1, right = p2)
-      defenderSide: '',          // 'right' | 'left'
-      coinResultText: '',
+      attackerSide: 'left',      // 'left' | 'right'
+      defenderSide: 'right',     // 'right' | 'left'
+      roleBannerText: '',
       countdownVal: 3,
       battleStartAt: 0,
       battleEndAt: 0,
       battleRemainingMs: 10000,
 
-      // Live Tap Counters (Left = p1, Right = p2)
+      // Live Tap Counters
       matchRunId: '',
       tapsLeft: 0,
       tapsRight: 0,
-      localTapsLeft: 0,          // PC 키보드/클릭 테스트용 보정치
+      localTapsLeft: 0,
       localTapsRight: 0,
       remoteTapsLeft: 0,
       remoteTapsRight: 0,
-      gauge: 50,                 // 0 (수비 철벽) ~ 50 (팽팽) ~ 100 (공격 다리 완전 벌림 KO!)
+      gauge: 50,                 // 0 (수비 압승) ~ 50 (팽팽) ~ 100 (공격 KO!)
       matchWinnerSide: '',       // 'left' | 'right'
       matchWinReason: '',        // 'ko' | 'attack_win' | 'defense_win'
 
@@ -236,7 +403,6 @@
       unsubTapRight: null,
       battleRafId: null,
       countdownTimer: null,
-      coinTimer: null,
 
       // Phone Mode State
       phoneMyId: '',
@@ -247,11 +413,10 @@
       phoneLastSyncedTaps: 0,
       phoneSyncedMatchRunId: '',
       phoneFlushTimer: null,
-      phoneRipples: [],
     };
 
     // =========================================================================
-    // 3. Web Audio SFX & Confetti Engine
+    // 4. Web Audio SFX & Confetti Engine
     // =========================================================================
     let audioCtx = null;
     function getAudioCtx() {
@@ -283,18 +448,24 @@
     const sfx = {
       pop: () => playTone(560, 0.08, 'triangle', 0.11),
       tap: () => playTone(720 + Math.random() * 140, 0.035, 'triangle', 0.07),
-      coin: () => {
-        [880, 1174, 1568, 1174, 1760].forEach((f, i) => playTone(f, 0.09, 'sine', 0.11, i * 0.1));
-      },
       count: () => playTone(440, 0.15, 'square', 0.11),
       go: () => {
         playTone(660, 0.1, 'sawtooth', 0.14, 0);
         playTone(880, 0.28, 'sawtooth', 0.16, 0.09);
       },
-      ko: () => {
-        playTone(180, 0.25, 'sawtooth', 0.16, 0);
-        playTone(523, 0.14, 'triangle', 0.14, 0.12);
-        playTone(784, 0.28, 'triangle', 0.16, 0.24);
+      // 가랑이 찢어짐 코믹 효과음!
+      rip: () => {
+        playTone(620, 0.07, 'sawtooth', 0.16, 0);
+        playTone(460, 0.09, 'sawtooth', 0.16, 0.06);
+        playTone(280, 0.14, 'sawtooth', 0.18, 0.13);
+        playTone(150, 0.22, 'square', 0.15, 0.22);
+      },
+      // 다리 쪼그라듦 코믹 효과음!
+      shrink: () => {
+        playTone(540, 0.09, 'triangle', 0.14, 0);
+        playTone(420, 0.09, 'triangle', 0.14, 0.08);
+        playTone(300, 0.12, 'triangle', 0.14, 0.16);
+        playTone(190, 0.22, 'sine', 0.15, 0.25);
       },
       fanfare: () => {
         [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08));
@@ -348,7 +519,7 @@
     }
 
     // =========================================================================
-    // 4. Common Helpers
+    // 5. Common Helpers
     // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
@@ -395,7 +566,7 @@
       }, 2800);
     }
 
-    function copyTextFallback(text) {
+    function copyTextFallback(text, msg = '클립보드에 복사되었습니다!') {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
@@ -404,7 +575,7 @@
       ta.select();
       try {
         document.execCommand('copy');
-        showToast('클립보드에 복사되었습니다!', 'success');
+        showToast(msg, 'success');
       } catch (_) {
         showToast('복사에 실패했습니다.', 'error');
       }
@@ -434,21 +605,34 @@
       return state.contestants.length === 2 || state.contestants.length === 4;
     }
 
+    // 두 선수를 이름(가나다)순으로 정렬하여 앞선 사람이 왼쪽(공격), 뒤인 사람이 오른쪽(수비)이 되도록 세팅!
+    function sortPairByNameOrder(a, b) {
+      if (!a || !b) return [a, b];
+      return a.name.localeCompare(b.name, 'ko') <= 0 ? [a, b] : [b, a];
+    }
+
     // =========================================================================
-    // 5. Tournament Bracket Builder (2명 단판 · 4명 토너먼트+3·4위전 · 그 외 불가!)
+    // 6. Tournament Bracket Builder (동전 던지기 제거 · 이름순 자동 공·수 배정!)
     // =========================================================================
     function clearMatchTimers() {
       if (state.battleRafId) { cancelAnimationFrame(state.battleRafId); state.battleRafId = null; }
       if (state.countdownTimer) { clearInterval(state.countdownTimer); state.countdownTimer = null; }
-      if (state.coinTimer) { clearTimeout(state.coinTimer); state.coinTimer = null; }
     }
 
-    function resetCurrentMatchState(newPhase = 'coin_ready') {
+    function applyNameOrderRolesToCurrentMatch() {
+      const m = getCurrentMatch();
+      if (!m || !m.p1 || !m.p2) return;
+      const [first, second] = sortPairByNameOrder(m.p1, m.p2);
+      m.p1 = first;  // 이름순 앞선 사람 = 왼쪽 = 공격(벌리기)
+      m.p2 = second; // 이름순 뒤인 사람 = 오른쪽 = 수비(버티기)
+      state.attackerSide = 'left';
+      state.defenderSide = 'right';
+      state.roleBannerText = `이름순 자동 배정 · ⚔️ 공격(벌리기): ${m.p1.name}  vs  🛡️ 수비(버티기): ${m.p2.name}`;
+    }
+
+    function resetCurrentMatchState(newPhase = 'pose_ready') {
       clearMatchTimers();
       state.phase = newPhase;
-      state.attackerSide = '';
-      state.defenderSide = '';
-      state.coinResultText = '';
       state.countdownVal = 3;
       state.battleStartAt = 0;
       state.battleEndAt = 0;
@@ -462,7 +646,11 @@
       state.gauge = 50;
       state.matchWinnerSide = '';
       state.matchWinReason = '';
+      state.currentDisplayedArtKey = 'ready';
       state.matchRunId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      if (newPhase === 'pose_ready') {
+        applyNameOrderRolesToCurrentMatch();
+      }
     }
 
     function rebuildBracket(shouldShuffle = false) {
@@ -482,74 +670,28 @@
       if (shouldShuffle) state.contestants = list;
 
       if (list.length === 2) {
+        const [p1, p2] = sortPairByNameOrder(list[0], list[1]);
         state.matches = [
           {
             id: 'm0',
             label: '🏆 1:1 단판 결승전',
             shortLabel: '결승',
-            p1: list[0],
-            p2: list[1],
-            winner: null,
-            loser: null,
-            done: false,
-            tapsP1: 0,
-            tapsP2: 0,
+            p1, p2,
+            winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0,
           },
         ];
       } else if (list.length === 4) {
+        const [a1, a2] = sortPairByNameOrder(list[0], list[1]);
+        const [b1, b2] = sortPairByNameOrder(list[2], list[3]);
         state.matches = [
-          {
-            id: 'm0',
-            label: '🔥 준결승 1경기 (4강 A조)',
-            shortLabel: '4강 1경기',
-            p1: list[0],
-            p2: list[1],
-            winner: null,
-            loser: null,
-            done: false,
-            tapsP1: 0,
-            tapsP2: 0,
-          },
-          {
-            id: 'm1',
-            label: '🔥 준결승 2경기 (4강 B조)',
-            shortLabel: '4강 2경기',
-            p1: list[2],
-            p2: list[3],
-            winner: null,
-            loser: null,
-            done: false,
-            tapsP1: 0,
-            tapsP2: 0,
-          },
-          {
-            id: 'm2',
-            label: '🥉 3·4위 결정전',
-            shortLabel: '3·4위전',
-            p1: null,
-            p2: null,
-            winner: null,
-            loser: null,
-            done: false,
-            tapsP1: 0,
-            tapsP2: 0,
-          },
-          {
-            id: 'm3',
-            label: '🏆 대망의 결승전 (1·2위전)',
-            shortLabel: '결승전',
-            p1: null,
-            p2: null,
-            winner: null,
-            loser: null,
-            done: false,
-            tapsP1: 0,
-            tapsP2: 0,
-          },
+          { id: 'm0', label: '🔥 준결승 1경기 (4강 A조)', shortLabel: '4강 1경기', p1: a1, p2: a2, winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0 },
+          { id: 'm1', label: '🔥 준결승 2경기 (4강 B조)', shortLabel: '4강 2경기', p1: b1, p2: b2, winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0 },
+          { id: 'm2', label: '🥉 3·4위 결정전', shortLabel: '3·4위전', p1: null, p2: null, winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0 },
+          { id: 'm3', label: '🏆 대망의 결승전 (1·2위전)', shortLabel: '결승전', p1: null, p2: null, winner: null, loser: null, done: false, tapsP1: 0, tapsP2: 0 },
         ];
       }
 
-      resetCurrentMatchState('coin_ready');
+      resetCurrentMatchState('pose_ready');
       attachHostTapListeners();
       syncSessionToFirestore();
       renderFull();
@@ -572,22 +714,25 @@
         return;
       }
 
-      // 4-player tournament progression
       const m0 = state.matches[0];
       const m1 = state.matches[1];
-      const m2 = state.matches[2]; // 3·4위전
-      const m3 = state.matches[3]; // 결승전
+      const m2 = state.matches[2];
+      const m3 = state.matches[3];
 
       if (m0.done && m1.done) {
-        if (!m2.p1) m2.p1 = m0.loser;
-        if (!m2.p2) m2.p2 = m1.loser;
-        if (!m3.p1) m3.p1 = m0.winner;
-        if (!m3.p2) m3.p2 = m1.winner;
+        if (!m2.p1) {
+          const [l1, l2] = sortPairByNameOrder(m0.loser, m1.loser);
+          m2.p1 = l1; m2.p2 = l2;
+        }
+        if (!m3.p1) {
+          const [w1, w2] = sortPairByNameOrder(m0.winner, m1.winner);
+          m3.p1 = w1; m3.p2 = w2;
+        }
       }
 
       if (state.currentMatchIdx < state.matches.length - 1) {
         state.currentMatchIdx += 1;
-        resetCurrentMatchState('coin_ready');
+        resetCurrentMatchState('pose_ready');
         attachHostTapListeners();
         syncSessionToFirestore();
         sfx.pop();
@@ -607,38 +752,6 @@
       }
     }
 
-    // =========================================================================
-    // 6. Coin Toss -> Pose Ready -> 3,2,1 Countdown -> Rapid-Tap Battle Loop!
-    // =========================================================================
-    function startCoinToss() {
-      const m = getCurrentMatch();
-      if (!m || !m.p1 || !m.p2) return;
-      if (state.phase !== 'coin_ready' && state.phase !== 'pose_ready') return;
-
-      clearMatchTimers();
-      state.phase = 'coin_spinning';
-      state.attackerSide = '';
-      state.defenderSide = '';
-      sfx.coin();
-      syncSessionToFirestore();
-      renderFull();
-
-      state.coinTimer = setTimeout(() => {
-        state.coinTimer = null;
-        const leftIsAttacker = Math.random() < 0.5;
-        state.attackerSide = leftIsAttacker ? 'left' : 'right';
-        state.defenderSide = leftIsAttacker ? 'right' : 'left';
-        const atkName = leftIsAttacker ? m.p1.name : m.p2.name;
-        const defName = leftIsAttacker ? m.p2.name : m.p1.name;
-        state.coinResultText = `⚔️ 공격(벌리기): ${atkName}  vs  🛡️ 수비(버티기): ${defName}`;
-        state.phase = 'pose_ready';
-        sfx.pop();
-        syncSessionToFirestore();
-        renderFull();
-        showToast(`🪙 동전 결과! ${atkName}(공격) vs ${defName}(수비) 자세 완료!`, 'success');
-      }, 1680);
-    }
-
     function swapAttackDefense() {
       const m = getCurrentMatch();
       if (!m || state.phase !== 'pose_ready') return;
@@ -647,12 +760,15 @@
       state.defenderSide = prevAtk;
       const atkName = state.attackerSide === 'left' ? m.p1.name : m.p2.name;
       const defName = state.defenderSide === 'left' ? m.p1.name : m.p2.name;
-      state.coinResultText = `⚔️ 공격(벌리기): ${atkName}  vs  🛡️ 수비(버티기): ${defName}`;
+      state.roleBannerText = `⚔️ 공격(벌리기): ${atkName}  vs  🛡️ 수비(버티기): ${defName}`;
       sfx.pop();
       syncSessionToFirestore();
       renderFull();
     }
 
+    // =========================================================================
+    // 7. 3, 2, 1 Countdown -> Rapid-Tap Battle Loop -> Dramatic Win Finish!
+    // =========================================================================
     async function startCountdownAndBattle() {
       const m = getCurrentMatch();
       if (!m || !m.p1 || !m.p2 || !state.attackerSide) return;
@@ -668,12 +784,12 @@
       state.gauge = 50;
       state.matchWinnerSide = '';
       state.matchWinReason = '';
+      state.currentDisplayedArtKey = 'ready';
       state.matchRunId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       state.phase = 'countdown';
       state.countdownVal = 3;
       state.battleRemainingMs = state.timeLimitSec * 1000;
 
-      // Clear tap docs & attach fresh listeners for this matchRunId
       await resetTapDocsForCurrentRun();
       attachHostTapListeners();
       await syncSessionToFirestore();
@@ -700,6 +816,7 @@
       state.battleStartAt = now;
       state.battleEndAt = now + state.timeLimitSec * 1000;
       state.battleRemainingMs = state.timeLimitSec * 1000;
+      state.currentDisplayedArtKey = 'neutral';
       sfx.go();
       syncSessionToFirestore();
       renderFull();
@@ -710,7 +827,7 @@
         state.battleRemainingMs = rem;
         recomputeBattleGaugeAndDom();
 
-        // 공격자 압도적 KO (다리 완전 개방 100%!)
+        // 공격자 압도적 KO (다리 완전 개방 -> 가랑이 찢어짐!)
         if (state.gauge >= 100) {
           finishCurrentBattle(state.attackerSide, 'ko');
           return;
@@ -733,6 +850,26 @@
       state.battleRafId = requestAnimationFrame(loop);
     }
 
+    function getSceneKeyForCurrentState() {
+      if (state.phase === 'match_result') {
+        return state.matchWinnerSide === state.attackerSide ? 'attack_win' : 'defense_win';
+      }
+      if (state.phase === 'battling') {
+        if (state.gauge > 64) return 'attack_adv';
+        if (state.gauge < 36) return 'defense_adv';
+        return 'neutral';
+      }
+      return 'ready';
+    }
+
+    function getResolvedCustomArtUrl(sceneKey) {
+      if (state.customArt[sceneKey]) return state.customArt[sceneKey];
+      // 대체 폴백: 전투 중 이미지가 일부만 업로드됐을 때 neutral 또는 ready 사용
+      if ((sceneKey === 'attack_adv' || sceneKey === 'defense_adv') && state.customArt.neutral) return state.customArt.neutral;
+      if (sceneKey === 'neutral' && state.customArt.ready) return state.customArt.ready;
+      return '';
+    }
+
     function recomputeBattleGaugeAndDom() {
       state.tapsLeft = state.remoteTapsLeft + state.localTapsLeft;
       state.tapsRight = state.remoteTapsRight + state.localTapsRight;
@@ -741,12 +878,10 @@
       const defTaps = state.defenderSide === 'left' ? state.tapsLeft : state.tapsRight;
       const diff = atkTaps - defTaps;
 
-      // diff = 0 -> 50% (중립) / diff = +KO_DIFF_THRESHOLD -> 100% (공격 KO!) / diff = -KO_DIFF_THRESHOLD -> 0% (수비 철벽!)
       const targetGauge = Math.max(0, Math.min(100, 50 + (diff / KO_DIFF_THRESHOLD) * 50));
       state.gauge += (targetGauge - state.gauge) * 0.25;
       if (Math.abs(targetGauge - state.gauge) < 0.25) state.gauge = targetGauge;
 
-      // Fast DOM updates without full re-render (60fps smooth legs & gauge!)
       const timerEl = document.getElementById('battle-timer-txt');
       if (timerEl) timerEl.textContent = `${(state.battleRemainingMs / 1000).toFixed(1)}초`;
 
@@ -761,13 +896,23 @@
       if (gaugeFill) gaugeFill.style.width = `${state.gauge.toFixed(1)}%`;
       if (gaugeKnob) gaugeKnob.style.left = `calc(${state.gauge.toFixed(1)}% - 12px)`;
       if (gaugeStatus) {
-        if (diff > 0) gaugeStatus.textContent = `⚔️ 공격 우세! 다리가 벌어지고 있습니다 (+${diff}타)`;
-        else if (diff < 0) gaugeStatus.textContent = `🛡️ 수비 철벽! 꽉 조여서 버티는 중 (+${Math.abs(diff)}타)`;
+        if (diff > 0) gaugeStatus.textContent = `⚔️ 공격 우세! 수비자 다리가 벌어지고 있습니다 (+${diff}타)`;
+        else if (diff < 0) gaugeStatus.textContent = `🛡️ 수비 우세! 공격자 다리가 쪼그라드는 중 (+${Math.abs(diff)}타)`;
         else gaugeStatus.textContent = `🔥 팽팽한 힘겨루기!! (동타)`;
       }
 
-      // Live SVG Arena Leg Angle Update!
-      updateSvgArenaAngles();
+      // 커스텀 이미지가 있으면 상태에 맞춰 src만 즉시 스왑 (깜빡임 제로!)
+      const customImgEl = document.getElementById('arena-custom-img');
+      if (customImgEl) {
+        const nextKey = getSceneKeyForCurrentState();
+        if (nextKey !== state.currentDisplayedArtKey) {
+          state.currentDisplayedArtKey = nextKey;
+          const nextUrl = getResolvedCustomArtUrl(nextKey);
+          if (nextUrl && customImgEl.src !== nextUrl) customImgEl.src = nextUrl;
+        }
+      } else {
+        updateSvgArenaAngles();
+      }
     }
 
     function finishCurrentBattle(winnerSide, reason) {
@@ -781,10 +926,15 @@
       state.tapsLeft = state.remoteTapsLeft + state.localTapsLeft;
       state.tapsRight = state.remoteTapsRight + state.localTapsRight;
 
-      if (winnerSide === state.attackerSide) {
-        state.gauge = Math.max(state.gauge, reason === 'ko' ? 100 : 78);
+      const isAttackWin = winnerSide === state.attackerSide;
+      if (isAttackWin) {
+        state.gauge = 100;
+        sfx.rip();
+        setTimeout(() => sfx.fanfare(), 350);
       } else {
-        state.gauge = Math.min(state.gauge, 18);
+        state.gauge = 0;
+        sfx.shrink();
+        setTimeout(() => sfx.fanfare(), 350);
       }
 
       const winner = winnerSide === 'left' ? m.p1 : m.p2;
@@ -795,10 +945,7 @@
       m.tapsP1 = state.tapsLeft;
       m.tapsP2 = state.tapsRight;
 
-      if (reason === 'ko') sfx.ko();
-      else sfx.fanfare();
-      launchConfetti(120);
-
+      launchConfetti(130);
       syncSessionToFirestore();
       renderFull();
     }
@@ -812,7 +959,7 @@
     }
 
     // =========================================================================
-    // 7. Firestore Real-Time Sync (Host <-> Phone Tap Pads)
+    // 8. Firestore Real-Time Sync (Host <-> Phone Tap Pads)
     // =========================================================================
     async function resetTapDocsForCurrentRun() {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode || !state.matchRunId) return;
@@ -890,7 +1037,6 @@
           const d = snap.data();
           if (d.connectedPhones && typeof d.connectedPhones === 'object') {
             state.connectedPhones = d.connectedPhones;
-            // Only re-render header badge during battle so 60fps animation isn't interrupted
             if (state.phase === 'battling') {
               const badge = document.getElementById('host-phone-count-badge');
               if (badge) badge.textContent = `📱 폰 연타패드: ${getActiveConnectedPhonesList().length}명`;
@@ -935,14 +1081,12 @@
           }
         }
 
-        // Reset local tap counter on new matchRunId
         if (data.matchRunId && state.phoneSyncedMatchRunId !== data.matchRunId) {
           state.phoneSyncedMatchRunId = data.matchRunId;
           state.phoneLocalTaps = 0;
           state.phoneLastSyncedTaps = 0;
         }
 
-        // Haptic & SFX cues on phone
         if (data.phase === 'battling' && prevPhase !== 'battling') {
           sfx.go();
           if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
@@ -955,7 +1099,6 @@
         renderFull();
       });
 
-      // High-frequency throttled tap flusher (every 150ms during battle!)
       if (state.phoneFlushTimer) clearInterval(state.phoneFlushTimer);
       state.phoneFlushTimer = setInterval(() => {
         flushPhoneTapsToFirestore(false);
@@ -1002,24 +1145,17 @@
     }
 
     // =========================================================================
-    // 8. Dynamic Thigh Wrestling SVG Character Arena (Inspired by Reference Photo!)
-    //    - 두 흰색 의자에 마주 앉아 의자 양옆을 손으로 꽉 잡은 자세!
-    //    - 공격자(안쪽 다리)가 바깥쪽으로 밀어 벌리고, 수비자(바깥쪽 다리)가 안쪽으로 조임!
-    //    - state.gauge (0~100)에 따라 실시간 60fps로 다리 각도·땀방울·스파크가 변함!
+    // 9. Arena Visual Renderer (Custom Uploaded Image OR Upgraded Comic SVG!)
+    //    - 공격자 승리 시: 수비자 가랑이 찢어짐 💥 ("찌지직!! 쩍!!") 연출!
+    //    - 수비자 승리 시: 공격자 다리 쪼그라듦 🗜️ ("꾸깃!! 쪼그라듦!!") 연출!
     // =========================================================================
     function computeLegGeometry(gaugeVal, attackerSide) {
-      // gaugeVal: 0 (완전 오므림/수비 압승) ~ 50 (중립) ~ 100 (완전 벌어짐/공격 KO!)
       const g = Math.max(0, Math.min(100, Number(gaugeVal ?? 50)));
-      const p = g / 100; // 0..1
-
-      // 공격자(안쪽) 무릎 Y 벌어짐 폭: 16px(꽉 조임) ~ 88px(활짝 벌어짐!)
-      const innerSpread = 16 + p * 74;
-      // 수비자(바깥쪽) 무릎 Y 폭: 공격자 무릎 바깥쪽을 감싸며 따라 벌어짐 (+20px)
+      const p = g / 100;
+      const innerSpread = 12 + p * 82; // 12px(완전 쪼그라듦) ~ 94px(완전 쩍벌!)
       const outerSpread = innerSpread + 20;
-
-      const leftSpread = attackerSide === 'left' ? innerSpread : (attackerSide === 'right' ? outerSpread : 36);
-      const rightSpread = attackerSide === 'right' ? innerSpread : (attackerSide === 'left' ? outerSpread : 36);
-
+      const leftSpread = attackerSide === 'left' ? innerSpread : outerSpread;
+      const rightSpread = attackerSide === 'right' ? innerSpread : outerSpread;
       return { leftSpread, rightSpread, innerSpread, outerSpread, p };
     }
 
@@ -1028,28 +1164,22 @@
       const { leftSpread, rightSpread, innerSpread, p } = computeLegGeometry(state.gauge, state.attackerSide);
       const isAtkLeft = state.attackerSide === 'left';
       const isAtkRight = state.attackerSide === 'right';
-
-      // Left player hip at (255, cy), knees around x=352 (if inner) or x=346 (if outer)
       const lKneeX = isAtkLeft ? 356 : 344;
       const rKneeX = isAtkRight ? 364 : 376;
 
-      // Update SVG paths directly for 60fps zero-flicker animation
       const setD = (id, d) => { const el = document.getElementById(id); if (el) el.setAttribute('d', d); };
       const setAttr = (id, k, v) => { const el = document.getElementById(id); if (el) el.setAttribute(k, v); };
 
-      // Left thighs (Upper & Lower)
       setD('leg-left-top', `M 248 ${cy - 18} Q 304 ${cy - leftSpread * 0.72} ${lKneeX} ${cy - leftSpread}`);
       setD('leg-left-bot', `M 248 ${cy + 18} Q 304 ${cy + leftSpread * 0.72} ${lKneeX} ${cy + leftSpread}`);
       setD('shin-left-top', `M ${lKneeX} ${cy - leftSpread} L ${lKneeX + 18} ${cy - leftSpread - 18}`);
       setD('shin-left-bot', `M ${lKneeX} ${cy + leftSpread} L ${lKneeX + 18} ${cy + leftSpread + 18}`);
 
-      // Right thighs (Upper & Lower)
       setD('leg-right-top', `M 472 ${cy - 18} Q 416 ${cy - rightSpread * 0.72} ${rKneeX} ${cy - rightSpread}`);
       setD('leg-right-bot', `M 472 ${cy + 18} Q 416 ${cy + rightSpread * 0.72} ${rKneeX} ${cy + rightSpread}`);
       setD('shin-right-top', `M ${rKneeX} ${cy - rightSpread} L ${rKneeX - 18} ${cy - rightSpread - 18}`);
       setD('shin-right-bot', `M ${rKneeX} ${cy + rightSpread} L ${rKneeX - 18} ${cy + rightSpread + 18}`);
 
-      // Shoes
       setAttr('shoe-left-top', 'cx', lKneeX + 22);
       setAttr('shoe-left-top', 'cy', cy - leftSpread - 20);
       setAttr('shoe-left-bot', 'cx', lKneeX + 22);
@@ -1059,72 +1189,117 @@
       setAttr('shoe-right-bot', 'cx', rKneeX - 22);
       setAttr('shoe-right-bot', 'cy', cy + rightSpread + 20);
 
-      // Clash sparks right between knees!
       const sparkTop = document.getElementById('clash-spark-top');
       const sparkBot = document.getElementById('clash-spark-bot');
       if (sparkTop) sparkTop.setAttribute('transform', `translate(360, ${cy - innerSpread - 8})`);
       if (sparkBot) sparkBot.setAttribute('transform', `translate(360, ${cy + innerSpread + 8})`);
 
-      // Direction force arrows (Pink outward if p > 0.52, Cyan inward if p < 0.48)
       const atkArrows = document.getElementById('force-arrows-attack');
       const defArrows = document.getElementById('force-arrows-defense');
       if (atkArrows) atkArrows.setAttribute('opacity', p > 0.52 ? '0.95' : '0.18');
       if (defArrows) defArrows.setAttribute('opacity', p < 0.48 ? '0.95' : '0.18');
     }
 
-    function renderThighArenaSvg(m) {
+    function renderArenaVisual(m) {
       const p1 = m?.p1 || { name: 'P1', color: '#ff2e93', avatar: '' };
       const p2 = m?.p2 || { name: 'P2', color: '#00f0ff', avatar: '' };
-      const isPoseSet = !!state.attackerSide;
       const isBattling = state.phase === 'battling';
+      const isResult = state.phase === 'match_result';
+      const isAtkWin = isResult && state.matchWinnerSide === state.attackerSide;
+      const isDefWin = isResult && state.matchWinnerSide === state.defenderSide;
       const isAtkLeft = state.attackerSide === 'left';
+
+      const sceneKey = getSceneKeyForCurrentState();
+      state.currentDisplayedArtKey = sceneKey;
+      const customUrl = getResolvedCustomArtUrl(sceneKey);
+
+      // 1) 사용자가 업로드한 커스텀 그림이 있는 경우!
+      if (customUrl) {
+        const flipStyle = !isAtkLeft ? 'transform: scaleX(-1);' : '';
+        const animClass = isAtkWin ? 'animate-rip' : (isDefWin ? 'animate-shrink' : (isBattling ? 'strain-active' : ''));
+        return `
+          <div class="relative w-full h-full max-h-[370px] rounded-3xl overflow-hidden border-2 ${isAtkWin ? 'border-sideA glow-a' : (isDefWin ? 'border-sideB glow-b' : 'border-white/15')} bg-slate-950 flex items-center justify-center">
+            <img id="arena-custom-img" src="${customUrl}" alt="허벅지 씨름 장면"
+              class="w-full h-full object-contain ${animClass}" style="${flipStyle}" />
+
+            <!-- 좌/우 참가자 아바타 & 이름 오버레이 -->
+            <div class="absolute top-3 left-3 flex items-center gap-2 bg-bgDark/85 backdrop-blur-md px-3 py-1.5 rounded-2xl border ${isAtkLeft ? 'border-sideA' : 'border-sideB'}">
+              <div class="w-8 h-8 rounded-full flex items-center justify-center font-black text-xs overflow-hidden border-2 border-white" style="background:${p1.color}; color:#0b0e1d;">
+                ${p1.avatar ? `<img src="${escapeHtml(p1.avatar)}" class="w-full h-full object-cover"/>` : escapeHtml(p1.name.slice(0, 2))}
+              </div>
+              <div class="text-left leading-tight">
+                <div class="text-[10px] font-black ${isAtkLeft ? 'text-sideA' : 'text-sideB'}">${isAtkLeft ? '⚔️ 공격' : '🛡️ 수비'}</div>
+                <div class="text-xs font-black text-white">${escapeHtml(p1.name)}</div>
+              </div>
+            </div>
+
+            <div class="absolute top-3 right-3 flex items-center gap-2 bg-bgDark/85 backdrop-blur-md px-3 py-1.5 rounded-2xl border ${!isAtkLeft ? 'border-sideA' : 'border-sideB'}">
+              <div class="text-right leading-tight">
+                <div class="text-[10px] font-black ${!isAtkLeft ? 'text-sideA' : 'text-sideB'}">${!isAtkLeft ? '⚔️ 공격' : '🛡️ 수비'}</div>
+                <div class="text-xs font-black text-white">${escapeHtml(p2.name)}</div>
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center font-black text-xs overflow-hidden border-2 border-white" style="background:${p2.color}; color:#0b0e1d;">
+                ${p2.avatar ? `<img src="${escapeHtml(p2.avatar)}" class="w-full h-full object-cover"/>` : escapeHtml(p2.name.slice(0, 2))}
+              </div>
+            </div>
+
+            <!-- 경기 종료 시 예능 자막 스탬프 (그림 중앙은 최대한 살리고 상단에 강렬하게!) -->
+            ${isAtkWin ? `
+              <div class="animate-pop absolute top-3 left-1/2 -translate-x-1/2 px-5 py-1.5 rounded-full bg-sideA border-2 border-white text-white font-black text-sm sm:text-base shadow-2xl glow-a whitespace-nowrap">
+                💥 찌지직!! 수비자 가랑이 찢어짐!! (공격 승!)
+              </div>
+            ` : ''}
+            ${isDefWin ? `
+              <div class="animate-pop absolute top-3 left-1/2 -translate-x-1/2 px-5 py-1.5 rounded-full bg-sideB border-2 border-white text-bgDark font-black text-sm sm:text-base shadow-2xl glow-b whitespace-nowrap">
+                🗜️ 꾸깃!! 공격자 다리 쪼그라듦!! (수비 승!)
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      // 2) 커스텀 이미지가 없을 때의 기본 SVG (가랑이 찢어짐 & 다리 쪼그라듦 코믹 연출 포함!)
       const isAtkRight = state.attackerSide === 'right';
       const cy = 190;
       const { leftSpread, rightSpread, innerSpread } = computeLegGeometry(state.gauge, state.attackerSide);
       const lKneeX = isAtkLeft ? 356 : 344;
       const rKneeX = isAtkRight ? 364 : 376;
 
-      const p1RoleText = isAtkLeft ? '⚔️ 공격 (다리 벌리기!)' : (isAtkRight ? '🛡️ 수비 (다리 버티기!)' : '🪙 동전 대기');
-      const p2RoleText = isAtkRight ? '⚔️ 공격 (다리 벌리기!)' : (isAtkLeft ? '🛡️ 수비 (다리 버티기!)' : '🪙 동전 대기');
-      const p1RoleColor = isAtkLeft ? '#ff2e93' : (isAtkRight ? '#00f0ff' : '#ffd166');
-      const p2RoleColor = isAtkRight ? '#ff2e93' : (isAtkLeft ? '#00f0ff' : '#ffd166');
+      const p1RoleText = isAtkLeft ? '⚔️ 공격 (다리 벌리기!)' : '🛡️ 수비 (다리 버티기!)';
+      const p2RoleText = isAtkRight ? '⚔️ 공격 (다리 벌리기!)' : '🛡️ 수비 (다리 버티기!)';
+      const p1RoleColor = isAtkLeft ? '#ff2e93' : '#00f0ff';
+      const p2RoleColor = isAtkRight ? '#ff2e93' : '#00f0ff';
 
-      // Draw inner legs first, outer legs on top for realistic thigh-wrestling overlap!
+      // 패배자 위치 (가랑이 찢어짐 = 수비자 엉덩이 부근 / 쪼그라듦 = 공격자 무릎 부근)
+      const defHipX = isAtkLeft ? 470 : 250;
+      const atkKneeMidX = isAtkLeft ? 330 : 390;
+
       const leftLegsSvg = `
-        <g id="group-legs-left" class="${isBattling ? 'strain-active' : ''}">
-          <!-- 종아리 & 운동화 -->
+        <g id="group-legs-left" class="${isBattling ? 'strain-active' : (isDefWin && isAtkLeft ? 'animate-shrink' : (isAtkWin && !isAtkLeft ? 'animate-rip' : ''))}">
           <path id="shin-left-top" d="M ${lKneeX} ${cy - leftSpread} L ${lKneeX + 18} ${cy - leftSpread - 18}" stroke="#f3cfb3" stroke-width="18" stroke-linecap="round" fill="none"/>
           <path id="shin-left-bot" d="M ${lKneeX} ${cy + leftSpread} L ${lKneeX + 18} ${cy + leftSpread + 18}" stroke="#f3cfb3" stroke-width="18" stroke-linecap="round" fill="none"/>
           <ellipse id="shoe-left-top" cx="${lKneeX + 22}" cy="${cy - leftSpread - 20}" rx="14" ry="8" fill="#1e293b" stroke="#ffffff" stroke-width="2"/>
           <ellipse id="shoe-left-bot" cx="${lKneeX + 22}" cy="${cy + leftSpread + 20}" rx="14" ry="8" fill="#1e293b" stroke="#ffffff" stroke-width="2"/>
-          <!-- 허벅지 (반바지 포함) -->
-          <path id="leg-left-top" d="M 248 ${cy - 18} Q 304 ${cy - leftSpread * 0.72} ${lKneeX} ${cy - leftSpread}" stroke="${p1RoleColor}" stroke-width="30" stroke-linecap="round" fill="none"/>
-          <path id="leg-left-bot" d="M 248 ${cy + 18} Q 304 ${cy + leftSpread * 0.72} ${lKneeX} ${cy + leftSpread}" stroke="${p1RoleColor}" stroke-width="30" stroke-linecap="round" fill="none"/>
-          <path d="M 248 ${cy - 18} Q 304 ${cy - leftSpread * 0.72} ${lKneeX} ${cy - leftSpread}" stroke="#ffffff" stroke-opacity="0.22" stroke-width="8" stroke-linecap="round" fill="none"/>
-          <path d="M 248 ${cy + 18} Q 304 ${cy + leftSpread * 0.72} ${lKneeX} ${cy + leftSpread}" stroke="#ffffff" stroke-opacity="0.22" stroke-width="8" stroke-linecap="round" fill="none"/>
+          <path id="leg-left-top" d="M 248 ${cy - 18} Q 304 ${cy - leftSpread * 0.72} ${lKneeX} ${cy - leftSpread}" stroke="${p1RoleColor}" stroke-width="${isDefWin && isAtkLeft ? 20 : 30}" stroke-linecap="round" fill="none"/>
+          <path id="leg-left-bot" d="M 248 ${cy + 18} Q 304 ${cy + leftSpread * 0.72} ${lKneeX} ${cy + leftSpread}" stroke="${p1RoleColor}" stroke-width="${isDefWin && isAtkLeft ? 20 : 30}" stroke-linecap="round" fill="none"/>
         </g>
       `;
 
       const rightLegsSvg = `
-        <g id="group-legs-right" class="${isBattling ? 'strain-active' : ''}">
-          <!-- 종아리 & 운동화 -->
+        <g id="group-legs-right" class="${isBattling ? 'strain-active' : (isDefWin && isAtkRight ? 'animate-shrink' : (isAtkWin && !isAtkRight ? 'animate-rip' : ''))}">
           <path id="shin-right-top" d="M ${rKneeX} ${cy - rightSpread} L ${rKneeX - 18} ${cy - rightSpread - 18}" stroke="#ecc2a3" stroke-width="18" stroke-linecap="round" fill="none"/>
           <path id="shin-right-bot" d="M ${rKneeX} ${cy + rightSpread} L ${rKneeX - 18} ${cy + rightSpread + 18}" stroke="#ecc2a3" stroke-width="18" stroke-linecap="round" fill="none"/>
           <ellipse id="shoe-right-top" cx="${rKneeX - 22}" cy="${cy - rightSpread - 20}" rx="14" ry="8" fill="#0f172a" stroke="#ffffff" stroke-width="2"/>
           <ellipse id="shoe-right-bot" cx="${rKneeX - 22}" cy="${cy + rightSpread + 20}" rx="14" ry="8" fill="#0f172a" stroke="#ffffff" stroke-width="2"/>
-          <!-- 허벅지 (반바지 포함) -->
-          <path id="leg-right-top" d="M 472 ${cy - 18} Q 416 ${cy - rightSpread * 0.72} ${rKneeX} ${cy - rightSpread}" stroke="${p2RoleColor}" stroke-width="30" stroke-linecap="round" fill="none"/>
-          <path id="leg-right-bot" d="M 472 ${cy + 18} Q 416 ${cy + rightSpread * 0.72} ${rKneeX} ${cy + rightSpread}" stroke="${p2RoleColor}" stroke-width="30" stroke-linecap="round" fill="none"/>
-          <path d="M 472 ${cy - 18} Q 416 ${cy - rightSpread * 0.72} ${rKneeX} ${cy - rightSpread}" stroke="#ffffff" stroke-opacity="0.22" stroke-width="8" stroke-linecap="round" fill="none"/>
-          <path d="M 472 ${cy + 18} Q 416 ${cy + rightSpread * 0.72} ${rKneeX} ${cy + rightSpread}" stroke="#ffffff" stroke-opacity="0.22" stroke-width="8" stroke-linecap="round" fill="none"/>
+          <path id="leg-right-top" d="M 472 ${cy - 18} Q 416 ${cy - rightSpread * 0.72} ${rKneeX} ${cy - rightSpread}" stroke="${p2RoleColor}" stroke-width="${isDefWin && isAtkRight ? 20 : 30}" stroke-linecap="round" fill="none"/>
+          <path id="leg-right-bot" d="M 472 ${cy + 18} Q 416 ${cy + rightSpread * 0.72} ${rKneeX} ${cy + rightSpread}" stroke="${p2RoleColor}" stroke-width="${isDefWin && isAtkRight ? 20 : 30}" stroke-linecap="round" fill="none"/>
         </g>
       `;
 
-      // Outer (defender) rendered slightly after inner (attacker) so knees visibly wrap outside!
       const orderedLegs = isAtkLeft ? `${leftLegsSvg}${rightLegsSvg}` : `${rightLegsSvg}${leftLegsSvg}`;
 
       return `
-        <svg viewBox="0 0 720 380" class="w-full h-full max-h-[340px] select-none" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 720 380" class="w-full h-full max-h-[360px] select-none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="matGlow" cx="50%" cy="50%" r="55%">
               <stop offset="0%" stop-color="#1e294f"/>
@@ -1134,8 +1309,7 @@
             <clipPath id="clip-p2-head"><circle cx="528" cy="${cy}" r="36"/></clipPath>
           </defs>
 
-          <!-- 경기장 바닥 매트 & 격자 -->
-          <rect x="12" y="12" width="696" height="356" rx="28" fill="url(#matGlow)" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+          <rect x="12" y="12" width="696" height="356" rx="28" fill="url(#matGlow)" stroke="${isAtkWin ? '#ff2e93' : (isDefWin ? '#00f0ff' : 'rgba(255,255,255,0.12)')}" stroke-width="${isResult ? 3.5 : 2}"/>
           <circle cx="360" cy="${cy}" r="128" fill="none" stroke="rgba(255,209,102,0.18)" stroke-width="3" stroke-dasharray="10 8"/>
           <line x1="360" y1="30" x2="360" y2="350" stroke="rgba(255,255,255,0.08)" stroke-width="2" stroke-dasharray="6 6"/>
 
@@ -1149,31 +1323,20 @@
             <text x="0" y="4" font-family="Noto Sans KR, sans-serif" font-size="13.5" font-weight="900" fill="${p2RoleColor}" text-anchor="middle">${escapeHtml(p2RoleText)}</text>
           </g>
 
-          <!-- 왼쪽 흰색 플라스틱 의자 (첨부 사진 구도!) -->
+          <!-- 흰색 의자 2개 -->
           <g transform="translate(148, ${cy})">
             <rect x="-32" y="-56" width="84" height="112" rx="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="3"/>
             <path d="M -38 -60 Q -52 0 -38 60 L -22 56 Q -34 0 -22 -56 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2.5"/>
           </g>
-
-          <!-- 오른쪽 흰색 플라스틱 의자 -->
           <g transform="translate(572, ${cy})">
             <rect x="-52" y="-56" width="84" height="112" rx="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="3"/>
             <path d="M 38 -60 Q 52 0 38 60 L 22 56 Q 34 0 22 -56 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2.5"/>
           </g>
 
-          <!-- 맞물린 양쪽 허벅지 & 무릎! -->
-          ${isPoseSet ? orderedLegs : `
-            <!-- 동전 던지기 전 대기 자세 (나란히 앉아 대치) -->
-            <g opacity="0.88">
-              <path d="M 248 ${cy - 18} L 322 ${cy - 22}" stroke="#64748b" stroke-width="28" stroke-linecap="round"/>
-              <path d="M 248 ${cy + 18} L 322 ${cy + 22}" stroke="#64748b" stroke-width="28" stroke-linecap="round"/>
-              <path d="M 472 ${cy - 18} L 398 ${cy - 22}" stroke="#64748b" stroke-width="28" stroke-linecap="round"/>
-              <path d="M 472 ${cy + 18} L 398 ${cy + 22}" stroke="#64748b" stroke-width="28" stroke-linecap="round"/>
-            </g>
-          `}
+          ${orderedLegs}
 
-          <!-- 힘의 방향 화살표 (공격: 위아래 바깥으로 벌리기 / 수비: 위아래 안쪽으로 조이기) -->
-          ${isPoseSet ? `
+          <!-- 힘의 방향 화살표 -->
+          ${!isResult ? `
             <g id="force-arrows-attack" opacity="${state.gauge > 52 ? '0.95' : '0.25'}">
               <path d="M 360 ${cy - 102} L 348 ${cy - 84} L 372 ${cy - 84} Z" fill="#ff2e93"/>
               <path d="M 360 ${cy + 102} L 348 ${cy + 84} L 372 ${cy + 84} Z" fill="#ff2e93"/>
@@ -1186,35 +1349,29 @@
             </g>
           ` : ''}
 
-          <!-- 왼쪽 플레이어 상체 + 의자를 꽉 잡은 양팔 + 얼굴 아바타 -->
+          <!-- 왼쪽 플레이어 -->
           <g class="${isBattling ? 'strain-active' : ''}">
-            <!-- 의자 양옆을 잡은 두 팔 -->
             <path d="M 206 ${cy - 34} Q 178 ${cy - 54} 166 ${cy - 54}" stroke="#f3cfb3" stroke-width="15" stroke-linecap="round" fill="none"/>
             <path d="M 206 ${cy + 34} Q 178 ${cy + 54} 166 ${cy + 54}" stroke="#f3cfb3" stroke-width="15" stroke-linecap="round" fill="none"/>
-            <!-- 상체 (유니폼) -->
             <ellipse cx="218" cy="${cy}" rx="34" ry="44" fill="${p1.color}" stroke="#ffffff" stroke-width="2.5"/>
-            <!-- 머리 아바타 -->
             <circle cx="192" cy="${cy}" r="38" fill="#0f172a" stroke="${p1RoleColor}" stroke-width="4"/>
             ${p1.avatar
               ? `<image href="${escapeHtml(p1.avatar)}" x="156" y="${cy - 36}" width="72" height="72" clip-path="url(#clip-p1-head)" preserveAspectRatio="xMidYMid slice"/>`
               : `<circle cx="192" cy="${cy}" r="35" fill="${p1.color}"/><text x="192" y="${cy + 8}" font-family="Noto Sans KR, sans-serif" font-size="22" font-weight="900" fill="#0b0e1d" text-anchor="middle">${escapeHtml(p1.name.slice(0, 2))}</text>`}
           </g>
 
-          <!-- 오른쪽 플레이어 상체 + 의자를 꽉 잡은 양팔 + 얼굴 아바타 -->
+          <!-- 오른쪽 플레이어 -->
           <g class="${isBattling ? 'strain-active' : ''}">
-            <!-- 의자 양옆을 잡은 두 팔 -->
             <path d="M 514 ${cy - 34} Q 542 ${cy - 54} 554 ${cy - 54}" stroke="#ecc2a3" stroke-width="15" stroke-linecap="round" fill="none"/>
             <path d="M 514 ${cy + 34} Q 542 ${cy + 54} 554 ${cy + 54}" stroke="#ecc2a3" stroke-width="15" stroke-linecap="round" fill="none"/>
-            <!-- 상체 (유니폼) -->
             <ellipse cx="502" cy="${cy}" rx="34" ry="44" fill="${p2.color}" stroke="#ffffff" stroke-width="2.5"/>
-            <!-- 머리 아바타 -->
             <circle cx="528" cy="${cy}" r="38" fill="#0f172a" stroke="${p2RoleColor}" stroke-width="4"/>
             ${p2.avatar
               ? `<image href="${escapeHtml(p2.avatar)}" x="492" y="${cy - 36}" width="72" height="72" clip-path="url(#clip-p2-head)" preserveAspectRatio="xMidYMid slice"/>`
               : `<circle cx="528" cy="${cy}" r="35" fill="${p2.color}"/><text x="528" y="${cy + 8}" font-family="Noto Sans KR, sans-serif" font-size="22" font-weight="900" fill="#0b0e1d" text-anchor="middle">${escapeHtml(p2.name.slice(0, 2))}</text>`}
           </g>
 
-          <!-- 무릎 격돌 스파크 이펙트 (전투 중 활성화!) -->
+          <!-- 전투 중 무릎 스파크 -->
           ${isBattling ? `
             <g id="clash-spark-top" transform="translate(360, ${cy - innerSpread - 8})">
               <polygon class="spark-fx" points="0,-16 4,-4 16,0 4,4 0,16 -4,4 -16,0 -4,-4" fill="#ffd166" stroke="#ffffff" stroke-width="1.5"/>
@@ -1224,12 +1381,34 @@
             </g>
           ` : ''}
 
+          <!-- 💥 공격자 승리 전용 연출: 수비자 가랑이 찢어짐 ("찌지직!! 쩍!!") -->
+          ${isAtkWin ? `
+            <g class="animate-rip" transform="translate(${defHipX}, ${cy})">
+              <!-- 번개 모양 가랑이 찢어짐 효과 -->
+              <polygon points="-28,-22 -6,-10 18,-26 8,0 26,20 -2,10 -24,26 -10,2" fill="#ffd166" stroke="#ff2e93" stroke-width="3.5"/>
+              <path d="M -16 -32 L 0 -10 L -10 2 L 14 34" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
+              <rect x="-82" y="-66" width="164" height="32" rx="16" fill="#ff2e93" stroke="#ffffff" stroke-width="2.5"/>
+              <text x="0" y="-45" font-family="Noto Sans KR, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle">💥 찌지직!! 가랑이 쩍!</text>
+            </g>
+          ` : ''}
+
+          <!-- 🗜️ 수비자 승리 전용 연출: 공격자 다리 쪼그라듦 ("꾸깃!! 쪼그라듦!!") -->
+          ${isDefWin ? `
+            <g class="animate-shrink" transform="translate(${atkKneeMidX}, ${cy})">
+              <!-- 위아래에서 꽉 누르는 압축 화살표 -->
+              <path d="M 0 -70 L 0 -30 M -14 -44 L 0 -28 L 14 -44" stroke="#00f0ff" stroke-width="5" stroke-linecap="round" fill="none"/>
+              <path d="M 0 70 L 0 30 M -14 44 L 0 28 L 14 44" stroke="#00f0ff" stroke-width="5" stroke-linecap="round" fill="none"/>
+              <rect x="-82" y="-108" width="164" height="32" rx="16" fill="#00f0ff" stroke="#ffffff" stroke-width="2.5"/>
+              <text x="0" y="-87" font-family="Noto Sans KR, sans-serif" font-size="14" font-weight="900" fill="#0b0e1d" text-anchor="middle">🗜️ 꾸깃!! 다리 쪼그라듦!</text>
+            </g>
+          ` : ''}
+
           <!-- 하단 이름표 -->
-          <g transform="translate(192, 336)">
+          <g transform="translate(192, 338)">
             <rect x="-78" y="-17" width="156" height="32" rx="16" fill="#0f172a" stroke="rgba(255,255,255,0.22)" stroke-width="1.8"/>
             <text x="0" y="5" font-family="Noto Sans KR, sans-serif" font-size="15" font-weight="900" fill="#ffffff" text-anchor="middle">${escapeHtml(p1.name)}</text>
           </g>
-          <g transform="translate(528, 336)">
+          <g transform="translate(528, 338)">
             <rect x="-78" y="-17" width="156" height="32" rx="16" fill="#0f172a" stroke="rgba(255,255,255,0.22)" stroke-width="1.8"/>
             <text x="0" y="5" font-family="Noto Sans KR, sans-serif" font-size="15" font-weight="900" fill="#ffffff" text-anchor="middle">${escapeHtml(p2.name)}</text>
           </g>
@@ -1238,7 +1417,7 @@
     }
 
     // =========================================================================
-    // 9. Navigation Helpers
+    // 10. Navigation Helpers
     // =========================================================================
     function goBackToBoard() {
       clearMatchTimers();
@@ -1269,10 +1448,11 @@
     }
 
     // =========================================================================
-    // 10. Host & Phone UI Renderers
+    // 11. Host & Phone UI Renderers
     // =========================================================================
     function renderHeader() {
       const phones = getActiveConnectedPhonesList();
+      const uploadedCount = Object.keys(state.customArt).length;
       return `
         <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2">
           <div class="w-full max-w-[1760px] mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -1284,6 +1464,7 @@
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__thigh.openArtModal()" class="px-3 py-1.5 rounded-xl bg-sideA/25 hover:bg-sideA/40 border border-sideA text-xs font-black text-pink-100 transition">🖼️ 허벅지 그림 설정 (${uploadedCount}/6)</button>
               <button onclick="window.__thigh.openPhoneQr()" class="px-3 py-1.5 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-xs font-black text-cyan-100 transition">📱 폰 연타패드 QR</button>
               <button onclick="window.__thigh.openContestants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/35 border border-emerald/50 text-xs font-black text-emerald transition">👥 참가자 (${state.contestants.length}명)</button>
               <button onclick="window.__thigh.backToBoard()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-gold transition">🎴 게임판으로</button>
@@ -1297,7 +1478,6 @@
       `;
     }
 
-    // 3명 또는 5명 이상일 때 표시되는 참여 불가 안내 화면!
     function renderInvalidCountView() {
       const cnt = state.contestants.length;
       return `
@@ -1327,7 +1507,6 @@
       `;
     }
 
-    // 4명 토너먼트 / 2명 단판 최종 순위 확정 시상식
     function renderTournamentDoneView() {
       const medals = ['🥇 1위 (우승!)', '🥈 2위', '🥉 3위', '4위'];
       return `
@@ -1337,7 +1516,6 @@
               <span class="inline-block px-4 py-1 rounded-full bg-gold/20 border border-gold text-gold text-xs font-black">🦵 THIGH WRESTLING FINAL RANKING</span>
               <h1 class="text-3xl sm:text-5xl font-black text-white">🏆 허벅지 씨름 최종 순위 확정!!</h1>
             </div>
-
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
               ${state.finalRankings.map((r, i) => `
                 <div class="rounded-2xl p-4 border-2 ${i === 0 ? 'bg-gold/15 border-gold glow-gold' : (i === 1 ? 'bg-slate-800/90 border-slate-400/50' : 'bg-slate-900/90 border-white/15')} flex items-center justify-between gap-3">
@@ -1356,17 +1534,10 @@
                 </div>
               `).join('')}
             </div>
-
             <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button onclick="window.__thigh.restartBracket(false)" class="px-6 py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-sm shadow-lg transition">
-                🔄 같은 대진으로 다시 한 판!
-              </button>
-              <button onclick="window.__thigh.restartBracket(true)" class="px-6 py-3.5 rounded-2xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-sideB font-black text-sm transition">
-                🔀 대진표 섞어서 다시 하기
-              </button>
-              <button onclick="window.__thigh.backToBoard()" class="px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">
-                🎴 게임판으로 돌아가기
-              </button>
+              <button onclick="window.__thigh.restartBracket(false)" class="px-6 py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-sm shadow-lg transition">🔄 같은 대진으로 다시 한 판!</button>
+              <button onclick="window.__thigh.restartBracket(true)" class="px-6 py-3.5 rounded-2xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-sideB font-black text-sm transition">🔀 대진표 섞어서 다시 하기</button>
+              <button onclick="window.__thigh.backToBoard()" class="px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">🎴 게임판으로 돌아가기</button>
             </div>
           </div>
         </div>
@@ -1404,22 +1575,21 @@
 
       const isBattling = state.phase === 'battling';
       const isResult = state.phase === 'match_result';
-      const isCoinReady = state.phase === 'coin_ready';
-      const isCoinSpin = state.phase === 'coin_spinning';
       const isPoseReady = state.phase === 'pose_ready';
       const isCountdown = state.phase === 'countdown';
 
       const winnerObj = state.matchWinnerSide === 'left' ? m.p1 : (state.matchWinnerSide === 'right' ? m.p2 : null);
+      const isAtkWin = isResult && state.matchWinnerSide === state.attackerSide;
       const is4Player = state.matches.length === 4;
       const nextBtnText = state.matches.length === 1
-        ? '🏆 최종 순위 확정 시상식 보기 →'
+        ? '🏆 최종 순위 확정 시상식 →'
         : (state.currentMatchIdx === 0
-            ? '🔥 다음 경기: 준결승 2경기 →'
+            ? '🔥 다음: 준결승 2경기 →'
             : (state.currentMatchIdx === 1
-                ? '🥉 다음 경기: 3·4위 결정전 →'
+                ? '🥉 다음: 3·4위 결정전 →'
                 : (state.currentMatchIdx === 2
-                    ? '🏆 대망의 결승전 (1·2위전) →'
-                    : '🏆 최종 1~4위 순위 확정 시상식 →')));
+                    ? '🏆 대망의 결승전 →'
+                    : '🏆 최종 1~4위 시상식 →')));
 
       return `
         <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1520px] mx-auto overflow-hidden">
@@ -1429,6 +1599,7 @@
               <span class="px-2.5 py-0.5 rounded-lg bg-gold/20 border border-gold/60 text-gold text-[11px] font-black">GAME #5</span>
               <h1 class="text-base sm:text-lg font-black text-white">🦵 허벅지 씨름 연타 대결</h1>
               <span class="px-3 py-0.5 rounded-full bg-sideA/20 border border-sideA/50 text-pink-200 text-xs font-black">${escapeHtml(m.label)}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">이름(가나다)순 자동 공·수 배정</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               <div class="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-xl border border-white/10">
@@ -1438,24 +1609,22 @@
                     class="px-2 py-0.5 rounded-lg text-[11px] font-black transition ${state.timeLimitSec === sec ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300 hover:text-white'}">${sec}초</button>
                 `).join('')}
               </div>
-              ${is4Player && state.currentMatchIdx === 0 && (isCoinReady || isPoseReady) ? `
+              ${is4Player && state.currentMatchIdx === 0 && isPoseReady ? `
                 <button onclick="window.__thigh.restartBracket(true)" class="px-3 py-1.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400/50 text-purple-200 text-xs font-black transition">🔀 4강 대진 섞기</button>
               ` : ''}
             </div>
           </div>
 
-          <!-- 4인 토너먼트 브래킷 바 (4명일 때만 표시) -->
           ${renderBracketStrip()}
 
           <!-- 메인 아레나 카드 -->
-          <div class="flex-1 min-h-0 neon-card rounded-3xl p-4 sm:p-5 border border-white/15 flex flex-col justify-between gap-3 relative overflow-hidden">
+          <div class="flex-1 min-h-0 neon-card rounded-3xl p-4 sm:p-5 border border-white/15 flex flex-col justify-between gap-2.5 relative overflow-hidden">
             <!-- 상단 VS & 타이머 & 연타 카운트 바 -->
             <div class="shrink-0 grid grid-cols-3 items-center gap-2">
-              <!-- 왼쪽 선수 (P1) -->
-              <div class="rounded-2xl px-3 sm:px-4 py-2 bg-slate-950/85 border-2 ${state.attackerSide === 'left' ? 'border-sideA glow-a' : (state.defenderSide === 'left' ? 'border-sideB glow-b' : 'border-white/15')} flex items-center justify-between gap-2">
+              <div class="rounded-2xl px-3 sm:px-4 py-2 bg-slate-950/85 border-2 ${state.attackerSide === 'left' ? 'border-sideA glow-a' : 'border-sideB glow-b'} flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="text-[10px] sm:text-xs font-black ${state.attackerSide === 'left' ? 'text-sideA' : (state.defenderSide === 'left' ? 'text-sideB' : 'text-gold')}">
-                    ${state.attackerSide === 'left' ? '⚔️ 공격 (벌리기)' : (state.defenderSide === 'left' ? '🛡️ 수비 (버티기)' : 'PLAYER 1')}
+                  <div class="text-[10px] sm:text-xs font-black ${state.attackerSide === 'left' ? 'text-sideA' : 'text-sideB'}">
+                    ${state.attackerSide === 'left' ? '⚔️ 공격 (벌리기)' : '🛡️ 수비 (버티기)'}
                   </div>
                   <div class="text-base sm:text-xl font-black text-white truncate">${escapeHtml(m.p1.name)}</div>
                 </div>
@@ -1465,7 +1634,6 @@
                 </div>
               </div>
 
-              <!-- 중앙 타이머 & 상태 -->
               <div class="text-center space-y-0.5">
                 <div class="text-[10px] sm:text-xs font-black text-slate-400">
                   ${isBattling ? '🔥 광속 연타 대결 중!!' : (isCountdown ? '준비!!' : (isResult ? '경기 종료!' : '제한 시간'))}
@@ -1475,35 +1643,23 @@
                 </div>
               </div>
 
-              <!-- 오른쪽 선수 (P2) -->
-              <div class="rounded-2xl px-3 sm:px-4 py-2 bg-slate-950/85 border-2 ${state.attackerSide === 'right' ? 'border-sideA glow-a' : (state.defenderSide === 'right' ? 'border-sideB glow-b' : 'border-white/15')} flex items-center justify-between gap-2">
+              <div class="rounded-2xl px-3 sm:px-4 py-2 bg-slate-950/85 border-2 ${state.attackerSide === 'right' ? 'border-sideA glow-a' : 'border-sideB glow-b'} flex items-center justify-between gap-2">
                 <div class="text-left shrink-0">
                   <div class="text-[10px] font-bold text-slate-400">연타 수</div>
                   <div id="taps-right-num" class="text-2xl sm:text-3xl font-black text-gold tabular-nums">${state.tapsRight}</div>
                 </div>
                 <div class="min-w-0 text-right">
-                  <div class="text-[10px] sm:text-xs font-black ${state.attackerSide === 'right' ? 'text-sideA' : (state.defenderSide === 'right' ? 'text-sideB' : 'text-gold')}">
-                    ${state.attackerSide === 'right' ? '⚔️ 공격 (벌리기)' : (state.defenderSide === 'right' ? '🛡️ 수비 (버티기)' : 'PLAYER 2')}
+                  <div class="text-[10px] sm:text-xs font-black ${state.attackerSide === 'right' ? 'text-sideA' : 'text-sideB'}">
+                    ${state.attackerSide === 'right' ? '⚔️ 공격 (벌리기)' : '🛡️ 수비 (버티기)'}
                   </div>
                   <div class="text-base sm:text-xl font-black text-white truncate">${escapeHtml(m.p2.name)}</div>
                 </div>
               </div>
             </div>
 
-            <!-- 중앙 캐릭터 허벅지 씨름 SVG 무대 (+ 오버레이) -->
+            <!-- 중앙 허벅지 씨름 무대 (커스텀 이미지 또는 SVG · 결과 화면에서도 그림을 가리지 않음!) -->
             <div class="flex-1 min-h-0 relative flex items-center justify-center">
-              ${renderThighArenaSvg(m)}
-
-              <!-- 동전 던지기 회전 오버레이 -->
-              ${isCoinSpin ? `
-                <div class="absolute inset-0 z-20 bg-bgDark/70 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center gap-4">
-                  <div class="coin-spinning w-32 h-32 sm:w-40 sm:h-40 rounded-full bg-gradient-to-br from-gold via-amber-400 to-yellow-600 border-8 border-yellow-200 glow-gold flex flex-col items-center justify-center text-bgDark shadow-2xl">
-                    <span class="text-4xl sm:text-5xl">🪙</span>
-                    <span class="text-xs font-black mt-1">공격 / 수비</span>
-                  </div>
-                  <div class="text-xl sm:text-2xl font-black text-gold animate-pulse">동전으로 공격(벌리기) · 수비(버티기) 추첨 중!!</div>
-                </div>
-              ` : ''}
+              ${renderArenaVisual(m)}
 
               <!-- 3, 2, 1 카운트다운 오버레이 -->
               ${isCountdown ? `
@@ -1514,86 +1670,67 @@
                   </div>
                 </div>
               ` : ''}
-
-              <!-- 경기 결과 오버레이 -->
-              ${isResult && winnerObj ? `
-                <div class="absolute inset-0 z-20 bg-bgDark/82 backdrop-blur-md rounded-3xl flex flex-col items-center justify-center p-4 text-center gap-3">
-                  <div class="animate-pop space-y-2 max-w-xl">
-                    <span class="inline-block px-4 py-1 rounded-full ${state.matchWinnerSide === state.attackerSide ? 'bg-sideA text-white' : 'bg-sideB text-bgDark'} text-xs sm:text-sm font-black">
-                      ${state.matchWinReason === 'ko'
-                        ? '💥 압도적 KO! 공격자가 다리를 완전히 벌렸습니다!!'
-                        : (state.matchWinReason === 'attack_win'
-                            ? '⚔️ 공격 승리! 제한시간 내 다리를 벌리는 데 성공!!'
-                            : '🛡️ 수비 승리! 끝까지 다리를 못 벌리게 철벽 방어!!')}
-                    </span>
-                    <h2 class="text-3xl sm:text-5xl font-black text-gold">🏆 ${escapeHtml(winnerObj.name)} 승리!!</h2>
-                    <div class="text-sm sm:text-base font-black text-white">
-                      ${escapeHtml(m.p1.name)} <span class="text-gold">${state.tapsLeft}타</span>
-                      <span class="text-slate-400 mx-2">vs</span>
-                      ${escapeHtml(m.p2.name)} <span class="text-gold">${state.tapsRight}타</span>
-                    </div>
-                  </div>
-                  <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-                    <button onclick="window.__thigh.nextMatch()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-lg shadow-2xl glow-gold transition">
-                      ${nextBtnText}
-                    </button>
-                    <button onclick="window.__thigh.rematchCurrent()" class="px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-bold text-xs sm:text-sm transition">
-                      🔁 이 경기 재대결
-                    </button>
-                  </div>
-                </div>
-              ` : ''}
             </div>
 
-            <!-- 하단 힘겨루기 게이지 & 단계별 컨트롤 버튼 -->
-            <div class="shrink-0 space-y-2.5">
-              <!-- 실시간 힘겨루기 게이지 (수비 0% <--- 50% ---> 100% 공격 KO) -->
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[11px] sm:text-xs font-black">
-                  <span class="text-sideB">🛡️ 수비 철벽 (버티기 승리)</span>
-                  <span id="tension-status-txt" class="text-gold">
-                    ${isPoseReady ? escapeHtml(state.coinResultText) : (isCoinReady ? '먼저 동전을 던져 공격과 수비를 정하세요!' : '🔥 광속으로 연타하세요!!')}
-                  </span>
-                  <span class="text-sideA">⚔️ 공격 다리 개방 (벌리기 승리)</span>
+            <!-- 하단 게이지 & 단계별 컨트롤 (결과 시에도 중앙 그림을 가리지 않고 하단에 깔끔하게 승자 배너 표시!) -->
+            <div class="shrink-0 space-y-2">
+              ${isResult && winnerObj ? `
+                <div class="animate-pop rounded-2xl px-4 py-3 bg-gradient-to-r ${isAtkWin ? 'from-sideA/30 via-slate-900 to-gold/25 border-sideA' : 'from-sideB/30 via-slate-900 to-gold/25 border-sideB'} border-2 flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <span class="px-3 py-1 rounded-full ${isAtkWin ? 'bg-sideA text-white' : 'bg-sideB text-bgDark'} text-xs font-black">
+                      ${isAtkWin ? '💥 수비자 가랑이 찢어짐!! (공격 승)' : '🗜️ 공격자 다리 쪼그라듦!! (수비 승)'}
+                    </span>
+                    <span class="text-xl sm:text-2xl font-black text-gold">🏆 ${escapeHtml(winnerObj.name)} 승리!!</span>
+                    <span class="text-xs sm:text-sm font-bold text-slate-200">(${escapeHtml(m.p1.name)} ${state.tapsLeft}타 vs ${escapeHtml(m.p2.name)} ${state.tapsRight}타)</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="window.__thigh.nextMatch()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-gold via-amber-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">
+                      ${nextBtnText}
+                    </button>
+                    <button onclick="window.__thigh.rematchCurrent()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-bold text-xs transition">
+                      🔁 재대결
+                    </button>
+                  </div>
                 </div>
-                <div class="relative w-full h-4 rounded-full bg-gradient-to-r from-sideB/35 via-slate-900 to-sideA/35 border border-white/20 overflow-hidden">
-                  <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/70 z-10"></div>
-                  <div id="tension-gauge-fill" class="h-full bg-gradient-to-r from-sideB via-gold to-sideA opacity-85 transition-all duration-75" style="width:${state.gauge.toFixed(1)}%"></div>
-                  <div id="tension-gauge-knob" class="absolute top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white border-2 border-gold shadow-lg z-20 transition-all duration-75" style="left:calc(${state.gauge.toFixed(1)}% - 12px)"></div>
+              ` : `
+                <!-- 실시간 힘겨루기 게이지 -->
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-[11px] sm:text-xs font-black">
+                    <span class="text-sideB">🛡️ 수비 철벽 (쪼그라듦 승)</span>
+                    <span id="tension-status-txt" class="text-gold">
+                      ${isPoseReady ? escapeHtml(state.roleBannerText) : '🔥 광속으로 연타하세요!!'}
+                    </span>
+                    <span class="text-sideA">⚔️ 공격 개방 (가랑이 찢어짐 승)</span>
+                  </div>
+                  <div class="relative w-full h-4 rounded-full bg-gradient-to-r from-sideB/35 via-slate-900 to-sideA/35 border border-white/20 overflow-hidden">
+                    <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/70 z-10"></div>
+                    <div id="tension-gauge-fill" class="h-full bg-gradient-to-r from-sideB via-gold to-sideA opacity-85 transition-all duration-75" style="width:${state.gauge.toFixed(1)}%"></div>
+                    <div id="tension-gauge-knob" class="absolute top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white border-2 border-gold shadow-lg z-20 transition-all duration-75" style="left:calc(${state.gauge.toFixed(1)}% - 12px)"></div>
+                  </div>
                 </div>
-              </div>
 
-              <!-- 단계별 액션 버튼 -->
-              <div class="flex flex-wrap items-center justify-center gap-2.5">
-                ${isCoinReady ? `
-                  <button onclick="window.__thigh.tossCoin()" class="px-10 py-3.5 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
-                    🪙 동전 던지기로 공격 · 수비 정하기!
-                  </button>
-                ` : ''}
+                <!-- 단계별 액션 버튼 -->
+                <div class="flex flex-wrap items-center justify-center gap-2.5">
+                  ${isPoseReady ? `
+                    <button onclick="window.__thigh.startBattle()" class="px-10 py-3.5 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-emerald transition">
+                      🔥 3, 2, 1 카운트다운 · 허벅지 씨름 시작!!
+                    </button>
+                    <button onclick="window.__thigh.swapRoles()" class="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-black text-xs sm:text-sm transition">
+                      🔄 공·수 교대
+                    </button>
+                  ` : ''}
 
-                ${isPoseReady ? `
-                  <button onclick="window.__thigh.startBattle()" class="px-10 py-3.5 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-emerald transition">
-                    🔥 3, 2, 1 카운트다운 · 허벅지 씨름 시작!!
-                  </button>
-                  <button onclick="window.__thigh.swapRoles()" class="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-black text-xs sm:text-sm transition">
-                    🔄 공·수 교대
-                  </button>
-                  <button onclick="window.__thigh.tossCoin()" class="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-gold font-black text-xs sm:text-sm transition">
-                    🪙 동전 다시 던지기
-                  </button>
-                ` : ''}
-
-                ${isBattling ? `
-                  <!-- PC 키보드/클릭 보조 테스트 패드 (폰 없이 프리뷰 테스트도 완벽 지원!) -->
-                  <button onmousedown="window.__thigh.localTap('left')" class="tap-pad-btn px-5 py-2.5 rounded-2xl bg-sideA/25 hover:bg-sideA/40 border-2 border-sideA text-pink-100 font-black text-xs sm:text-sm">
-                    ⌨️ [A/S] ${escapeHtml(m.p1.name)} PC연타
-                  </button>
-                  <span class="text-[11px] font-bold text-slate-400">📱 각자 스마트폰 버튼을 광속 연타하세요!</span>
-                  <button onmousedown="window.__thigh.localTap('right')" class="tap-pad-btn px-5 py-2.5 rounded-2xl bg-sideB/25 hover:bg-sideB/40 border-2 border-sideB text-cyan-100 font-black text-xs sm:text-sm">
-                    ⌨️ [K/L] ${escapeHtml(m.p2.name)} PC연타
-                  </button>
-                ` : ''}
-              </div>
+                  ${isBattling ? `
+                    <button onmousedown="window.__thigh.localTap('left')" class="tap-pad-btn px-5 py-2.5 rounded-2xl bg-sideA/25 hover:bg-sideA/40 border-2 border-sideA text-pink-100 font-black text-xs sm:text-sm">
+                      ⌨️ [A/S] ${escapeHtml(m.p1.name)} PC연타
+                    </button>
+                    <span class="text-[11px] font-bold text-slate-400">📱 각자 스마트폰 버튼을 광속 연타하세요!</span>
+                    <button onmousedown="window.__thigh.localTap('right')" class="tap-pad-btn px-5 py-2.5 rounded-2xl bg-sideB/25 hover:bg-sideB/40 border-2 border-sideB text-cyan-100 font-black text-xs sm:text-sm">
+                      ⌨️ [K/L] ${escapeHtml(m.p2.name)} PC연타
+                    </button>
+                  ` : ''}
+                </div>
+              `}
             </div>
           </div>
         </div>
@@ -1601,7 +1738,7 @@
     }
 
     // =========================================================================
-    // 11. Participant Smartphone Rapid-Tap Pad View (?mode=phone)
+    // 12. Participant Smartphone Rapid-Tap Pad View (?mode=phone)
     // =========================================================================
     function renderPhoneView() {
       const d = state.phoneData;
@@ -1640,11 +1777,10 @@
       const isPlayingNow = !!mySide;
       const isAttacker = isPlayingNow && d.attackerSide === mySide;
       const isDefender = isPlayingNow && d.defenderSide === mySide;
-      const phase = d.phase || 'coin_ready';
+      const phase = d.phase || 'pose_ready';
 
       return `
         <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-hidden">
-          <!-- 상단 내 상태 바 -->
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="text-[10px] font-black text-gold truncate">🦵 ${escapeHtml(d.matchLabel || '허벅지 씨름')} · CODE ${escapeHtml(state.sessionCode)}</div>
@@ -1653,7 +1789,6 @@
             <button onclick="window.__thigh.phoneChangeSelf()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">이름변경</button>
           </div>
 
-          <!-- 중앙 컨트롤 영역 -->
           <div class="flex-1 flex flex-col items-center justify-center text-center gap-4">
             ${phase === 'tournament_done' ? `
               <div class="animate-pop neon-card rounded-3xl p-6 w-full border-2 border-gold glow-gold space-y-3">
@@ -1669,7 +1804,6 @@
                 </div>
               </div>
             ` : (!isPlayingNow ? `
-              <!-- 4명 토너먼트 대기 관전자 화면 -->
               <div class="neon-card rounded-3xl p-7 w-full border border-white/15 space-y-3">
                 <div class="text-5xl">👀</div>
                 <div class="text-xl font-black text-gold">관전 &amp; 대기 중!</div>
@@ -1679,7 +1813,6 @@
                 <p class="text-xs text-slate-400">내 경기 차례가 되면 이 화면에 광속 연타 버튼이 자동으로 열립니다!</p>
               </div>
             ` : (phase === 'battling' ? `
-              <!-- 🔥 실제 광속 연타 버튼!! -->
               <div class="space-y-2 w-full">
                 <div class="inline-block px-4 py-1 rounded-full ${isAttacker ? 'bg-sideA text-white' : 'bg-sideB text-bgDark'} text-xs font-black">
                   ${isAttacker ? '⚔️ 나는 공격! 다리를 벌려라!!' : '🛡️ 나는 수비! 절대 벌리지 마라!!'}
@@ -1704,29 +1837,22 @@
               </div>
             ` : (phase === 'match_result' ? `
               <div class="animate-pop neon-card rounded-3xl p-7 w-full border-4 ${d.matchWinnerSide === mySide ? 'border-emerald glow-emerald' : 'border-sideA glow-a'} space-y-3">
-                <div class="text-6xl">${d.matchWinnerSide === mySide ? '🏆🔥' : '😵💦'}</div>
+                <div class="text-6xl">${d.matchWinnerSide === mySide ? '🏆🔥' : (d.matchWinnerSide === d.attackerSide ? '💥👖' : '🗜️😵')}</div>
                 <div class="text-3xl font-black ${d.matchWinnerSide === mySide ? 'text-emerald' : 'text-sideA'}">
-                  ${d.matchWinnerSide === mySide ? '승리했습니다!!' : '아쉽게 패배...'}
+                  ${d.matchWinnerSide === mySide ? '승리했습니다!!' : (d.matchWinnerSide === d.attackerSide ? '가랑이 찢어짐 패배!!' : '다리 쪼그라듦 패배!!')}
                 </div>
                 <div class="text-sm font-bold text-slate-200">
                   최종 기록: ${escapeHtml(d.p1?.name || '')} ${d.tapsLeft || 0}타 vs ${escapeHtml(d.p2?.name || '')} ${d.tapsRight || 0}타
                 </div>
               </div>
             ` : `
-              <!-- 동전 던지기 / 자세 대기 -->
               <div class="neon-card rounded-3xl p-7 w-full border border-gold/40 space-y-3">
-                <div class="text-5xl">${phase === 'coin_spinning' ? '🪙' : (isAttacker ? '⚔️' : (isDefender ? '🛡️' : '🦵'))}</div>
+                <div class="text-5xl">${isAttacker ? '⚔️' : '🛡️'}</div>
                 <div class="text-2xl font-black text-gold">
-                  ${phase === 'coin_spinning'
-                    ? '동전 던지기 중...'
-                    : (isAttacker
-                        ? '⚔️ 공격(벌리기) 배정!'
-                        : (isDefender ? '🛡️ 수비(버티기) 배정!' : '대결 준비 완료!'))}
+                  ${isAttacker ? '⚔️ 공격(벌리기) 배정!' : '🛡️ 수비(버티기) 배정!'}
                 </div>
                 <p class="text-xs text-slate-300 leading-relaxed">
-                  ${phase === 'pose_ready'
-                    ? '방장이 [시작]을 누르면 3, 2, 1 카운트다운 후 광속 연타 버튼이 나타납니다!'
-                    : '스크린에서 동전 던지기로 공격·수비를 정할 때까지 기다려 주세요!'}
+                  이름순으로 역할이 자동 배정되었습니다.<br/>방장이 [시작]을 누르면 3, 2, 1 카운트다운 후 연타 버튼이 열립니다!
                 </p>
               </div>
             `))))}
@@ -1740,8 +1866,64 @@
     }
 
     // =========================================================================
-    // 12. Modals (Contestants 2/4 Setup, Phone QR)
+    // 13. Modals (Custom Art Upload & Prompts, Contestants, Phone QR)
     // =========================================================================
+    function renderArtModalBody() {
+      const body = document.getElementById('art-modal-body');
+      if (!body) return;
+      const uploadedCount = Object.keys(state.customArt).length;
+
+      body.innerHTML = `
+        <div class="rounded-2xl p-3.5 bg-slate-900/90 border border-gold/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="text-slate-200 leading-relaxed">
+            💡 <b class="text-gold">팁:</b> 모든 프롬프트는 <b>왼쪽=공격자(핑크) / 오른쪽=수비자(시안)</b> 구도로 통일되어 있어, 업로드 즉시 게임 상황에 맞춰 자연스럽게 전환됩니다!
+          </div>
+          ${uploadedCount > 0 ? `
+            <button onclick="window.__thigh.clearAllArt()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-pink-200 font-black text-xs shrink-0">🗑️ 전체 초기화</button>
+          ` : ''}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          ${SCENE_SLOTS.map((slot) => {
+            const imgUrl = state.customArt[slot.key] || '';
+            return `
+              <div class="rounded-2xl p-3.5 bg-slate-900/85 border ${imgUrl ? 'border-emerald/60' : 'border-white/10'} flex flex-col justify-between gap-2.5">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-gold/20 text-gold text-[11px] font-black">${escapeHtml(slot.badge)}</span>
+                    ${imgUrl ? `<span class="text-[11px] font-black text-emerald">✓ 적용됨</span>` : `<span class="text-[11px] font-bold text-slate-500">기본 SVG</span>`}
+                  </div>
+                  <div class="text-sm font-black text-white">${escapeHtml(slot.title)}</div>
+                  <div class="text-[11px] text-slate-400 leading-snug">${escapeHtml(slot.desc)}</div>
+                </div>
+
+                <!-- 미리보기 박스 -->
+                <div class="relative w-full aspect-video rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center">
+                  ${imgUrl
+                    ? `<img src="${imgUrl}" class="w-full h-full object-contain"/>`
+                    : `<div class="text-xs text-slate-500 font-bold text-center px-3">이미지를 업로드하면 여기에 표시됩니다</div>`}
+                </div>
+
+                <!-- 버튼 줄 -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button onclick="window.__thigh.copySlotPrompt('${slot.key}')" class="flex-1 py-2 rounded-xl bg-gold/20 hover:bg-gold/35 border border-gold/50 text-gold font-black text-xs transition">
+                    📋 프롬프트 복사
+                  </button>
+                  <label class="flex-1 py-2 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-cyan-100 font-black text-xs text-center cursor-pointer transition">
+                    📷 이미지 업로드
+                    <input type="file" accept="image/*" class="hidden" onchange="window.__thigh.uploadSlotArt(event, '${slot.key}')" />
+                  </label>
+                  ${imgUrl ? `
+                    <button onclick="window.__thigh.removeSlotArt('${slot.key}')" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-sideA text-slate-300 hover:text-white font-black text-xs transition">✕</button>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
     function renderContestantsModalBody() {
       const body = document.getElementById('contestants-modal-body');
       if (!body) return;
@@ -1849,14 +2031,14 @@
     }
 
     // =========================================================================
-    // 13. Events, Keyboard Support, Global API & Init
+    // 14. Events, Keyboard Support, Global API & Init
     // =========================================================================
     function bindStaticEvents() {
       const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
       bindClick('close-contestants-btn', () => closeModal('contestants-modal'));
+      bindClick('close-art-btn', () => closeModal('art-modal'));
       bindClick('close-phone-qr-btn', () => closeModal('phone-qr-modal'));
 
-      // PC Keyboard Support during Battle (A/S = Left, K/L = Right)
       window.addEventListener('keydown', (e) => {
         if (state.mode !== 'host' || state.phase !== 'battling' || e.repeat) return;
         const k = e.key.toLowerCase();
@@ -1886,7 +2068,6 @@
         syncSessionToFirestore();
         renderFull();
       },
-      tossCoin: startCoinToss,
       swapRoles: swapAttackDefense,
       startBattle: startCountdownAndBattle,
       localTap: triggerLocalTestTap,
@@ -1894,7 +2075,7 @@
       rematchCurrent: () => {
         const m = getCurrentMatch();
         if (m) { m.done = false; m.winner = null; m.loser = null; }
-        resetCurrentMatchState('coin_ready');
+        resetCurrentMatchState('pose_ready');
         attachHostTapListeners();
         syncSessionToFirestore();
         sfx.pop();
@@ -1903,6 +2084,46 @@
       restartBracket: (shuffle) => {
         sfx.pop();
         rebuildBracket(!!shuffle);
+      },
+
+      // Custom Art Modal Controls
+      openArtModal: () => { renderArtModalBody(); openModal('art-modal'); },
+      copySlotPrompt: (key) => {
+        const slot = SCENE_SLOTS.find((s) => s.key === key);
+        if (!slot) return;
+        copyTextFallback(slot.prompt, `📋 [${slot.badge}] AI 프롬프트가 복사되었습니다!`);
+      },
+      uploadSlotArt: async (ev, key) => {
+        const file = ev.target?.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressSceneImage(file);
+          state.customArt[key] = dataUrl;
+          await artIdbPut(key, dataUrl);
+          sfx.pop();
+          renderArtModalBody();
+          renderFull();
+          showToast('🖼️ 커스텀 허벅지 그림이 적용·저장되었습니다!', 'success');
+        } catch (_) {
+          showToast('이미지 업로드에 실패했습니다.', 'error');
+        }
+        ev.target.value = '';
+      },
+      removeSlotArt: async (key) => {
+        delete state.customArt[key];
+        await artIdbDelete(key);
+        sfx.pop();
+        renderArtModalBody();
+        renderFull();
+        showToast('기본 SVG 그림으로 되돌렸습니다.', 'info');
+      },
+      clearAllArt: async () => {
+        for (const k of Object.keys(state.customArt)) await artIdbDelete(k);
+        state.customArt = {};
+        sfx.pop();
+        renderArtModalBody();
+        renderFull();
+        showToast('모든 커스텀 그림을 초기화했습니다.', 'info');
       },
 
       // Contestants Modal
@@ -2023,6 +2244,9 @@
         renderFull();
         return;
       }
+
+      // 저장된 커스텀 허벅지 그림 6장 불러오기
+      state.customArt = await artIdbGetAll();
 
       const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
       state.roomCode = qRoom || fallbackRoom;
