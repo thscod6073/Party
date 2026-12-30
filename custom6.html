@@ -172,11 +172,12 @@
     }
 
     // =========================================================================
-    // 2. Constants & State-Based Blue/White Flag Command Engine
-    //    - 현재 깃발 상태 (curBlue, curWhite)에 맞춰 100% 논리적인 지문만 출제!
+    // 2. Constants & 3-State Blue/White Flag Command Engine ('mid' | 'up' | 'down')
+    //    - 시작 자세: 양옆으로 들고 대기 ('mid', 'mid')
+    //    - 들면 위로 올림 ('up') / 내리면 아래로 내림 ('down') / 유지 지령은 그대로 ('mid' 포함!)
     //    - Lv.1 (1~3스텝): 쉬운 단일 지문 · 보통 속도 (1.0x)
-    //    - Lv.2 (4~7스텝): 복합 지문 & 1개 유지 지문 · 빠름 (1.15~1.25x)
-    //    - Lv.3 (8스텝~): "내리지 말고 내리지 마!", "내리고 내리지 마!" 등 극한 페이크 · 초고속 (1.3~1.55x)
+    //    - Lv.2 (4~7스텝): 복합 지문 & 1개 유지 지문 · 빠름 (1.12~1.24x)
+    //    - Lv.3 (8스텝~): "올리지 말고 내리지 마!", "내리고 내리지 마!" 등 극한 페이크 · 초고속 (1.28~1.55x)
     // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const PLAYER_COLORS = ['#3b82f6', '#f8fafc', '#ffd166', '#ff2e93', '#10b981', '#a855f7', '#fb923c', '#38bdf8'];
@@ -186,55 +187,88 @@
       try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
     }
 
-    // (curBlue, curWhite) 상태별 지문 사전 (tier: 1=쉬움, 2=보통, 3=어려움/페이크)
-    const COMMAND_BANK = {
-      '00': [
-        { tier: 1, text: '청기 올려!', blueAct: 'up', whiteAct: 'hold', nextB: true, nextW: false },
-        { tier: 1, text: '백기 올려!', blueAct: 'hold', whiteAct: 'up', nextB: false, nextW: true },
-        { tier: 2, text: '청기 백기 다 올려!', blueAct: 'up', whiteAct: 'up', nextB: true, nextW: true },
-        { tier: 2, text: '청기 올리지 말고 백기 올려!', blueAct: 'hold', whiteAct: 'up', nextB: false, nextW: true },
-        { tier: 2, text: '백기 올리지 말고 청기 올려!', blueAct: 'up', whiteAct: 'hold', nextB: true, nextW: false },
-        { tier: 3, text: '청기 올리지 말고 백기 올리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: false, nextW: false },
-        { tier: 3, text: '백기 올리지 말고 청기 올리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: false, nextW: false },
-        { tier: 3, text: '청기 올리고 백기 올리지 마!', blueAct: 'up', whiteAct: 'hold', nextB: true, nextW: false },
-        { tier: 3, text: '백기 올리고 청기 올리지 마!', blueAct: 'hold', whiteAct: 'up', nextB: false, nextW: true },
-        { tier: 3, text: '청기 백기 둘 다 올리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: false, nextW: false },
-      ],
-      '10': [
-        { tier: 1, text: '청기 내려!', blueAct: 'down', whiteAct: 'hold', nextB: false, nextW: false },
-        { tier: 1, text: '백기 올려!', blueAct: 'hold', whiteAct: 'up', nextB: true, nextW: true },
-        { tier: 2, text: '청기 내리고 백기 올려!', blueAct: 'down', whiteAct: 'up', nextB: false, nextW: true },
-        { tier: 2, text: '청기 내리지 말고 백기 올려!', blueAct: 'hold', whiteAct: 'up', nextB: true, nextW: true },
-        { tier: 2, text: '백기 올리지 말고 청기 내려!', blueAct: 'down', whiteAct: 'hold', nextB: false, nextW: false },
-        { tier: 3, text: '청기 내리지 말고 백기 올리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: true, nextW: false },
-        { tier: 3, text: '백기 올리지 말고 청기 내리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: true, nextW: false },
-        { tier: 3, text: '청기 내리고 백기 올리지 마!', blueAct: 'down', whiteAct: 'hold', nextB: false, nextW: false },
-        { tier: 3, text: '백기 올리고 청기 내리지 마!', blueAct: 'hold', whiteAct: 'up', nextB: true, nextW: true },
-      ],
-      '01': [
-        { tier: 1, text: '백기 내려!', blueAct: 'hold', whiteAct: 'down', nextB: false, nextW: false },
-        { tier: 1, text: '청기 올려!', blueAct: 'up', whiteAct: 'hold', nextB: true, nextW: true },
-        { tier: 2, text: '청기 올리고 백기 내려!', blueAct: 'up', whiteAct: 'down', nextB: true, nextW: false },
-        { tier: 2, text: '백기 내리지 말고 청기 올려!', blueAct: 'up', whiteAct: 'hold', nextB: true, nextW: true },
-        { tier: 2, text: '청기 올리지 말고 백기 내려!', blueAct: 'hold', whiteAct: 'down', nextB: false, nextW: false },
-        { tier: 3, text: '청기 올리지 말고 백기 내리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: false, nextW: true },
-        { tier: 3, text: '백기 내리지 말고 청기 올리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: false, nextW: true },
-        { tier: 3, text: '청기 올리고 백기 내리지 마!', blueAct: 'up', whiteAct: 'hold', nextB: true, nextW: true },
-        { tier: 3, text: '백기 내리고 청기 올리지 마!', blueAct: 'hold', whiteAct: 'down', nextB: false, nextW: false },
-      ],
-      '11': [
-        { tier: 1, text: '청기 내려!', blueAct: 'down', whiteAct: 'hold', nextB: false, nextW: true },
-        { tier: 1, text: '백기 내려!', blueAct: 'hold', whiteAct: 'down', nextB: true, nextW: false },
-        { tier: 2, text: '청기 백기 다 내려!', blueAct: 'down', whiteAct: 'down', nextB: false, nextW: false },
-        { tier: 2, text: '청기 내리지 말고 백기 내려!', blueAct: 'hold', whiteAct: 'down', nextB: true, nextW: false },
-        { tier: 2, text: '백기 내리지 말고 청기 내려!', blueAct: 'down', whiteAct: 'hold', nextB: false, nextW: true },
-        { tier: 3, text: '청기 내리지 말고 백기 내리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: true, nextW: true },
-        { tier: 3, text: '백기 내리지 말고 청기 내리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: true, nextW: true },
-        { tier: 3, text: '청기 내리고 백기 내리지 마!', blueAct: 'down', whiteAct: 'hold', nextB: false, nextW: true },
-        { tier: 3, text: '백기 내리고 청기 내리지 마!', blueAct: 'hold', whiteAct: 'down', nextB: true, nextW: false },
-        { tier: 3, text: '청기 백기 둘 다 내리지 마!', blueAct: 'hold', whiteAct: 'hold', nextB: true, nextW: true },
-      ],
-    };
+    function normalizeFlagState(val) {
+      if (val === 'up' || val === true) return 'up';
+      if (val === 'down') return 'down';
+      return 'mid';
+    }
+
+    function getFlagActionOptions(curState) {
+      const moves = [];
+      const holds = [];
+      if (curState === 'mid') {
+        moves.push({ act: 'up', verb: '올려', conj: '올리고', next: 'up' });
+        moves.push({ act: 'down', verb: '내려', conj: '내리고', next: 'down' });
+        holds.push({ act: 'hold', neg: '올리지 말고', negEnd: '올리지 마', next: 'mid' });
+        holds.push({ act: 'hold', neg: '내리지 말고', negEnd: '내리지 마', next: 'mid' });
+      } else if (curState === 'up') {
+        moves.push({ act: 'down', verb: '내려', conj: '내리고', next: 'down' });
+        holds.push({ act: 'hold', neg: '내리지 말고', negEnd: '내리지 마', next: 'up' });
+      } else {
+        moves.push({ act: 'up', verb: '올려', conj: '올리고', next: 'up' });
+        holds.push({ act: 'hold', neg: '올리지 말고', negEnd: '올리지 마', next: 'down' });
+      }
+      return { moves, holds };
+    }
+
+    // 현재 (curB, curW) 3단계 상태에 맞춰 100% 논리적인 청기·백기 지문 목록 생성
+    function buildCommandsForState(curB, curW) {
+      const bOpt = getFlagActionOptions(curB);
+      const wOpt = getFlagActionOptions(curW);
+      const cmds = [];
+
+      // Lv.1 (단일 동작 · 다른 깃발은 현재 위치 유지)
+      for (const bm of bOpt.moves) {
+        cmds.push({ tier: 1, text: `청기 ${bm.verb}!`, blueAct: bm.act, whiteAct: 'hold', nextB: bm.next, nextW: curW });
+      }
+      for (const wm of wOpt.moves) {
+        cmds.push({ tier: 1, text: `백기 ${wm.verb}!`, blueAct: 'hold', whiteAct: wm.act, nextB: curB, nextW: wm.next });
+      }
+
+      // Lv.2 (복합 동작 & 1개 유지 + 1개 동작)
+      for (const bm of bOpt.moves) {
+        for (const wm of wOpt.moves) {
+          if (bm.act === wm.act) {
+            cmds.push({ tier: 2, text: `청기 백기 다 ${bm.verb}!`, blueAct: bm.act, whiteAct: wm.act, nextB: bm.next, nextW: wm.next });
+          } else {
+            cmds.push({ tier: 2, text: `청기 ${bm.conj} 백기 ${wm.verb}!`, blueAct: bm.act, whiteAct: wm.act, nextB: bm.next, nextW: wm.next });
+          }
+        }
+      }
+      for (const bh of bOpt.holds) {
+        for (const wm of wOpt.moves) {
+          cmds.push({ tier: 2, text: `청기 ${bh.neg} 백기 ${wm.verb}!`, blueAct: 'hold', whiteAct: wm.act, nextB: bh.next, nextW: wm.next });
+        }
+      }
+      for (const wh of wOpt.holds) {
+        for (const bm of bOpt.moves) {
+          cmds.push({ tier: 2, text: `백기 ${wh.neg} 청기 ${bm.verb}!`, blueAct: bm.act, whiteAct: 'hold', nextB: bm.next, nextW: wh.next });
+        }
+      }
+
+      // Lv.3 (극한 페이크: 둘 다 유지 / "~하고 ~하지 마!" / 둘 다 올리지·내리지 마!)
+      for (const bh of bOpt.holds) {
+        for (const wh of wOpt.holds) {
+          cmds.push({ tier: 3, text: `청기 ${bh.neg} 백기 ${wh.negEnd}!`, blueAct: 'hold', whiteAct: 'hold', nextB: bh.next, nextW: wh.next });
+          cmds.push({ tier: 3, text: `백기 ${wh.neg} 청기 ${bh.negEnd}!`, blueAct: 'hold', whiteAct: 'hold', nextB: bh.next, nextW: wh.next });
+          if (bh.negEnd === wh.negEnd) {
+            cmds.push({ tier: 3, text: `청기 백기 둘 다 ${bh.negEnd}!`, blueAct: 'hold', whiteAct: 'hold', nextB: bh.next, nextW: wh.next });
+          }
+        }
+      }
+      for (const bm of bOpt.moves) {
+        for (const wh of wOpt.holds) {
+          cmds.push({ tier: 3, text: `청기 ${bm.conj} 백기 ${wh.negEnd}!`, blueAct: bm.act, whiteAct: 'hold', nextB: bm.next, nextW: wh.next });
+        }
+      }
+      for (const wm of wOpt.moves) {
+        for (const bh of bOpt.holds) {
+          cmds.push({ tier: 3, text: `백기 ${wm.conj} 청기 ${bh.negEnd}!`, blueAct: 'hold', whiteAct: wm.act, nextB: bh.next, nextW: wm.next });
+        }
+      }
+
+      return cmds;
+    }
 
     function getStepDifficultySpec(stepNum) {
       if (stepNum <= 3) {
@@ -252,9 +286,8 @@
     }
 
     function pickNextFlagCommand(curBlue, curWhite, stepNum, lastText = '') {
-      const stateKey = `${curBlue ? '1' : '0'}${curWhite ? '1' : '0'}`;
       const spec = getStepDifficultySpec(stepNum);
-      const bank = COMMAND_BANK[stateKey] || COMMAND_BANK['00'];
+      const bank = buildCommandsForState(curBlue, curWhite);
 
       const pickedTier = spec.tiers[Math.floor(Math.random() * spec.tiers.length)];
       let pool = bank.filter((c) => c.tier === pickedTier && c.text !== lastText);
@@ -295,12 +328,11 @@
       // Room Players Pool
       roomPlayersPool: [],
 
-      // Survival Players
-      // [{ id, name, color, avatar, strikes: 0, eliminated: false, eliminatedOrder: 0, blueUp: false, whiteUp: false, flinched: false, flinchReason: '', lastCmdId: '' }]
+      // Survival Players (깃발 3단계: 'mid'=양옆 대기 | 'up'=위로 올림 | 'down'=아래로 내림)
       players: [
-        { id: 'p1', name: '세리', color: PLAYER_COLORS[0], avatar: '', strikes: 0, eliminated: false, eliminatedOrder: 0, blueUp: false, whiteUp: false, flinched: false, flinchReason: '', lastCmdId: '' },
-        { id: 'p2', name: '지수', color: PLAYER_COLORS[2], avatar: '', strikes: 0, eliminated: false, eliminatedOrder: 0, blueUp: false, whiteUp: false, flinched: false, flinchReason: '', lastCmdId: '' },
-        { id: 'p3', name: '채영', color: PLAYER_COLORS[3], avatar: '', strikes: 0, eliminated: false, eliminatedOrder: 0, blueUp: false, whiteUp: false, flinched: false, flinchReason: '', lastCmdId: '' },
+        { id: 'p1', name: '세리', color: PLAYER_COLORS[0], avatar: '', strikes: 0, eliminated: false, eliminatedOrder: 0, blueState: 'mid', whiteState: 'mid', flinched: false, flinchReason: '', lastCmdId: '' },
+        { id: 'p2', name: '지수', color: PLAYER_COLORS[2], avatar: '', strikes: 0, eliminated: false, eliminatedOrder: 0, blueState: 'mid', whiteState: 'mid', flinched: false, flinchReason: '', lastCmdId: '' },
+        { id: 'p3', name: '채영', color: PLAYER_COLORS[3], avatar: '', strikes: 0, eliminated: false, eliminatedOrder: 0, blueState: 'mid', whiteState: 'mid', flinched: false, flinchReason: '', lastCmdId: '' },
       ],
       elimCounter: 0,
       finalRankings: [],
@@ -312,9 +344,9 @@
       stepNumber: 0,          // 현재 판 안에서 몇 번째 지문인지 (실수 시 0으로 초기화!)
       countdownVal: 3,
 
-      // Logical Flag State (이번 판에서 생존자들이 현재 유지 중인 정답 자세)
-      expectedBlue: false,
-      expectedWhite: false,
+      // Logical Flag State (이번 판에서 생존자들이 현재 유지 중인 정답 자세 · 시작은 'mid' 양옆!)
+      expectedBlue: 'mid',
+      expectedWhite: 'mid',
       currentCmd: null,
       currentCmdId: '',
       lastCmdText: '',
@@ -340,8 +372,8 @@
       phoneMyName: '',
       phonePid: '',
       phoneData: null,
-      phoneBlueUp: false,
-      phoneWhiteUp: false,
+      phoneBlueState: 'mid',
+      phoneWhiteState: 'mid',
       phoneSyncedMatchNum: 0,
     };
 
@@ -585,12 +617,20 @@
       if (state.countdownTimer) { clearInterval(state.countdownTimer); state.countdownTimer = null; }
       if (state.windowRafId) { cancelAnimationFrame(state.windowRafId); state.windowRafId = null; }
       if (state.nextStepTimer) { clearTimeout(state.nextStepTimer); state.nextStepTimer = null; }
-      for (const t of state.botTimers) clearTimeout(t);
-      state.botTimers = [];
+      if (Array.isArray(state.botTimers)) {
+        state.botTimers.forEach((t) => clearTimeout(t));
+        state.botTimers = [];
+      }
     }
 
-    function formatFlagPoseText(blueUp, whiteUp) {
-      return `🔵 청기 ${blueUp ? '▲올림' : '▼내림'} · ⚪ 백기 ${whiteUp ? '▲올림' : '▼내림'}`;
+    function formatSingleFlagLabel(st) {
+      if (st === 'up') return '▲올림';
+      if (st === 'down') return '▼내림';
+      return '↔양옆';
+    }
+
+    function formatFlagPoseText(blueState, whiteState) {
+      return `🔵 청기 ${formatSingleFlagLabel(blueState)} · ⚪ 백기 ${formatSingleFlagLabel(whiteState)}`;
     }
 
     // =========================================================================
@@ -602,8 +642,8 @@
       state.finalRankings = [];
       state.matchNumber = 1;
       state.stepNumber = 0;
-      state.expectedBlue = false;
-      state.expectedWhite = false;
+      state.expectedBlue = 'mid';
+      state.expectedWhite = 'mid';
       state.currentCmd = null;
       state.currentCmdId = '';
       state.lastCmdText = '';
@@ -613,8 +653,8 @@
         p.strikes = 0;
         p.eliminated = false;
         p.eliminatedOrder = 0;
-        p.blueUp = false;
-        p.whiteUp = false;
+        p.blueState = 'mid';
+        p.whiteState = 'mid';
         p.flinched = false;
         p.flinchReason = '';
         p.lastCmdId = '';
@@ -623,7 +663,7 @@
       renderFull();
     }
 
-    // 새 판(또는 실수 후 재대결) 시작: 항상 쉬운 지문(Step 1) + 보통 속도 + 양손 내림(0,0)부터!
+    // 새 판(또는 실수 후 재대결) 시작: 항상 쉬운 지문(Step 1) + 보통 속도 + 양옆 들고 대기('mid', 'mid')부터!
     async function startNewSurvivalMatch(isRestartAfterMistake = false) {
       const alive = getAlivePlayers();
       if (alive.length < 2) {
@@ -634,8 +674,8 @@
       clearAllTimers();
       if (isRestartAfterMistake) state.matchNumber += 1;
       state.stepNumber = 0;
-      state.expectedBlue = false;
-      state.expectedWhite = false;
+      state.expectedBlue = 'mid';
+      state.expectedWhite = 'mid';
       state.currentCmd = null;
       state.currentCmdId = '';
       state.lastCmdText = '';
@@ -643,10 +683,10 @@
       state.countdownVal = 3;
       state.phase = 'countdown';
 
-      // 생존자 전원 깃발을 기본 자세(청기 내림, 백기 내림)로 리셋!
+      // 생존자 전원 깃발을 양옆 대기 자세('mid', 'mid')로 리셋!
       state.players.forEach((p) => {
-        p.blueUp = false;
-        p.whiteUp = false;
+        p.blueState = 'mid';
+        p.whiteState = 'mid';
         p.flinched = false;
         p.flinchReason = '';
         p.lastCmdId = '';
@@ -737,31 +777,37 @@
     }
 
     // 플레이어가 깃발을 조작했을 때 (스마트폰 실시간 수신 또는 PC 테스트 입력)
-    function applyPlayerFlagInput(playerId, blueUp, whiteUp, fromCmdId = '') {
+    function applyPlayerFlagInput(playerId, blueStateRaw, whiteStateRaw, fromCmdId = '') {
       const p = state.players.find((x) => x.id === playerId);
       if (!p || p.eliminated) return;
       if (state.phase !== 'speaking' && state.phase !== 'waiting') return;
 
-      const prevB = p.blueUp;
-      const prevW = p.whiteUp;
-      p.blueUp = !!blueUp;
-      p.whiteUp = !!whiteUp;
+      const nextB = normalizeFlagState(blueStateRaw);
+      const nextW = normalizeFlagState(whiteStateRaw);
+      const prevB = p.blueState;
+      const prevW = p.whiteState;
+      p.blueState = nextB;
+      p.whiteState = nextW;
       if (fromCmdId) p.lastCmdId = fromCmdId;
 
-      if (prevB !== p.blueUp || prevW !== p.whiteUp) {
+      if (prevB !== p.blueState || prevW !== p.whiteState) {
         updateSinglePlayerFlagDom(p);
       }
 
-      // 반응 단계('waiting')에서 금지 동작("올리지 마 / 내리지 마" 깃발을 건드림) 시 즉시 적발!!
+      // 반응 단계('waiting')에서 금지 동작(유지해야 할 깃발을 움직이거나 반대 방향으로 조작) 시 즉시 적발!!
       const cmd = state.currentCmd;
       if (cmd && state.phase === 'waiting') {
-        const blueForbidden = cmd.blueAct === 'hold' && p.blueUp !== cmd.prevB;
-        const whiteForbidden = cmd.whiteAct === 'hold' && p.whiteUp !== cmd.prevW;
+        const blueWrongMove = p.blueState !== prevB && p.blueState !== cmd.nextB;
+        const whiteWrongMove = p.whiteState !== prevW && p.whiteState !== cmd.nextW;
 
-        if (blueForbidden || whiteForbidden) {
-          const reason = blueForbidden
-            ? `🔵 청기 ${cmd.prevB ? '내리면 안 되는데 내림!' : '올리면 안 되는데 올림!'}`
-            : `⚪ 백기 ${cmd.prevW ? '내리면 안 되는데 내림!' : '올리면 안 되는데 올림!'}`;
+        if (blueWrongMove || whiteWrongMove) {
+          const reason = blueWrongMove
+            ? (cmd.blueAct === 'hold'
+                ? `🔵 청기 그대로(${formatSingleFlagLabel(cmd.nextB)}) 있어야 하는데 ${formatSingleFlagLabel(p.blueState)}!`
+                : `🔵 청기 ${formatSingleFlagLabel(cmd.nextB)}인데 반대로 ${formatSingleFlagLabel(p.blueState)}!`)
+            : (cmd.whiteAct === 'hold'
+                ? `⚪ 백기 그대로(${formatSingleFlagLabel(cmd.nextW)}) 있어야 하는데 ${formatSingleFlagLabel(p.whiteState)}!`
+                : `⚪ 백기 ${formatSingleFlagLabel(cmd.nextW)}인데 반대로 ${formatSingleFlagLabel(p.whiteState)}!`);
           p.flinched = true;
           p.flinchReason = reason;
           triggerMistakeStop([{ player: p, reason }]);
@@ -776,12 +822,12 @@
       const failed = [];
 
       for (const p of alive) {
-        const okBlue = p.blueUp === cmd.nextB;
-        const okWhite = p.whiteUp === cmd.nextW;
+        const okBlue = p.blueState === cmd.nextB;
+        const okWhite = p.whiteState === cmd.nextW;
         if (!okBlue || !okWhite) {
           const parts = [];
-          if (!okBlue) parts.push(`청기 ${cmd.nextB ? '안 올림' : '안 내림'}`);
-          if (!okWhite) parts.push(`백기 ${cmd.nextW ? '안 올림' : '안 내림'}`);
+          if (!okBlue) parts.push(`청기 ${cmd.nextB === 'up' ? '안 올림' : (cmd.nextB === 'down' ? '안 내림' : '움직임')}`);
+          if (!okWhite) parts.push(`백기 ${cmd.nextW === 'up' ? '안 올림' : (cmd.nextW === 'down' ? '안 내림' : '움직임')}`);
           failed.push({ player: p, reason: parts.join(' · ') });
         }
       }
@@ -887,9 +933,11 @@
         const t = setTimeout(() => {
           if (state.currentCmdId !== cmdId || (state.phase !== 'speaking' && state.phase !== 'waiting')) return;
           if (Math.random() < failChance) {
-            // 일부러 실수(반대 조작 또는 미조작)
-            if (cmd.blueAct === 'hold') applyPlayerFlagInput(b.id, !cmd.prevB, b.whiteUp, cmdId);
-            else if (cmd.whiteAct === 'hold') applyPlayerFlagInput(b.id, b.blueUp, !cmd.prevW, cmdId);
+            // 일부러 실수(반대 조작)
+            const wrongB = cmd.nextB === 'up' ? 'down' : 'up';
+            const wrongW = cmd.nextW === 'up' ? 'down' : 'up';
+            if (cmd.blueAct === 'hold') applyPlayerFlagInput(b.id, wrongB, b.whiteState, cmdId);
+            else if (cmd.whiteAct === 'hold') applyPlayerFlagInput(b.id, b.blueState, wrongW, cmdId);
           } else {
             applyPlayerFlagInput(b.id, cmd.nextB, cmd.nextW, cmdId);
           }
@@ -908,8 +956,8 @@
           state.players.map((p) =>
             setDoc(doc(db, 'custom_flags', state.sessionCode, 'actions', p.id), {
               playerId: p.id,
-              blueUp: false,
-              whiteUp: false,
+              blueState: 'mid',
+              whiteState: 'mid',
               matchNumber: state.matchNumber,
               cmdId: '',
               at: Date.now(),
@@ -929,7 +977,7 @@
             if (!data || !data.playerId) return;
             if (Number(data.matchNumber || 0) !== state.matchNumber) return;
             if (state.phase === 'speaking' || state.phase === 'waiting') {
-              applyPlayerFlagInput(data.playerId, !!data.blueUp, !!data.whiteUp, data.cmdId || '');
+              applyPlayerFlagInput(data.playerId, data.blueState || 'mid', data.whiteState || 'mid', data.cmdId || '');
             }
           });
         });
@@ -980,10 +1028,16 @@
           if (d.connectedPhones && typeof d.connectedPhones === 'object') {
             state.connectedPhones = d.connectedPhones;
             const badge = document.getElementById('host-phone-count-badge');
-            if (badge) badge.textContent = `📱 폰 컨트롤러: ${getActiveConnectedPhonesList().length}명`;
+            if (badge) {
+              const cnt = getActiveConnectedPhonesList().length;
+              badge.textContent = `📱 폰 컨트롤러: ${cnt}명`;
+              badge.className = `px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${cnt > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}`;
+            }
           }
         });
-      } catch (_) {}
+      } catch (err) {
+        console.warn('청기백기 접속 리스너 오류:', err);
+      }
     }
 
     async function reportPhonePresence() {
@@ -1019,38 +1073,37 @@
           }
         }
 
-        // 새 판(countdown) 시작 시 스마트폰 깃발 상태도 기본(둘 다 내림)으로 초기화!
+        // 새 판(countdown) 시작 시 스마트폰 깃발 상태도 기본(양옆 대기 'mid')으로 초기화!
         if (data.phase === 'countdown' && (prevPhase !== 'countdown' || state.phoneSyncedMatchNum !== Number(data.matchNumber || 0))) {
           state.phoneSyncedMatchNum = Number(data.matchNumber || 0);
-          state.phoneBlueUp = false;
-          state.phoneWhiteUp = false;
+          state.phoneBlueState = 'mid';
+          state.phoneWhiteState = 'mid';
         }
 
         if (data.phase === 'mistake_stop' && prevPhase !== 'mistake_stop') {
-          const isMeOffender = (data.mistakeInfo?.offenders || []).some((o) => o.id === state.phoneMyId);
-          if (isMeOffender) {
-            sfx.mistake();
-            if (navigator.vibrate) navigator.vibrate([160, 60, 220]);
-          }
+          sfx.mistake();
+          if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
         } else if (data.phase === 'game_over' && prevPhase !== 'game_over') {
           sfx.fanfare();
+          if (navigator.vibrate) navigator.vibrate(200);
         }
 
         renderFull();
       });
     }
 
-    async function sendPhoneFlagInput(flagColor, isUp) {
+    async function sendPhoneFlagInput(flagColor, targetState) {
       const d = state.phoneData;
       if (!d || !state.phoneMyId) return;
       const me = (d.players || []).find((p) => p.id === state.phoneMyId);
       if (me?.eliminated) return;
       if (d.phase !== 'speaking' && d.phase !== 'waiting') return;
 
-      if (flagColor === 'blue') state.phoneBlueUp = !!isUp;
-      else state.phoneWhiteUp = !!isUp;
+      const norm = normalizeFlagState(targetState);
+      if (flagColor === 'blue') state.phoneBlueState = norm;
+      else state.phoneWhiteState = norm;
 
-      if (isUp) sfx.flagUp();
+      if (norm === 'up') sfx.flagUp();
       else sfx.flagDown();
       if (navigator.vibrate) navigator.vibrate(15);
 
@@ -1060,8 +1113,8 @@
         try {
           await setDoc(doc(db, 'custom_flags', state.sessionCode, 'actions', state.phoneMyId), {
             playerId: state.phoneMyId,
-            blueUp: state.phoneBlueUp,
-            whiteUp: state.phoneWhiteUp,
+            blueState: state.phoneBlueState,
+            whiteState: state.phoneWhiteState,
             matchNumber: Number(d.matchNumber || 1),
             cmdId: d.currentCmdId || '',
             at: Date.now(),
@@ -1071,48 +1124,78 @@
     }
 
     // =========================================================================
-    // 8. SVG Flag Character Renderer & Fast Partial DOM Updater
+    // 8. SVG Flag Character Renderer (3-State: 양옆 0° / 위로 올림 / 아래로 내림)
+    //    - 왼팔(왼쪽 향함): 올림(+58deg) / 양옆(0deg) / 내림(-58deg)
+    //    - 오른팔(오른쪽 향함): 올림(-58deg) / 양옆(0deg) / 내림(+58deg)
     // =========================================================================
-    function renderFlagCharacterSvg(p, compact = false) {
-      const bDeg = p.blueUp ? -52 : 52;   // 왼손 청기: 올림(-52deg) / 내림(+52deg)
-      const wDeg = p.whiteUp ? 52 : -52;  // 오른손 백기: 올림(+52deg) / 내림(-52deg)
-      const hClass = compact ? 'h-24' : 'h-32 sm:h-36';
+    function getBlueArmDeg(st) {
+      if (st === 'up') return 58;
+      if (st === 'down') return -58;
+      return 0;
+    }
+
+    function getWhiteArmDeg(st) {
+      if (st === 'up') return -58;
+      if (st === 'down') return 58;
+      return 0;
+    }
+
+    function getBlueTagClass(st) {
+      if (st === 'up') return 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-blue-600 text-white shadow';
+      if (st === 'down') return 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-blue-950 border border-blue-400 text-blue-200';
+      return 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-slate-800/90 border border-white/15 text-blue-300';
+    }
+
+    function getWhiteTagClass(st) {
+      if (st === 'up') return 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-white text-bgDark shadow';
+      if (st === 'down') return 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-slate-700 border border-slate-300 text-white';
+      return 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-slate-800/90 border border-white/15 text-slate-300';
+    }
+
+    function renderFlagCharacterSvg(p) {
+      const bDeg = getBlueArmDeg(p.blueState);
+      const wDeg = getWhiteArmDeg(p.whiteState);
       const clipId = `clip-flag-head-${p.id}`;
 
       return `
-        <svg viewBox="0 0 220 156" class="w-full ${hClass} select-none overflow-visible" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 260 205" preserveAspectRatio="xMidYMid meet" class="w-full h-full max-w-full max-h-full select-none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <clipPath id="${clipId}"><circle cx="110" cy="54" r="24"/></clipPath>
+            <clipPath id="${clipId}"><circle cx="130" cy="68" r="29"/></clipPath>
           </defs>
 
-          <!-- 왼팔 + 🔵 청기 (어깨 pivot: 82, 86) -->
-          <g id="flag-blue-arm-${p.id}" class="flag-arm" style="transform-origin: 82px 86px; transform: rotate(${bDeg}deg);">
-            <line x1="82" y1="86" x2="40" y2="86" stroke="#f3cfb3" stroke-width="10" stroke-linecap="round"/>
-            <line x1="40" y1="92" x2="40" y2="26" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
-            <path d="M 40 28 L 4 36 L 8 64 L 40 58 Z" fill="#2563eb" stroke="#93c5fd" stroke-width="2.2"/>
-            <text x="23" y="51" font-family="Noto Sans KR, sans-serif" font-size="13" font-weight="900" fill="#ffffff" text-anchor="middle">청</text>
+          <!-- 왼팔 + 🔵 청기 (어깨 pivot: 96, 110 · 양옆 0° / 올림 +58° / 내림 -58°) -->
+          <g id="flag-blue-arm-${p.id}" class="flag-arm" style="transform-origin: 96px 110px; transform: rotate(${bDeg}deg);">
+            <line x1="96" y1="110" x2="58" y2="110" stroke="#f3cfb3" stroke-width="13" stroke-linecap="round"/>
+            <line x1="62" y1="110" x2="12" y2="110" stroke="#e2e8f0" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="56" cy="110" r="6.5" fill="#f3cfb3" stroke="#d4a787" stroke-width="1.5"/>
+            <path d="M 14 110 L 48 110 L 46 142 L 14 137 Z" fill="#2563eb" stroke="#93c5fd" stroke-width="2.4" stroke-linejoin="round"/>
+            <text x="31" y="131" font-family="Noto Sans KR, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle">청</text>
           </g>
 
-          <!-- 오른팔 + ⚪ 백기 (어깨 pivot: 138, 86) -->
-          <g id="flag-white-arm-${p.id}" class="flag-arm" style="transform-origin: 138px 86px; transform: rotate(${wDeg}deg);">
-            <line x1="138" y1="86" x2="180" y2="86" stroke="#f3cfb3" stroke-width="10" stroke-linecap="round"/>
-            <line x1="180" y1="92" x2="180" y2="26" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
-            <path d="M 180 28 L 216 36 L 212 64 L 180 58 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.2"/>
-            <text x="197" y="51" font-family="Noto Sans KR, sans-serif" font-size="13" font-weight="900" fill="#0f172a" text-anchor="middle">백</text>
+          <!-- 오른팔 + ⚪ 백기 (어깨 pivot: 164, 110 · 양옆 0° / 올림 -58° / 내림 +58°) -->
+          <g id="flag-white-arm-${p.id}" class="flag-arm" style="transform-origin: 164px 110px; transform: rotate(${wDeg}deg);">
+            <line x1="164" y1="110" x2="202" y2="110" stroke="#f3cfb3" stroke-width="13" stroke-linecap="round"/>
+            <line x1="198" y1="110" x2="248" y2="110" stroke="#e2e8f0" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="204" cy="110" r="6.5" fill="#f3cfb3" stroke="#d4a787" stroke-width="1.5"/>
+            <path d="M 246 110 L 212 110 L 214 142 L 246 137 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.4" stroke-linejoin="round"/>
+            <text x="229" y="131" font-family="Noto Sans KR, sans-serif" font-size="14" font-weight="900" fill="#0f172a" text-anchor="middle">백</text>
           </g>
 
-          <!-- 몸통 -->
-          <rect x="82" y="76" width="56" height="54" rx="20" fill="${p.eliminated ? '#334155' : p.color}" stroke="#ffffff" stroke-width="2.2"/>
+          <!-- 몸통 & 다리 -->
+          <rect x="96" y="96" width="68" height="68" rx="24" fill="${p.eliminated ? '#334155' : p.color}" stroke="#ffffff" stroke-width="2.6"/>
+          <rect x="108" y="158" width="16" height="24" rx="8" fill="#1e293b" stroke="rgba(255,255,255,0.25)" stroke-width="1.5"/>
+          <rect x="136" y="158" width="16" height="24" rx="8" fill="#1e293b" stroke="rgba(255,255,255,0.25)" stroke-width="1.5"/>
+
           <!-- 얼굴 원형 -->
-          <circle cx="110" cy="54" r="26" fill="#0f172a" stroke="${p.eliminated ? '#64748b' : '#ffffff'}" stroke-width="3"/>
+          <circle cx="130" cy="68" r="32" fill="#0f172a" stroke="${p.eliminated ? '#64748b' : '#ffffff'}" stroke-width="3.5"/>
           ${p.avatar
-            ? `<image href="${escapeHtml(p.avatar)}" x="86" y="30" width="48" height="48" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>`
-            : `<circle cx="110" cy="54" r="23" fill="${p.eliminated ? '#475569' : p.color}"/><text x="110" y="61" font-family="Noto Sans KR, sans-serif" font-size="16" font-weight="900" fill="#0b0e1d" text-anchor="middle">${escapeHtml(p.name.slice(0, 2))}</text>`}
+            ? `<image href="${escapeHtml(p.avatar)}" x="101" y="39" width="58" height="58" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>`
+            : `<circle cx="130" cy="68" r="28" fill="${p.eliminated ? '#475569' : p.color}"/><text x="130" y="76" font-family="Noto Sans KR, sans-serif" font-size="20" font-weight="900" fill="#0b0e1d" text-anchor="middle">${escapeHtml(p.name.slice(0, 2))}</text>`}
 
           <!-- 탈락 X 표시 -->
           ${p.eliminated ? `
-            <line x1="88" y1="34" x2="132" y2="74" stroke="#ff2e93" stroke-width="5" stroke-linecap="round"/>
-            <line x1="132" y1="34" x2="88" y2="74" stroke="#ff2e93" stroke-width="5" stroke-linecap="round"/>
+            <line x1="104" y1="44" x2="156" y2="92" stroke="#ff2e93" stroke-width="6" stroke-linecap="round"/>
+            <line x1="156" y1="44" x2="104" y2="92" stroke="#ff2e93" stroke-width="6" stroke-linecap="round"/>
           ` : ''}
         </svg>
       `;
@@ -1123,15 +1206,15 @@
       const wEl = document.getElementById(`flag-white-arm-${p.id}`);
       const bTag = document.getElementById(`flag-blue-tag-${p.id}`);
       const wTag = document.getElementById(`flag-white-tag-${p.id}`);
-      if (bEl) bEl.style.transform = `rotate(${p.blueUp ? -52 : 52}deg)`;
-      if (wEl) wEl.style.transform = `rotate(${p.whiteUp ? 52 : -52}deg)`;
+      if (bEl) bEl.style.transform = `rotate(${getBlueArmDeg(p.blueState)}deg)`;
+      if (wEl) wEl.style.transform = `rotate(${getWhiteArmDeg(p.whiteState)}deg)`;
       if (bTag) {
-        bTag.textContent = `🔵 ${p.blueUp ? '▲올림' : '▼내림'}`;
-        bTag.className = `px-2 py-0.5 rounded-lg text-[10px] font-black ${p.blueUp ? 'bg-blue-600 text-white' : 'bg-slate-800 text-blue-300'}`;
+        bTag.textContent = `🔵 ${formatSingleFlagLabel(p.blueState)}`;
+        bTag.className = getBlueTagClass(p.blueState);
       }
       if (wTag) {
-        wTag.textContent = `⚪ ${p.whiteUp ? '▲올림' : '▼내림'}`;
-        wTag.className = `px-2 py-0.5 rounded-lg text-[10px] font-black ${p.whiteUp ? 'bg-white text-bgDark' : 'bg-slate-800 text-slate-300'}`;
+        wTag.textContent = `⚪ ${formatSingleFlagLabel(p.whiteState)}`;
+        wTag.className = getWhiteTagClass(p.whiteState);
       }
     }
 
@@ -1243,24 +1326,33 @@
       const isLobby = state.phase === 'lobby';
       const isCountdown = state.phase === 'countdown';
       const pCount = state.players.length;
-      const gridCols = pCount <= 2
-        ? 'grid-cols-2 max-w-3xl mx-auto'
-        : (pCount <= 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5');
+      // 인원수에 맞춰 가로·세로 전체 화면을 빈 공간 없이 꽉 채우는 그리드 계산!
+      const gridLayout = pCount <= 2
+        ? 'grid-cols-2 grid-rows-1'
+        : (pCount === 3
+            ? 'grid-cols-3 grid-rows-1'
+            : (pCount === 4
+                ? 'grid-cols-2 lg:grid-cols-4 grid-rows-2 lg:grid-rows-1'
+                : (pCount <= 6
+                    ? 'grid-cols-2 sm:grid-cols-3 grid-rows-3 sm:grid-rows-2'
+                    : (pCount <= 8
+                        ? 'grid-cols-2 sm:grid-cols-4 grid-rows-4 sm:grid-rows-2'
+                        : 'grid-cols-2 sm:grid-cols-5 grid-rows-5 sm:grid-rows-2'))));
 
       const showCmdText = state.subtitleMode === 'always' || isMistake || state.phase === 'step_ok';
       const firstAlive = alive[0];
 
       return `
-        <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1620px] mx-auto overflow-hidden">
-          <!-- 상단 게임 정보 & 음성/자막/테스트 옵션 바 -->
-          <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-blue-400/45 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1760px] mx-auto overflow-hidden">
+          <!-- 상단 게임 타이틀 & 음성/자막 컨트롤 바 -->
+          <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-blue-400/40 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2.5 py-0.5 rounded-lg bg-blue-500/25 border border-blue-400 text-blue-200 text-[11px] font-black">GAME #6</span>
+              <span class="px-2.5 py-0.5 rounded-lg bg-blue-500/20 border border-blue-400/60 text-blue-200 text-[11px] font-black">GAME #6</span>
               <h1 class="text-base sm:text-lg font-black text-white">🚩 순발력 청기 백기 서바이벌</h1>
-              <span class="px-2.5 py-0.5 rounded-full bg-gold/20 border border-gold/50 text-gold text-xs font-black">생존 ${alive.length} / ${pCount}명</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">누적 2번 실수 시 탈락 · 1명 남을 때까지 재대결</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold text-[11px] font-black">생존 ${alive.length} / ${state.players.length}명</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">누적 ${MAX_STRIKES}번 실수 시 탈락 · 1명 남을 때까지 재대결</span>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
               <button onclick="window.__flags.toggleVoice()" class="px-2.5 py-1 rounded-xl border font-black text-[11px] transition ${state.voiceEnabled ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
                 ${state.voiceEnabled ? '🎙️ 음성 TTS ON' : '🔇 음성 OFF'}
               </button>
@@ -1292,7 +1384,7 @@
             ` : (isCountdown ? `
               <div class="flex flex-col items-center justify-center py-2 gap-1">
                 <div class="text-xs sm:text-sm font-black text-sideB">
-                  제 ${state.matchNumber}판 시작! 양손 깃발을 모두 내린 기본 자세에서 집중하세요!!
+                  제 ${state.matchNumber}판 시작! 양옆으로 깃발을 들고 집중하세요!!
                 </div>
                 <div key="${state.countdownVal}" class="animate-countdown text-6xl sm:text-7xl font-black text-gold">
                   ${state.countdownVal}
@@ -1363,42 +1455,42 @@
             `))}
           </div>
 
-          <!-- 참가자 깃발 아레나 그리드 -->
-          <div class="flex-1 min-h-0 overflow-y-auto pr-0.5">
-            <div class="grid ${gridCols} gap-3 h-full content-center">
+          <!-- 참가자 깃발 아레나 그리드 (남은 화면 가로·세로 100% 꽉 채움!) -->
+          <div class="flex-1 min-h-0 w-full overflow-hidden">
+            <div class="grid ${gridLayout} gap-3 sm:gap-4 h-full w-full">
               ${state.players.map((p) => {
                 const isOffender = isMistake && state.mistakeInfo?.offenders?.some((o) => o.id === p.id);
                 return `
-                  <div class="neon-card rounded-3xl p-3 sm:p-4 border-2 transition flex flex-col justify-between gap-2 ${p.eliminated ? 'border-slate-700/60 opacity-45 grayscale' : (isOffender ? 'border-sideA glow-a animate-mistake' : 'border-white/15')}">
+                  <div class="neon-card rounded-3xl p-3 sm:p-5 border-2 transition flex flex-col justify-between gap-2 h-full min-h-0 overflow-hidden ${p.eliminated ? 'border-slate-700/60 opacity-45 grayscale' : (isOffender ? 'border-sideA glow-a animate-mistake' : 'border-white/15')}">
                     <!-- 상단 이름 & 2스트라이크 라이프 -->
-                    <div class="flex items-center justify-between gap-1.5">
-                      <div class="flex items-center gap-1.5 min-w-0">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.color}"></span>
-                        <span class="text-sm sm:text-base font-black text-white truncate">${escapeHtml(p.name)}</span>
+                    <div class="shrink-0 flex items-center justify-between gap-1.5">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-3 h-3 rounded-full shrink-0" style="background:${p.color}"></span>
+                        <span class="text-base sm:text-xl font-black text-white truncate">${escapeHtml(p.name)}</span>
                       </div>
                       <div class="shrink-0">
                         ${p.eliminated ? `
-                          <span class="px-2 py-0.5 rounded-full bg-sideA text-white text-[10px] font-black">💀 탈락</span>
+                          <span class="px-2.5 py-0.5 rounded-full bg-sideA text-white text-xs font-black">💀 탈락</span>
                         ` : `
-                          <span class="px-2 py-0.5 rounded-full ${p.strikes === 1 ? 'bg-amber-500/25 border border-gold text-gold' : 'bg-emerald/20 border border-emerald/50 text-emerald'} text-[11px] font-black">
+                          <span class="px-2.5 py-0.5 rounded-full ${p.strikes === 1 ? 'bg-amber-500/25 border border-gold text-gold' : 'bg-emerald/20 border border-emerald/50 text-emerald'} text-xs sm:text-sm font-black">
                             ${p.strikes === 0 ? '❤️ ❤️' : '💔 ❤️ (경고!)'}
                           </span>
                         `}
                       </div>
                     </div>
 
-                    <!-- 중앙 청기/백기 캐릭터 SVG -->
-                    <div class="flex-1 flex items-center justify-center py-1">
-                      ${renderFlagCharacterSvg(p, pCount >= 6)}
+                    <!-- 중앙 청기/백기 캐릭터 SVG (카드 높이에 맞춰 최대한 꽉 차게 확대!) -->
+                    <div class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
+                      ${renderFlagCharacterSvg(p)}
                     </div>
 
                     <!-- 하단 현재 깃발 상태 태그 -->
-                    <div class="flex items-center justify-center gap-1.5">
-                      <span id="flag-blue-tag-${p.id}" class="px-2 py-0.5 rounded-lg text-[10px] font-black ${p.blueUp ? 'bg-blue-600 text-white' : 'bg-slate-800 text-blue-300'}">
-                        🔵 ${p.blueUp ? '▲올림' : '▼내림'}
+                    <div class="shrink-0 flex items-center justify-center gap-2">
+                      <span id="flag-blue-tag-${p.id}" class="${getBlueTagClass(p.blueState)}">
+                        🔵 ${formatSingleFlagLabel(p.blueState)}
                       </span>
-                      <span id="flag-white-tag-${p.id}" class="px-2 py-0.5 rounded-lg text-[10px] font-black ${p.whiteUp ? 'bg-white text-bgDark' : 'bg-slate-800 text-slate-300'}">
-                        ⚪ ${p.whiteUp ? '▲올림' : '▼내림'}
+                      <span id="flag-white-tag-${p.id}" class="${getWhiteTagClass(p.whiteState)}">
+                        ⚪ ${formatSingleFlagLabel(p.whiteState)}
                       </span>
                     </div>
                   </div>
@@ -1412,10 +1504,10 @@
             <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="font-bold text-slate-300">⌨️ PC 테스트 조작 (<b class="text-gold">${escapeHtml(firstAlive.name)}</b>):</span>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button onmousedown="window.__flags.localTest('${firstAlive.id}', 'blue', true)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:brightness-110 text-white font-black text-xs">[Q] 🔵 청기 ▲</button>
-                <button onmousedown="window.__flags.localTest('${firstAlive.id}', 'blue', false)" class="px-3 py-1.5 rounded-xl bg-blue-950 border border-blue-500 text-blue-200 font-black text-xs">[A] 🔵 청기 ▼</button>
-                <button onmousedown="window.__flags.localTest('${firstAlive.id}', 'white', true)" class="px-3 py-1.5 rounded-xl bg-white hover:brightness-95 text-bgDark font-black text-xs">[P] ⚪ 백기 ▲</button>
-                <button onmousedown="window.__flags.localTest('${firstAlive.id}', 'white', false)" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-400 text-slate-200 font-black text-xs">[L] ⚪ 백기 ▼</button>
+                <button onmousedown="window.__flags.localTest('${firstAlive.id}', 'blue', 'up')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:brightness-110 text-white font-black text-xs">[Q] 🔵 청기 ▲</button>
+                <button onmousedown="window.__flags.localTest('${firstAlive.id}', 'blue', 'down')" class="px-3 py-1.5 rounded-xl bg-blue-950 border border-blue-500 text-blue-200 font-black text-xs">[A] 🔵 청기 ▼</button>
+                <button onmousedown="window.__flags.localTest('${firstAlive.id}', 'white', 'up')" class="px-3 py-1.5 rounded-xl bg-white hover:brightness-95 text-bgDark font-black text-xs">[P] ⚪ 백기 ▲</button>
+                <button onmousedown="window.__flags.localTest('${firstAlive.id}', 'white', 'down')" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-400 text-slate-200 font-black text-xs">[L] ⚪ 백기 ▼</button>
               </div>
             </div>
           ` : ''}
@@ -1511,52 +1603,52 @@
                 </div>
               ` : (canControl ? `
                 <div class="text-xs font-black text-sideB">
-                  ${d.currentLevelLabel || '음성을 듣고 바로 누르세요!'} · 현재: 🔵${state.phoneBlueUp ? '▲' : '▼'} ⚪${state.phoneWhiteUp ? '▲' : '▼'}
+                  ${d.currentLevelLabel || '음성을 듣고 바로 누르세요!'} · 현재: 🔵${formatSingleFlagLabel(state.phoneBlueState)} ⚪${formatSingleFlagLabel(state.phoneWhiteState)}
                 </div>
               ` : `
                 <div class="text-xs font-bold text-slate-300">방장이 시작하면 양손 4분할 버튼이 활성화됩니다!</div>
               `))}
             </div>
 
-            <!-- 핵심: 양손 엄지 4분할 대형 버튼 (왼쪽=청기, 오른쪽=백기) -->
+            <!-- 핵심: 양손 엄지 4분할 대형 버튼 (왼쪽=청기, 오른쪽=백기 · 대기 상태는 양옆 'mid'!) -->
             <div class="flex-1 min-h-0 grid grid-cols-2 gap-3 pb-1">
               <!-- 왼쪽: 🔵 청기 (위=올려 / 아래=내려) -->
               <div class="flex flex-col gap-3 h-full">
                 <button
-                  onpointerdown="event.preventDefault(); window.__flags.phoneInput('blue', true);"
+                  onpointerdown="event.preventDefault(); window.__flags.phoneInput('blue', 'up');"
                   ${!canControl ? 'disabled' : ''}
-                  class="flag-pad-btn flex-1 rounded-3xl border-4 flex flex-col items-center justify-center gap-1 shadow-xl ${state.phoneBlueUp ? 'bg-blue-600 border-white glow-blue text-white' : 'bg-blue-950/90 border-blue-500/50 text-blue-200'} disabled:opacity-45">
+                  class="flag-pad-btn flex-1 rounded-3xl border-4 flex flex-col items-center justify-center gap-1 shadow-xl ${state.phoneBlueState === 'up' ? 'bg-blue-600 border-white glow-blue text-white' : 'bg-blue-950/90 border-blue-500/50 text-blue-200'} disabled:opacity-45">
                   <span class="text-4xl font-black">▲</span>
                   <span class="text-2xl font-black">청기 올려</span>
-                  <span class="text-[11px] font-bold opacity-85">${state.phoneBlueUp ? '● 현재 올라감' : '터치해서 올리기'}</span>
+                  <span class="text-[11px] font-bold opacity-85">${state.phoneBlueState === 'up' ? '● 위로 올라감' : (state.phoneBlueState === 'mid' ? '↔ 양옆 대기 중' : '터치해서 올리기')}</span>
                 </button>
                 <button
-                  onpointerdown="event.preventDefault(); window.__flags.phoneInput('blue', false);"
+                  onpointerdown="event.preventDefault(); window.__flags.phoneInput('blue', 'down');"
                   ${!canControl ? 'disabled' : ''}
-                  class="flag-pad-btn flex-1 rounded-3xl border-4 flex flex-col items-center justify-center gap-1 shadow-xl ${!state.phoneBlueUp ? 'bg-blue-600/85 border-white glow-blue text-white' : 'bg-slate-900/90 border-blue-500/40 text-blue-300'} disabled:opacity-45">
+                  class="flag-pad-btn flex-1 rounded-3xl border-4 flex flex-col items-center justify-center gap-1 shadow-xl ${state.phoneBlueState === 'down' ? 'bg-blue-600/85 border-white glow-blue text-white' : 'bg-slate-900/90 border-blue-500/40 text-blue-300'} disabled:opacity-45">
                   <span class="text-2xl font-black">청기 내려</span>
                   <span class="text-4xl font-black">▼</span>
-                  <span class="text-[11px] font-bold opacity-85">${!state.phoneBlueUp ? '● 현재 내려감' : '터치해서 내리기'}</span>
+                  <span class="text-[11px] font-bold opacity-85">${state.phoneBlueState === 'down' ? '● 아래로 내려감' : (state.phoneBlueState === 'mid' ? '↔ 양옆 대기 중' : '터치해서 내리기')}</span>
                 </button>
               </div>
 
               <!-- 오른쪽: ⚪ 백기 (위=올려 / 아래=내려) -->
               <div class="flex flex-col gap-3 h-full">
                 <button
-                  onpointerdown="event.preventDefault(); window.__flags.phoneInput('white', true);"
+                  onpointerdown="event.preventDefault(); window.__flags.phoneInput('white', 'up');"
                   ${!canControl ? 'disabled' : ''}
-                  class="flag-pad-btn flex-1 rounded-3xl border-4 flex flex-col items-center justify-center gap-1 shadow-xl ${state.phoneWhiteUp ? 'bg-white border-gold glow-white text-bgDark' : 'bg-slate-800/90 border-slate-400/50 text-slate-100'} disabled:opacity-45">
+                  class="flag-pad-btn flex-1 rounded-3xl border-4 flex flex-col items-center justify-center gap-1 shadow-xl ${state.phoneWhiteState === 'up' ? 'bg-white border-gold glow-white text-bgDark' : 'bg-slate-800/90 border-slate-400/50 text-slate-100'} disabled:opacity-45">
                   <span class="text-4xl font-black">▲</span>
                   <span class="text-2xl font-black">백기 올려</span>
-                  <span class="text-[11px] font-bold opacity-80">${state.phoneWhiteUp ? '● 현재 올라감' : '터치해서 올리기'}</span>
+                  <span class="text-[11px] font-bold opacity-80">${state.phoneWhiteState === 'up' ? '● 위로 올라감' : (state.phoneWhiteState === 'mid' ? '↔ 양옆 대기 중' : '터치해서 올리기')}</span>
                 </button>
                 <button
-                  onpointerdown="event.preventDefault(); window.__flags.phoneInput('white', false);"
+                  onpointerdown="event.preventDefault(); window.__flags.phoneInput('white', 'down');"
                   ${!canControl ? 'disabled' : ''}
-                  class="flag-pad-btn flex-1 rounded-3xl border-4 flex flex-col items-center justify-center gap-1 shadow-xl ${!state.phoneWhiteUp ? 'bg-slate-100 border-gold glow-white text-bgDark' : 'bg-slate-900/90 border-slate-500/40 text-slate-300'} disabled:opacity-45">
+                  class="flag-pad-btn flex-1 rounded-3xl border-4 flex flex-col items-center justify-center gap-1 shadow-xl ${state.phoneWhiteState === 'down' ? 'bg-slate-100 border-gold glow-white text-bgDark' : 'bg-slate-900/90 border-slate-500/40 text-slate-300'} disabled:opacity-45">
                   <span class="text-2xl font-black">백기 내려</span>
                   <span class="text-4xl font-black">▼</span>
-                  <span class="text-[11px] font-bold opacity-80">${!state.phoneWhiteUp ? '● 현재 내려감' : '터치해서 내리기'}</span>
+                  <span class="text-[11px] font-bold opacity-80">${state.phoneWhiteState === 'down' ? '● 아래로 내려감' : (state.phoneWhiteState === 'mid' ? '↔ 양옆 대기 중' : '터치해서 내리기')}</span>
                 </button>
               </div>
             </div>
@@ -1674,10 +1766,10 @@
         const firstAlive = getAlivePlayers()[0];
         if (!firstAlive) return;
         const k = e.key.toLowerCase();
-        if (k === 'q') { sfx.flagUp(); applyPlayerFlagInput(firstAlive.id, true, firstAlive.whiteUp, state.currentCmdId); }
-        else if (k === 'a') { sfx.flagDown(); applyPlayerFlagInput(firstAlive.id, false, firstAlive.whiteUp, state.currentCmdId); }
-        else if (k === 'p') { sfx.flagUp(); applyPlayerFlagInput(firstAlive.id, firstAlive.blueUp, true, state.currentCmdId); }
-        else if (k === 'l') { sfx.flagDown(); applyPlayerFlagInput(firstAlive.id, firstAlive.blueUp, false, state.currentCmdId); }
+        if (k === 'q') { sfx.flagUp(); applyPlayerFlagInput(firstAlive.id, 'up', firstAlive.whiteState, state.currentCmdId); }
+        else if (k === 'a') { sfx.flagDown(); applyPlayerFlagInput(firstAlive.id, 'down', firstAlive.whiteState, state.currentCmdId); }
+        else if (k === 'p') { sfx.flagUp(); applyPlayerFlagInput(firstAlive.id, firstAlive.blueState, 'up', state.currentCmdId); }
+        else if (k === 'l') { sfx.flagDown(); applyPlayerFlagInput(firstAlive.id, firstAlive.blueState, 'down', state.currentCmdId); }
       });
 
       document.addEventListener('fullscreenchange', () => {
@@ -1723,11 +1815,12 @@
       },
       startMatch: (isRestart) => startNewSurvivalMatch(!!isRestart),
       resetAll: () => { sfx.pop(); resetFullTournament(); },
-      localTest: (pid, color, isUp) => {
+      localTest: (pid, color, targetState) => {
         const p = state.players.find((x) => x.id === pid);
         if (!p) return;
-        if (isUp) sfx.flagUp(); else sfx.flagDown();
-        applyPlayerFlagInput(pid, color === 'blue' ? isUp : p.blueUp, color === 'white' ? isUp : p.whiteUp, state.currentCmdId);
+        const norm = normalizeFlagState(targetState);
+        if (norm === 'up') sfx.flagUp(); else sfx.flagDown();
+        applyPlayerFlagInput(pid, color === 'blue' ? norm : p.blueState, color === 'white' ? norm : p.whiteState, state.currentCmdId);
       },
 
       // Contestants Modal
@@ -1741,7 +1834,7 @@
           if (p) {
             state.players.push({
               id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-              strikes: 0, eliminated: false, eliminatedOrder: 0, blueUp: false, whiteUp: false, flinched: false, flinchReason: '', lastCmdId: '',
+              strikes: 0, eliminated: false, eliminatedOrder: 0, blueState: 'mid', whiteState: 'mid', flinched: false, flinchReason: '', lastCmdId: '',
             });
           }
         }
@@ -1755,7 +1848,7 @@
         state.players.push({
           id: `f_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
           name, avatar: '', color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-          strikes: 0, eliminated: false, eliminatedOrder: 0, blueUp: false, whiteUp: false, flinched: false, flinchReason: '', lastCmdId: '',
+          strikes: 0, eliminated: false, eliminatedOrder: 0, blueState: 'mid', whiteState: 'mid', flinched: false, flinchReason: '', lastCmdId: '',
         });
         if (inp) inp.value = '';
         sfx.pop();
@@ -1842,14 +1935,14 @@
           const matched = roomPool.find((p) => p.id === id || p.name === name);
           return {
             id, name, avatar: matched?.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-            strikes: 0, eliminated: false, eliminatedOrder: 0, blueUp: false, whiteUp: false, flinched: false, flinchReason: '', lastCmdId: '',
+            strikes: 0, eliminated: false, eliminatedOrder: 0, blueState: 'mid', whiteState: 'mid', flinched: false, flinchReason: '', lastCmdId: '',
           };
         });
         if (parsed.length >= 2) state.players = parsed;
       } else if (roomPool.length >= 2) {
         state.players = roomPool.slice(0, 10).map((p, i) => ({
           id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-          strikes: 0, eliminated: false, eliminatedOrder: 0, blueUp: false, whiteUp: false, flinched: false, flinchReason: '', lastCmdId: '',
+          strikes: 0, eliminated: false, eliminatedOrder: 0, blueState: 'mid', whiteState: 'mid', flinched: false, flinchReason: '', lastCmdId: '',
         }));
       }
 
