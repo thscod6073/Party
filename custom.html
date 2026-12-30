@@ -2416,9 +2416,7 @@
                     </div>
                     <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
                       ${isSong ? `
-                        <button onclick="window.__custom.enterSongQuiz(${picked.idx})" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-gold transition">
-                          🎵 노래 1~2초 맞히기 바로 시작! →
-                        </button>
+                        <button onclick="window.location.href='custom1.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource||'hub')}'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideA via-pink-500 to-gold hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-gold transition">🎵 노래 1~3초 맞히기 바로 시작! →</button>
                       ` : (isIdol ? `
                         <button onclick="window.__custom.enterIdolQuiz(${picked.idx})" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideB via-cyan-400 to-emerald hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl glow-b transition">
                           🌟 최근 10년 아이돌 맞히기 바로 시작! →
