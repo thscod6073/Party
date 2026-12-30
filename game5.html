@@ -338,7 +338,7 @@
       '🌟 최근 10년(2016~2026) 아이돌 얼굴 맞히기',
       '📺 애니메이션 캐릭터 보고 제목 맞히기',
       '🎹 1990~2026 대중가요 전주만 듣고 맞히기',
-      '미니게임 5 (준비 중)',
+      '🦵 허벅지 씨름 연타 대결 (2명·4명 전용)',
       '미니게임 6 (준비 중)',
       '미니게임 7 (준비 중)',
       '미니게임 8 (준비 중)',
@@ -3123,10 +3123,13 @@
                             🎹 1990~2026 전주 맞히기 바로 시작! (폰 부저 자동 연결) ↗
                           </button>
                         ` : `
-                          <button type="button" onclick="window.__g5.launchCustomTiebreak('')"
-                            class="px-6 py-2.5 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs sm:text-sm transition">
-                            ⚔️ 미니게임판(custom.html) 열기 ↗
-                          </button>
+                          ${pickedCard.idx === 4 ? (grp.members.length === 2 || grp.members.length === 4 ? `
+  <button type="button" onclick="window.open('custom5.html?room=${encodeURIComponent(state.roomCode)}&from=game5&contestants=${encodeURIComponent(grp.members.map(m=>m.id+'|'+m.name).join(','))}', '_blank')" class="px-7 py-3 rounded-2xl bg-gradient-to-r from-sideA via-gold to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-sm sm:text-base shadow-xl glow-gold transition">🦵 허벅지 씨름 바로 시작! (${grp.members.length}명) ↗</button>
+` : `
+  <div class="px-5 py-3 rounded-2xl bg-sideA/20 border-2 border-sideA text-pink-100 font-black text-xs sm:text-sm">🚫 현재 동률 ${grp.members.length}명! 허벅지 씨름은 2명·4명만 가능합니다 (다른 카드를 골라주세요!)</div>
+`) : `
+  <button type="button" onclick="window.__g5.launchCustomTiebreak('')" class="px-6 py-2.5 rounded-2xl bg-sideB/20 hover:bg-sideB/30 border border-sideB/50 text-sideB font-black text-xs sm:text-sm transition">⚔️ 미니게임판(custom.html) 열기 ↗</button>
+`}
                         `)))}
                       </div>
                     </div>
