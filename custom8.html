@@ -96,7 +96,7 @@
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
         <div>
           <h2 class="text-lg font-black text-gold">👥 카드 심리전 참가자 설정</h2>
-          <p class="text-xs text-slate-400 mt-0.5">본 경기와 동점자 재대결 모두 1~5 숫자 + ⭐ 별 카드 총 6장을 6라운드에 걸쳐 소진 후 총점으로 순위 결정!</p>
+          <p class="text-xs text-slate-400 mt-0.5">본 경기와 동점자 재대결 모두 0~5 숫자 + ⭐ 별 카드 총 7장을 7라운드에 걸쳐 소진 후 총점으로 순위 결정!</p>
         </div>
         <button id="close-contestants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
@@ -156,14 +156,24 @@
     }
 
     // =========================================================================
-    // 2. Constants & Card Definitions (1~5 숫자 카드 + ⭐ 별 카드 = 총 6장!)
+    // 2. Constants & Card Definitions (0~5 숫자 카드 + ⭐ 별 카드 = 총 7장!)
+    //    - 0은 평소 최약체지만 ⭐ 별 카드가 나온 판에서는 ⭐을 격파(최강)합니다!
+    //    - 라운드별 승점: 1~2R(+1점) · 3~4R(+2점) · 5~7R(+3점)
     // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const PLAYER_COLORS = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'];
-    const ALL_CARDS = ['1', '2', '3', '4', '5', 'star'];
-    const CARD_POWER = { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, 'star': 99 };
+    const ALL_CARDS = ['0', '1', '2', '3', '4', '5', 'star'];
+    const CARD_POWER = { '0': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, 'star': 99 };
+
+    function getRoundPointValue(roundNum) {
+      const r = Number(roundNum || 1);
+      if (r <= 2) return 1;
+      if (r <= 4) return 2;
+      return 3;
+    }
 
     const CARD_META = {
+      '0': { label: '0', sub: '⭐ 킬러', grad: 'from-rose-600 via-red-700 to-slate-900', border: 'border-rose-300', text: 'text-rose-50' },
       '1': { label: '1', sub: '숫자', grad: 'from-slate-700 to-slate-800', border: 'border-slate-400', text: 'text-slate-100' },
       '2': { label: '2', sub: '숫자', grad: 'from-sky-700 to-blue-900', border: 'border-sky-400', text: 'text-sky-100' },
       '3': { label: '3', sub: '숫자', grad: 'from-emerald-600 to-teal-900', border: 'border-emerald-300', text: 'text-emerald-100' },
@@ -176,22 +186,30 @@
       try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
     }
 
-    function renderPlayingCardFace(cardKey, sizeCls = 'w-28 h-40 sm:w-36 sm:h-52', extraCls = '') {
+    function renderPlayingCardFace(cardKey, sizeCls = 'w-28 h-40 sm:w-36 sm:h-52', extraCls = '', compact = false) {
       const m = CARD_META[cardKey] || CARD_META['1'];
       const isStar = cardKey === 'star';
+      const isZero = cardKey === '0';
+      const cornerIcon = isStar ? '⭐' : (isZero ? '🗡️' : '♠');
+      const padCls = compact ? 'p-1.5 sm:p-2 border-[3px]' : 'p-2.5 sm:p-3 border-4';
+      const cornerCls = compact ? 'text-[10px]' : 'text-xs sm:text-sm';
+      const mainNumCls = compact
+        ? (isStar ? 'text-3xl' : 'text-3xl')
+        : (isStar ? 'text-5xl sm:text-6xl' : 'text-5xl sm:text-7xl');
+      const subCls = compact ? 'text-[9px] mt-0.5' : 'text-[10px] sm:text-xs mt-1';
       return `
-        <div class="${sizeCls} rounded-2xl bg-gradient-to-br ${m.grad} border-4 ${m.border} shadow-2xl ${isStar ? 'glow-gold' : ''} flex flex-col items-center justify-between p-2.5 sm:p-3 ${extraCls}">
-          <div class="w-full flex items-center justify-between text-xs sm:text-sm font-black ${m.text} opacity-85">
+        <div class="${sizeCls} rounded-2xl bg-gradient-to-br ${m.grad} ${padCls} ${m.border} shadow-2xl ${isStar ? 'glow-gold' : (isZero ? 'glow-a' : '')} flex flex-col items-center justify-between ${extraCls}">
+          <div class="w-full flex items-center justify-between ${cornerCls} font-black ${m.text} opacity-90">
             <span>${m.label}</span>
-            <span>${isStar ? '⭐' : '♠'}</span>
+            <span>${cornerIcon}</span>
           </div>
           <div class="flex flex-col items-center justify-center">
-            <div class="${isStar ? 'text-5xl sm:text-6xl' : 'text-5xl sm:text-7xl'} font-black leading-none ${m.text} drop-shadow">${m.label}</div>
-            <div class="text-[10px] sm:text-xs font-black mt-1 ${m.text} opacity-90">${m.sub}</div>
+            <div class="${mainNumCls} font-black leading-none ${m.text} drop-shadow">${m.label}</div>
+            <div class="${subCls} font-black ${m.text} opacity-95 whitespace-nowrap">${m.sub}</div>
           </div>
-          <div class="w-full flex items-center justify-between text-xs sm:text-sm font-black ${m.text} opacity-85 rotate-180">
+          <div class="w-full flex items-center justify-between ${cornerCls} font-black ${m.text} opacity-90 rotate-180">
             <span>${m.label}</span>
-            <span>${isStar ? '⭐' : '♠'}</span>
+            <span>${cornerIcon}</span>
           </div>
         </div>
       `;
@@ -208,10 +226,11 @@
 
     // =========================================================================
     // 3. Global State
-    //    - 각 대결자: 1~5 숫자 카드 + 별(star) 카드 총 6장 보유
-    //    - 본 경기: 6장을 모두 소진할 때까지 라운드마다 1장씩 총 6라운드 진행!
-    //    - 매 라운드 최고 카드 단독 승리(+1점), 동률(별 동시 포함) 무승부(0점)
-    //    - 6라운드 종료 후 총점으로 순위 확정! (총점 동점자 발생 시 해당 순위끼리만 재대결)
+    //    - 각 대결자: 0~5 숫자 카드 + 별(star) 카드 총 7장 보유
+    //    - 본 경기: 7장을 모두 소진할 때까지 라운드마다 1장씩 총 7라운드 진행!
+    //    - 특수 규칙: 숫자 0은 ⭐ 별 카드가 나온 판에서 ⭐을 이깁니다! (0 > ⭐ > 5 > ... > 1)
+    //    - 차등 승점: 1~2R(+1점) · 3~4R(+2점) · 5~7R(+3점), 무승부 0점
+    //    - 7라운드 종료 후 총점으로 순위 확정! (동점자 발생 시 해당 순위끼리만 7라운드 재대결)
     // =========================================================================
     const state = {
       mode: 'host', // 'host' | 'phone'
@@ -229,9 +248,9 @@
         { id: 'p3', name: '참가자 3', color: PLAYER_COLORS[2], avatar: '', score: 0, tieScore: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0 },
       ],
 
-      // 진행 모드: 'main' (본 경기 1~6라운드) | 'tiebreak' (6R 종료 후 총점 동점자 6라운드 재대결)
+      // 진행 모드: 'main' (본 경기 1~7라운드) | 'tiebreak' (7R 종료 후 총점 동점자 7라운드 재대결)
       stageMode: 'main',
-      mainMaxRounds: 6,
+      mainMaxRounds: 7,
       tiebreakRoundNum: 0,
       tieRoundNumber: 1,
       currentTieStartRank: 1,
@@ -241,13 +260,14 @@
       // 현재 대결 그룹 (본 경기는 전원, 재대결 시에는 동점자 그룹만!)
       activePlayerIds: [],
       tieQueue: [],             // [{ startRank: 1, ids: ['p1','p2'], baseLabel: '...', setNum: 1 }, ...] 순위별 자동 재대결 대기열
-      currentGroupLabel: '본 경기 · 6라운드 풀게임',
+      currentGroupLabel: '본 경기 · 7라운드 풀게임',
       roundNumber: 1,
       roundId: '',
 
       // Phase: 'lobby' | 'picking' | 'revealed' | 'game_over'
       phase: 'lobby',
       lastRoundSummary: '',
+      lastRoundRebelWin: false,
       winnerIdsThisRound: [],
       finalRankings: [],
 
@@ -307,6 +327,7 @@
       pick: () => { playTone(520, 0.06, 'triangle', 0.1, 0); playTone(740, 0.08, 'triangle', 0.11, 0.04); },
       flip: () => { playTone(440, 0.07, 'triangle', 0.12, 0); playTone(660, 0.14, 'triangle', 0.14, 0.06); },
       star: () => { [587, 784, 987, 1174].forEach((f, i) => playTone(f, 0.18, 'triangle', 0.14, i * 0.06)); },
+      rebel: () => { [392, 523, 659, 1046, 1318].forEach((f, i) => playTone(f, 0.16, 'sawtooth', 0.11, i * 0.055)); },
       draw: () => { playTone(380, 0.12, 'sine', 0.12, 0); playTone(380, 0.16, 'sine', 0.12, 0.14); },
       fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08)); },
     };
@@ -359,7 +380,7 @@
     }
 
     // =========================================================================
-    // 5. General Helpers (XSS Escape, Toast, Clipboard, Modal, Active Players)
+    // 5. General Helpers
     // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
@@ -448,22 +469,32 @@
     }
 
     // =========================================================================
-    // 6. Core Card Duel (6-Round Full Hand) & Post-6R 6-Round Tiebreaker Queue Logic
-    //    - 본 경기 1~6라운드: 6장 모두 소진할 때까지 매 라운드 승자 +1점 누적
-    //    - 6라운드 종료 후 총점 집계:
-    //      · 1등 확정 & 2·3등 총점 동점 -> 2·3등만 카드 6장 리필 후 6라운드 재대결!
-    //      · 1등 여러 명 총점 동점 -> 1등끼리만 6라운드 재대결 후 다음 동점 그룹 진행!
+    // 6. Core Card Duel (7-Round Full Hand · 0 Beats ⭐ · Escalating Points)
+    //    - 본 경기 1~7라운드: 7장 모두 소진할 때까지 차등 승점 누적 (1~2R:1점, 3~4R:2점, 5~7R:3점)
+    //    - 특수 규칙: 같은 라운드에 ⭐별 카드와 0이 함께 나오면 0이 별을 격파(파워 100)!
+    //    - 7라운드 종료 후 총점 집계:
+    //      · 1등 확정 & 2·3등 총점 동점 -> 2·3등만 카드 7장 리필 후 7라운드 재대결!
+    //      · 1등 여러 명 총점 동점 -> 1등끼리만 7라운드 재대결 후 다음 동점 그룹 진행!
     // =========================================================================
     function buildRankGroupsByCardPower(activePlayers) {
-      const sorted = [...activePlayers].sort((a, b) => (CARD_POWER[b.submittedCard] || 0) - (CARD_POWER[a.submittedCard] || 0));
+      const hasStar = activePlayers.some((p) => p.submittedCard === 'star');
+      const hasZero = activePlayers.some((p) => p.submittedCard === '0');
+      const rebelTriggered = hasStar && hasZero;
+
+      const getEffectivePower = (cardKey) => {
+        if (rebelTriggered && cardKey === '0') return 100; // 0의 반란: ⭐(99) 격파!
+        return CARD_POWER[cardKey] ?? -1;
+      };
+
+      const sorted = [...activePlayers].sort((a, b) => getEffectivePower(b.submittedCard) - getEffectivePower(a.submittedCard));
       const groups = [];
       for (const p of sorted) {
-        const pow = CARD_POWER[p.submittedCard] || 0;
+        const pow = getEffectivePower(p.submittedCard);
         const last = groups[groups.length - 1];
         if (last && last.power === pow) last.members.push(p);
         else groups.push({ power: pow, card: p.submittedCard, members: [p] });
       }
-      return groups;
+      return { groups, rebelTriggered };
     }
 
     function buildFinalTieQueueByTotalScore() {
@@ -555,6 +586,7 @@
       state.roundId = `card_${state.stageMode}_${state.roundNumber}_${state.tiebreakRoundNum}_${state.tieRoundNumber}_${Date.now()}`;
       state.phase = 'picking';
       state.lastRoundSummary = '';
+      state.lastRoundRebelWin = false;
       state.winnerIdsThisRound = [];
 
       state.players.forEach((p) => {
@@ -605,33 +637,40 @@
       clearBotTimers();
       state.phase = 'revealed';
 
-      const groups = buildRankGroupsByCardPower(active);
+      const { groups, rebelTriggered } = buildRankGroupsByCardPower(active);
       const topGroup = groups[0];
       const starCount = active.filter((p) => p.submittedCard === 'star').length;
+      const zeroCount = active.filter((p) => p.submittedCard === '0').length;
+      state.lastRoundRebelWin = !!(rebelTriggered && topGroup.card === '0');
 
       // ============================================================
-      // A. 본 경기 1~6라운드 (6장을 모두 소진할 때까지 매 라운드 승자 +1점 누적!)
+      // A. 본 경기 1~7라운드 (7장을 모두 소진할 때까지 차등 승점 누적!)
       // ============================================================
       if (state.stageMode === 'main') {
+        const roundPts = getRoundPointValue(state.roundNumber);
         active.forEach((p) => {
           p.hand = p.hand.filter((c) => c !== p.submittedCard);
         });
 
         if (topGroup.members.length === 1) {
           const winner = topGroup.members[0];
-          winner.score += 1;
+          winner.score += roundPts;
           active.forEach((p) => {
             p.lastResult = p.id === winner.id ? 'win' : 'lose';
           });
           state.winnerIdsThisRound = [winner.id];
 
-          if (topGroup.card === 'star') {
+          if (rebelTriggered && topGroup.card === '0') {
+            sfx.rebel();
+            launchConfetti(120);
+            state.lastRoundSummary = `🗡️ 0의 대반란!! ${winner.name}님이 [0] 카드로 ⭐별을 격파하며 ${state.roundNumber}R 승리! (+${roundPts}점 → 총 ${winner.score}점)`;
+          } else if (topGroup.card === 'star') {
             sfx.star();
             launchConfetti(90);
-            state.lastRoundSummary = `⭐ ${winner.name}님 별 카드로 ${state.roundNumber}라운드 절대 승리! (+1점 → 총 ${winner.score}점)`;
+            state.lastRoundSummary = `⭐ ${winner.name}님 별 카드로 ${state.roundNumber}라운드 절대 승리! (+${roundPts}점 → 총 ${winner.score}점)`;
           } else {
             sfx.flip();
-            state.lastRoundSummary = `🏆 ${winner.name}님 [${CARD_META[topGroup.card].label}] 카드로 ${state.roundNumber}라운드 승리! (+1점 → 총 ${winner.score}점)`;
+            state.lastRoundSummary = `🏆 ${winner.name}님 [${CARD_META[topGroup.card].label}] 카드로 ${state.roundNumber}라운드 승리! (+${roundPts}점 → 총 ${winner.score}점)`;
           }
         } else {
           const tiedIds = new Set(topGroup.members.map((m) => m.id));
@@ -641,21 +680,23 @@
           state.winnerIdsThisRound = [];
           sfx.draw();
 
-          if (starCount >= 2 && topGroup.card === 'star') {
+          if (rebelTriggered && zeroCount >= 2 && topGroup.card === '0') {
+            state.lastRoundSummary = `🗡️ 별 킬러 [0] 동시 출현!! (${topGroup.members.map((m) => m.name).join(' · ')}) ${state.roundNumber}라운드 무승부 (0점)`;
+          } else if (starCount >= 2 && topGroup.card === 'star') {
             state.lastRoundSummary = `⭐ 별 카드 동시 출현!! (${topGroup.members.map((m) => m.name).join(' · ')}) ${state.roundNumber}라운드 무승부 (0점)`;
           } else {
             state.lastRoundSummary = `🤝 최고 카드 [${CARD_META[topGroup.card].label}] 동률! (${topGroup.members.map((m) => m.name).join(' · ')}) ${state.roundNumber}라운드 무승부 (0점)`;
           }
         }
 
-        // 6라운드를 모두 소진했을 때 총점 기준으로 순위 확정 & 동점자 6라운드 재대결 대기열 생성!
+        // 7라운드를 모두 소진했을 때 총점 기준으로 순위 확정 & 동점자 7라운드 재대결 대기열 생성!
         if (state.roundNumber >= state.mainMaxRounds) {
           state.tieQueue = buildFinalTieQueueByTotalScore();
           if (state.tieQueue.length > 0) {
             const tieDesc = state.tieQueue.map((q) => `공동 ${q.startRank}위(${q.ids.length}명)`).join(', ');
-            state.lastRoundSummary += ` · 6라운드 완료! 총점 동점자(${tieDesc}) 6라운드 재대결 진행!`;
+            state.lastRoundSummary += ` · 7라운드 완료! 총점 동점자(${tieDesc}) 7라운드 재대결 진행!`;
           } else {
-            state.lastRoundSummary += ' · 6라운드 완료! 총점으로 최종 순위가 모두 확정되었습니다!';
+            state.lastRoundSummary += ' · 7라운드 완료! 총점으로 최종 순위가 모두 확정되었습니다!';
           }
         }
 
@@ -665,27 +706,32 @@
       }
 
       // ============================================================
-      // B. 6라운드 종료 후 총점 동점자 재대결 (재대결도 동일하게 6장 6라운드 진행!)
+      // B. 7라운드 종료 후 총점 동점자 재대결 (재대결도 동일하게 7장 7라운드·차등 승점 진행!)
       // ============================================================
+      const tieRoundPts = getRoundPointValue(state.tieRoundNumber);
       active.forEach((p) => {
         p.hand = p.hand.filter((c) => c !== p.submittedCard);
       });
 
       if (topGroup.members.length === 1) {
         const winner = topGroup.members[0];
-        winner.tieScore = (winner.tieScore || 0) + 1;
+        winner.tieScore = (winner.tieScore || 0) + tieRoundPts;
         active.forEach((p) => {
           p.lastResult = p.id === winner.id ? 'win' : 'lose';
         });
         state.winnerIdsThisRound = [winner.id];
 
-        if (topGroup.card === 'star') {
+        if (rebelTriggered && topGroup.card === '0') {
+          sfx.rebel();
+          launchConfetti(120);
+          state.lastRoundSummary = `🗡️ 0의 대반란!! ${winner.name}님이 [0] 카드로 ⭐별을 격파하며 재대결 ${state.tieRoundNumber}R 승리! (+${tieRoundPts}점 → 재대결 ${winner.tieScore}점)`;
+        } else if (topGroup.card === 'star') {
           sfx.star();
           launchConfetti(90);
-          state.lastRoundSummary = `⭐ ${winner.name}님 별 카드로 재대결 ${state.tieRoundNumber}라운드 절대 승리! (+1점 → 재대결 ${winner.tieScore}점)`;
+          state.lastRoundSummary = `⭐ ${winner.name}님 별 카드로 재대결 ${state.tieRoundNumber}라운드 절대 승리! (+${tieRoundPts}점 → 재대결 ${winner.tieScore}점)`;
         } else {
           sfx.flip();
-          state.lastRoundSummary = `🏆 ${winner.name}님 [${CARD_META[topGroup.card].label}] 카드로 재대결 ${state.tieRoundNumber}라운드 승리! (+1점 → 재대결 ${winner.tieScore}점)`;
+          state.lastRoundSummary = `🏆 ${winner.name}님 [${CARD_META[topGroup.card].label}] 카드로 재대결 ${state.tieRoundNumber}라운드 승리! (+${tieRoundPts}점 → 재대결 ${winner.tieScore}점)`;
         }
       } else {
         const tiedIds = new Set(topGroup.members.map((m) => m.id));
@@ -695,14 +741,16 @@
         state.winnerIdsThisRound = [];
         sfx.draw();
 
-        if (starCount >= 2 && topGroup.card === 'star') {
+        if (rebelTriggered && zeroCount >= 2 && topGroup.card === '0') {
+          state.lastRoundSummary = `🗡️ 별 킬러 [0] 동시 출현!! (${topGroup.members.map((m) => m.name).join(' · ')}) 재대결 ${state.tieRoundNumber}라운드 무승부 (0점)`;
+        } else if (starCount >= 2 && topGroup.card === 'star') {
           state.lastRoundSummary = `⭐ 별 카드 동시 출현!! (${topGroup.members.map((m) => m.name).join(' · ')}) 재대결 ${state.tieRoundNumber}라운드 무승부 (0점)`;
         } else {
           state.lastRoundSummary = `🤝 최고 카드 [${CARD_META[topGroup.card].label}] 동률! (${topGroup.members.map((m) => m.name).join(' · ')}) 재대결 ${state.tieRoundNumber}라운드 무승부 (0점)`;
         }
       }
 
-      // 재대결 6라운드를 모두 소진했을 때 재대결 총점으로 순위 확정 & 추가 동점자 재대결 대기열 생성!
+      // 재대결 7라운드를 모두 소진했을 때 재대결 총점으로 순위 확정 & 추가 동점자 재대결 대기열 생성!
       if (state.tieRoundNumber >= state.mainMaxRounds) {
         const currentRankStart = state.tieQueue.length > 0 ? state.tieQueue[0].startRank : state.currentTieStartRank;
         const nextSubQueue = buildTiebreakSubQueue(active, currentRankStart, (state.currentTieSetNum || 1) + 1);
@@ -711,11 +759,11 @@
 
         if (nextSubQueue.length > 0) {
           const tieDesc = nextSubQueue.map((q) => `공동 ${q.startRank}위(${q.ids.length}명)`).join(', ');
-          state.lastRoundSummary += ` · 재대결 6R 동점! (${tieDesc} 6라운드 추가 재대결)`;
+          state.lastRoundSummary += ` · 재대결 7R 동점! (${tieDesc} 7라운드 추가 재대결)`;
         } else if (state.tieQueue.length > 0) {
-          state.lastRoundSummary += ' · 재대결 6R 완료! 순위 확정 → 다음 동점 그룹 재대결로!';
+          state.lastRoundSummary += ' · 재대결 7R 완료! 순위 확정 → 다음 동점 그룹 재대결로!';
         } else {
-          state.lastRoundSummary += ' · 재대결 6R 완료! 최종 순위가 모두 확정되었습니다!';
+          state.lastRoundSummary += ' · 재대결 7R 완료! 최종 순위가 모두 확정되었습니다!';
         }
       }
 
@@ -793,9 +841,10 @@
       state.roundId = '';
       state.tieQueue = [];
       state.activePlayerIds = state.players.map((p) => p.id);
-      state.currentGroupLabel = '본 경기 · 6라운드 풀게임';
+      state.currentGroupLabel = '본 경기 · 7라운드 풀게임';
       state.phase = 'lobby';
       state.lastRoundSummary = '';
+      state.lastRoundRebelWin = false;
       state.winnerIdsThisRound = [];
       state.finalRankings = [];
       state.players.forEach((p) => {
@@ -856,6 +905,7 @@
 
     async function syncSessionToFirestore() {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
+      const curRoundNum = state.stageMode === 'main' ? state.roundNumber : state.tieRoundNumber;
       const payload = {
         sessionCode: state.sessionCode,
         hubRoomCode: state.roomCode || '',
@@ -865,6 +915,8 @@
         roundNumber: state.roundNumber,
         tiebreakRoundNum: state.tiebreakRoundNum,
         tieRoundNumber: state.tieRoundNumber,
+        currentRoundPoints: getRoundPointValue(curRoundNum),
+        lastRoundRebelWin: !!state.lastRoundRebelWin,
         currentTieBaseLabel: state.currentTieBaseLabel,
         roundId: state.roundId,
         currentGroupLabel: state.currentGroupLabel,
@@ -1018,6 +1070,7 @@
             data.stageMode || 'main',
             data.roundNumber || 1,
             data.tieRoundNumber || 1,
+            data.currentRoundPoints || 1,
             data.roundId || '',
             state.phonePickedCard || '',
             meObj?.score || 0,
@@ -1165,7 +1218,7 @@
               `).join('')}
             </div>
             <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button onclick="window.__cardDuel.resetAll()" class="px-7 py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-lg transition">🔄 카드 6장 리필 · 다시 시작!</button>
+              <button onclick="window.__cardDuel.resetAll()" class="px-7 py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-lg transition">🔄 카드 7장 리필 · 다시 시작!</button>
               <button onclick="window.__cardDuel.backToBoard()" class="px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">🎴 게임판으로 돌아가기</button>
             </div>
           </div>
@@ -1197,15 +1250,23 @@
                     : 'grid-cols-2 sm:grid-cols-4 grid-rows-4 sm:grid-rows-2')));
 
       const curRoundNum = isMainMode ? state.roundNumber : state.tieRoundNumber;
+      const curRoundPts = getRoundPointValue(curRoundNum);
+      const nextRoundPts = getRoundPointValue(Math.min(state.mainMaxRounds, curRoundNum + 1));
       const remainingCardCount = isRevealed ? (state.mainMaxRounds - curRoundNum) : (state.mainMaxRounds - curRoundNum + 1);
       const isSetFinished = isRevealed && curRoundNum >= state.mainMaxRounds;
 
+      const pointBadgeCls = curRoundPts === 3
+        ? 'bg-sideA/30 border-sideA text-pink-200 glow-a'
+        : (curRoundPts === 2
+            ? 'bg-gold/25 border-gold text-gold'
+            : 'bg-sideB/20 border-sideB/60 text-sideB');
+
       const nextRevealBtnLabel = isMainMode && state.roundNumber < state.mainMaxRounds
-        ? `🃏 다음 라운드 (ROUND ${state.roundNumber + 1} / ${state.mainMaxRounds}) →`
+        ? `🃏 다음 라운드 (ROUND ${state.roundNumber + 1} / ${state.mainMaxRounds} · +${nextRoundPts}점) →`
         : (!isMainMode && state.tieRoundNumber < state.mainMaxRounds
-            ? `🔥 재대결 다음 라운드 (ROUND ${state.tieRoundNumber + 1} / ${state.mainMaxRounds}) →`
+            ? `🔥 재대결 다음 라운드 (ROUND ${state.tieRoundNumber + 1} / ${state.mainMaxRounds} · +${nextRoundPts}점) →`
             : (state.tieQueue.length > 0
-                ? `🔥 동점자 6R 재대결 시작 (공동 ${state.tieQueue[0].startRank}위 · ${state.tieQueue[0].ids.length}명) →`
+                ? `🔥 동점자 7R 재대결 시작 (공동 ${state.tieQueue[0].startRank}위 · ${state.tieQueue[0].ids.length}명) →`
                 : '🏆 최종 순위 확정 시상식 →'));
 
       return `
@@ -1214,9 +1275,10 @@
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-gold/45 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2.5 py-0.5 rounded-lg bg-gold/20 border border-gold/60 text-gold text-[11px] font-black">GAME #8</span>
-              <h1 class="text-base sm:text-lg font-black text-white">🃏 카드 심리전 (6장 풀게임)</h1>
+              <h1 class="text-base sm:text-lg font-black text-white">🃏 카드 심리전 (7장 풀게임)</h1>
               <span class="px-2.5 py-0.5 rounded-full bg-sideA/20 border border-sideA/50 text-pink-200 text-[11px] font-black">${escapeHtml(state.currentGroupLabel)}</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">본 경기·재대결 모두 6장 6R 진행 · 큰 숫자/⭐별 승(+1점) · 6R 총점 순위</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-200 text-[11px] font-black">🗡️ 0은 ⭐별을 이김!</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">1~2R: 1점 · 3~4R: 2점 · 5~7R: 3점</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button onclick="window.__cardDuel.toggleBotAuto()" class="px-2.5 py-1 rounded-xl border font-black text-[11px] transition ${state.botAutoPlay ? 'bg-purple-500/30 border-purple-400 text-purple-200' : 'bg-slate-800 border-white/15 text-slate-400'}">
@@ -1227,21 +1289,28 @@
           </div>
 
           <!-- 중앙 상태 & 공개 버튼 바 -->
-          <div class="shrink-0 neon-card rounded-3xl px-5 py-4 border-2 ${isRevealed ? 'border-gold glow-gold' : (isPicking && allSubmitted ? 'border-emerald glow-emerald' : 'border-white/15')} flex flex-col lg:flex-row items-center justify-between gap-4">
-            <div class="space-y-1 text-center lg:text-left">
-              <div class="text-xs font-black text-gold">
-                ${isLobby
-                  ? 'READY · 총 6라운드 카드 심리전'
-                  : (isMainMode
-                      ? `본 경기 ROUND ${state.roundNumber} / ${state.mainMaxRounds} (남은 카드 ${remainingCardCount}장)`
-                      : `🔥 동점자 재대결 ROUND ${state.tieRoundNumber} / ${state.mainMaxRounds} · ${escapeHtml(state.currentTieBaseLabel)} (남은 카드 ${remainingCardCount}장)`)}
+          <div class="shrink-0 neon-card rounded-3xl px-5 py-4 border-2 ${isRevealed ? (state.lastRoundRebelWin ? 'border-sideA glow-a' : 'border-gold glow-gold') : (isPicking && allSubmitted ? 'border-emerald glow-emerald' : 'border-white/15')} flex flex-col lg:flex-row items-center justify-between gap-4">
+            <div class="space-y-1.5 text-center lg:text-left">
+              <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2">
+                <span class="text-xs font-black text-gold">
+                  ${isLobby
+                    ? 'READY · 총 7라운드 카드 심리전'
+                    : (isMainMode
+                        ? `본 경기 ROUND ${state.roundNumber} / ${state.mainMaxRounds} (남은 카드 ${remainingCardCount}장)`
+                        : `🔥 동점자 재대결 ROUND ${state.tieRoundNumber} / ${state.mainMaxRounds} · ${escapeHtml(state.currentTieBaseLabel)} (남은 카드 ${remainingCardCount}장)`)}
+                </span>
+                ${!isLobby ? `
+                  <span class="px-3 py-0.5 rounded-full border text-xs font-black ${pointBadgeCls}">
+                    ${curRoundPts === 3 ? '🔥 빅매치 승점 +3점!' : `💰 이번 판 승점 +${curRoundPts}점`}
+                  </span>
+                ` : ''}
               </div>
               <div class="text-xl sm:text-2xl font-black text-white break-keep">
                 ${isLobby
-                  ? '1~5 숫자 카드와 ⭐별 카드 6장을 모두 써서 총점 최강자를 가리세요!'
+                  ? '0~5 숫자 카드와 ⭐별 카드 7장! (0은 ⭐을 이기고, 후반 라운드일수록 배점이 커집니다!)'
                   : (isPicking
                       ? (allSubmitted
-                          ? '✅ 전원 카드 선택 완료! 이제 카드를 동시에 공개하세요!!'
+                          ? `✅ 전원 카드 선택 완료! (+${curRoundPts}점 걸린 승부 · 카드를 동시 공개하세요!!)`
                           : `📱 참가자들이 카드를 고르는 중... (${submittedCount} / ${active.length}명 완료)`)
                       : escapeHtml(state.lastRoundSummary))}
               </div>
@@ -1250,7 +1319,7 @@
             <div class="shrink-0 flex flex-wrap items-center justify-center gap-2">
               ${isLobby ? `
                 <button onclick="window.__cardDuel.startDuel()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-sideA hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
-                  🃏 1라운드 시작! (총 6라운드)
+                  🃏 1라운드 시작! (총 7라운드)
                 </button>
               ` : (isPicking ? `
                 <button onclick="window.__cardDuel.revealCards()" ${!allSubmitted ? 'disabled' : ''} class="px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 active:scale-95 disabled:opacity-40 text-bgDark font-black text-lg shadow-2xl glow-emerald transition">
@@ -1272,7 +1341,7 @@
                 const isDraw = isRevealed && p.lastResult === 'draw';
                 const isLose = isRevealed && p.lastResult === 'lose';
                 const borderCls = isWin
-                  ? 'border-gold glow-gold bg-gold/10'
+                  ? (state.lastRoundRebelWin ? 'border-sideA glow-a bg-sideA/10' : 'border-gold glow-gold bg-gold/10')
                   : (isDraw
                       ? 'border-sideB glow-b'
                       : (isLose
@@ -1307,19 +1376,24 @@
                     <div class="shrink-0 text-center space-y-1.5">
                       ${isRevealed ? `
                         <div>
-                          <span class="inline-block px-3.5 py-1 rounded-xl text-xs sm:text-sm font-black border ${isWin ? 'bg-gold text-bgDark border-white' : (isDraw ? 'bg-sideB/25 border-sideB text-sideB' : 'bg-slate-800 border-white/15 text-slate-300')}">
+                          <span class="inline-block px-3.5 py-1 rounded-xl text-xs sm:text-sm font-black border ${isWin ? (state.lastRoundRebelWin ? 'bg-sideA text-white border-white' : 'bg-gold text-bgDark border-white') : (isDraw ? 'bg-sideB/25 border-sideB text-sideB' : 'bg-slate-800 border-white/15 text-slate-300')}">
                             ${isMainMode
-                              ? (isWin ? '🏆 라운드 승리! (+1점)' : (isDraw ? '🤝 동률 무승부 (0점)' : '아쉬운 패배 (0점)'))
+                              ? (isWin ? (state.lastRoundRebelWin ? `🗡️ 0의 반란 승리! (+${curRoundPts}점)` : `🏆 라운드 승리! (+${curRoundPts}점)`) : (isDraw ? '🤝 동률 무승부 (0점)' : '아쉬운 패배 (0점)'))
                               : (isSetFinished
-                                  ? `${isWin ? '🏆 승리(+1)' : (isDraw ? '🤝 무승부' : '패배')} · ${p.finalRank ? `${p.finalRank}위 확정!` : '동점 추가 재대결'}`
-                                  : (isWin ? '🏆 재대결 라운드 승리! (+1점)' : (isDraw ? '🤝 재대결 무승부 (0점)' : '아쉬운 패배 (0점)')))}
+                                  ? `${isWin ? `🏆 승리(+${curRoundPts})` : (isDraw ? '🤝 무승부' : '패배')} · ${p.finalRank ? `${p.finalRank}위 확정!` : '동점 추가 재대결'}`
+                                  : (isWin ? (state.lastRoundRebelWin ? `🗡️ 0의 반란 승리! (+${curRoundPts}점)` : `🏆 재대결 승리! (+${curRoundPts}점)`) : (isDraw ? '🤝 재대결 무승부 (0점)' : '아쉬운 패배 (0점)')))}
                           </span>
                         </div>
                       ` : ''}
                       <div class="flex items-center justify-center gap-1 flex-wrap">
                         ${ALL_CARDS.map((c) => {
                           const hasC = p.hand.includes(c);
-                          return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black border ${hasC ? (c === 'star' ? 'bg-gold/25 border-gold text-gold' : 'bg-slate-800 border-white/25 text-white') : 'bg-slate-950/60 border-white/5 text-slate-600 line-through opacity-45'}">${c === 'star' ? '⭐' : c}</span>`;
+                          const activeBadge = c === 'star'
+                            ? 'bg-gold/25 border-gold text-gold'
+                            : (c === '0'
+                                ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                                : 'bg-slate-800 border-white/25 text-white');
+                          return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black border ${hasC ? activeBadge : 'bg-slate-950/60 border-white/5 text-slate-600 line-through opacity-45'}">${c === 'star' ? '⭐' : c}</span>`;
                         }).join('')}
                       </div>
                     </div>
@@ -1336,8 +1410,8 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 ${firstUnpicked.hand.map((c) => `
                   <button onclick="window.__cardDuel.localPick('${firstUnpicked.id}', '${c}')"
-                    class="px-3 py-1.5 rounded-xl font-black text-xs ${c === 'star' ? 'bg-gold text-bgDark' : 'bg-slate-800 border border-white/20 text-white hover:border-gold'}">
-                    ${c === 'star' ? '⭐ 별 카드' : c}
+                    class="px-3 py-1.5 rounded-xl font-black text-xs ${c === 'star' ? 'bg-gold text-bgDark' : (c === '0' ? 'bg-rose-600 border border-rose-300 text-white hover:brightness-110' : 'bg-slate-800 border border-white/20 text-white hover:border-gold')}">
+                    ${c === 'star' ? '⭐ 별 카드' : (c === '0' ? '0 (⭐킬러)' : c)}
                   </button>
                 `).join('')}
               </div>
@@ -1361,7 +1435,7 @@
             <div class="text-center space-y-1.5">
               <span class="inline-block px-3.5 py-1 rounded-full bg-gold/20 border border-gold text-gold text-xs font-black">🃏 카드 심리전 · CODE ${escapeHtml(state.sessionCode)}</span>
               <h1 class="text-2xl font-black text-white">본인 이름을 선택하세요!</h1>
-              <p class="text-xs text-slate-300">1~5 숫자 카드와 ⭐별 카드 6장을 6라운드에 걸쳐 전략적으로 사용하세요!</p>
+              <p class="text-xs text-slate-300">0~5 숫자 카드와 ⭐별 카드 7장을 7라운드에 걸쳐 전략적으로 사용하세요!</p>
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               ${players.map((p) => `
@@ -1385,10 +1459,32 @@
 
       const phase = d.phase || 'lobby';
       const isMainMode = (d.stageMode || 'main') === 'main';
+      const maxR = d.mainMaxRounds || 7;
       const curPhoneRound = isMainMode ? (d.roundNumber || 1) : (d.tieRoundNumber || 1);
-      const isPhoneSetDone = curPhoneRound >= (d.mainMaxRounds || 6);
+      const curPhonePts = d.currentRoundPoints || getRoundPointValue(curPhoneRound);
+      const isPhoneSetDone = curPhoneRound >= maxR;
       const isPlayingNow = (d.activePlayerIds || []).includes(state.phoneMyId);
       const myHand = Array.isArray(me?.hand) ? me.hand : [...ALL_CARDS];
+
+      const renderPhoneCardSlot = (c) => {
+        const hasCard = myHand.includes(c);
+        const picked = state.phonePickedCard === c;
+        if (!hasCard) {
+          return `
+            <div class="relative flex items-center justify-center rounded-2xl opacity-25 grayscale pointer-events-none">
+              ${renderPlayingCardFace(c, 'w-full aspect-[2/3]', '', true)}
+              <span class="absolute px-1.5 py-0.5 rounded-md bg-black/90 text-[9px] font-black text-slate-200 border border-white/20">사용 완료</span>
+            </div>
+          `;
+        }
+        return `
+          <button
+            onpointerdown="event.preventDefault(); window.__cardDuel.phonePick('${c}');"
+            class="play-card-btn flex items-center justify-center rounded-2xl ${picked ? 'ring-4 ring-emerald scale-105' : ''}">
+            ${renderPlayingCardFace(c, 'w-full aspect-[2/3]', '', true)}
+          </button>
+        `;
+      };
 
       return `
         <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-hidden">
@@ -1427,54 +1523,49 @@
             </div>
           ` : (phase === 'revealed' ? `
             <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="animate-pop neon-card rounded-3xl p-6 w-full border-4 ${me?.lastResult === 'win' ? 'border-gold glow-gold' : (me?.lastResult === 'draw' ? 'border-sideB glow-b' : 'border-slate-500')} space-y-4">
+              <div class="animate-pop neon-card rounded-3xl p-6 w-full border-4 ${me?.lastResult === 'win' ? (d.lastRoundRebelWin ? 'border-sideA glow-a' : 'border-gold glow-gold') : (me?.lastResult === 'draw' ? 'border-sideB glow-b' : 'border-slate-500')} space-y-4">
                 <div class="flex justify-center">
                   ${me?.submittedCard ? renderPlayingCardFace(me.submittedCard, 'w-28 h-40', 'animate-flip') : ''}
                 </div>
-                <div class="text-2xl font-black ${me?.lastResult === 'win' ? 'text-gold' : (me?.lastResult === 'draw' ? 'text-sideB' : 'text-slate-200')}">
+                <div class="text-2xl font-black ${me?.lastResult === 'win' ? (d.lastRoundRebelWin ? 'text-sideA' : 'text-gold') : (me?.lastResult === 'draw' ? 'text-sideB' : 'text-slate-200')}">
                   ${isMainMode
-                    ? (me?.lastResult === 'win' ? `🏆 ${d.roundNumber}R 승리! (+1점 → 총 ${me?.score || 0}점)` : (me?.lastResult === 'draw' ? '🤝 동률 무승부! (0점)' : `아쉬운 패배 (현재 총 ${me?.score || 0}점)`))
+                    ? (me?.lastResult === 'win' ? `${d.lastRoundRebelWin ? '🗡️ 0의 반란 승리!' : `🏆 ${d.roundNumber}R 승리!`} (+${curPhonePts}점 → 총 ${me?.score || 0}점)` : (me?.lastResult === 'draw' ? '🤝 동률 무승부! (0점)' : `아쉬운 패배 (현재 총 ${me?.score || 0}점)`))
                     : (isPhoneSetDone
-                        ? `${me?.lastResult === 'win' ? `🏆 재대결 6R 승리! (총 ${me?.tieScore || 0}점)` : `재대결 6R 종료 (총 ${me?.tieScore || 0}점)`} · ${me?.finalRank ? `${me.finalRank}위 확정!` : '동점 추가 재대결!'}`
-                        : (me?.lastResult === 'win' ? `🏆 재대결 ${curPhoneRound}R 승리! (+1점 → ${me?.tieScore || 0}점)` : (me?.lastResult === 'draw' ? `🤝 재대결 ${curPhoneRound}R 무승부! (0점)` : `아쉬운 패배 (재대결 ${me?.tieScore || 0}점)`)))}
+                        ? `${me?.lastResult === 'win' ? `🏆 재대결 ${maxR}R 승리! (총 ${me?.tieScore || 0}점)` : `재대결 ${maxR}R 종료 (총 ${me?.tieScore || 0}점)`} · ${me?.finalRank ? `${me.finalRank}위 확정!` : '동점 추가 재대결!'}`
+                        : (me?.lastResult === 'win' ? `${d.lastRoundRebelWin ? '🗡️ 0의 반란!' : `🏆 재대결 ${curPhoneRound}R 승리!`} (+${curPhonePts}점 → ${me?.tieScore || 0}점)` : (me?.lastResult === 'draw' ? `🤝 재대결 ${curPhoneRound}R 무승부! (0점)` : `아쉬운 패배 (재대결 ${me?.tieScore || 0}점)`)))}
                 </div>
                 <div class="text-xs font-bold text-slate-400">남은 카드: ${myHand.length}장</div>
               </div>
             </div>
           ` : (phase === 'picking' ? `
-            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 text-center border ${state.phonePickedCard ? 'border-emerald glow-emerald' : 'border-gold glow-gold'}">
+            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 text-center border ${state.phonePickedCard ? 'border-emerald glow-emerald' : (curPhonePts === 3 ? 'border-sideA glow-a' : 'border-gold glow-gold')} space-y-1">
+              <div class="flex items-center justify-center gap-1.5 text-[11px] font-black">
+                <span class="px-2 py-0.5 rounded-full ${curPhonePts === 3 ? 'bg-sideA text-white' : (curPhonePts === 2 ? 'bg-gold text-bgDark' : 'bg-sideB/25 text-sideB')}">이번 판 +${curPhonePts}점</span>
+                <span class="text-rose-300">🗡️ 0은 ⭐별을 이김!</span>
+              </div>
               <div class="text-sm font-black ${state.phonePickedCard ? 'text-emerald' : 'text-gold'}">
-                ${state.phonePickedCard ? `🔒 [${state.phonePickedCard === 'star' ? '⭐ 별 카드' : state.phonePickedCard}] 제출 완료! (공개 전 변경 가능)` : `🃏 남은 ${myHand.length}장 중 1장을 비밀로 선택하세요!`}
+                ${state.phonePickedCard ? `🔒 [${state.phonePickedCard === 'star' ? '⭐ 별 카드' : (state.phonePickedCard === '0' ? '0 (⭐킬러)' : state.phonePickedCard)}] 제출 완료! (변경 가능)` : `🃏 남은 ${myHand.length}장 중 1장을 비밀로 선택하세요!`}
               </div>
             </div>
 
-            <div class="flex-1 min-h-0 grid grid-cols-3 gap-2.5 items-center content-center pb-2">
-              ${ALL_CARDS.map((c) => {
-                const hasCard = myHand.includes(c);
-                const picked = state.phonePickedCard === c;
-                if (!hasCard) {
-                  return `
-                    <div class="relative flex items-center justify-center rounded-2xl opacity-25 grayscale pointer-events-none">
-                      ${renderPlayingCardFace(c, 'w-full aspect-[2/3]')}
-                      <span class="absolute px-2 py-0.5 rounded-lg bg-black/90 text-[10px] font-black text-slate-200 border border-white/20">사용 완료</span>
-                    </div>
-                  `;
-                }
-                return `
-                  <button
-                    onpointerdown="event.preventDefault(); window.__cardDuel.phonePick('${c}');"
-                    class="play-card-btn flex items-center justify-center rounded-2xl ${picked ? 'ring-4 ring-emerald scale-105' : ''}">
-                    ${renderPlayingCardFace(c, 'w-full aspect-[2/3]')}
-                  </button>
-                `;
-              }).join('')}
+            <!-- 7장 카드 2줄 균형 배치 (윗줄 4장: 0,1,2,3 / 아랫줄 3장: 4,5,⭐ 가운데 정렬) -->
+            <div class="flex-1 min-h-0 flex flex-col justify-center gap-2.5 pb-1">
+              <div class="grid grid-cols-4 gap-2">
+                ${['0', '1', '2', '3'].map(renderPhoneCardSlot).join('')}
+              </div>
+              <div class="grid grid-cols-3 gap-2 w-[76%] mx-auto">
+                ${['4', '5', 'star'].map(renderPhoneCardSlot).join('')}
+              </div>
             </div>
           ` : `
             <div class="flex-1 flex flex-col items-center justify-center text-center">
               <div class="neon-card rounded-3xl p-7 w-full border border-gold/40 space-y-3">
                 <div class="text-6xl animate-float">🃏</div>
-                <div class="text-xl font-black text-gold">6라운드 카드 심리전 준비 중!</div>
-                <p class="text-xs text-slate-300">방장이 시작을 누르면 1~5 숫자 카드와 ⭐별 카드 6장이 열립니다!</p>
+                <div class="text-xl font-black text-gold">7라운드 카드 심리전 준비 중!</div>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  방장이 시작을 누르면 0~5 숫자 카드와 ⭐별 카드 7장이 열립니다!<br/>
+                  <b class="text-rose-300">🗡️ 0은 ⭐별을 이깁니다!</b> · 1~2R(1점) · 3~4R(2점) · 5~7R(3점)
+                </p>
               </div>
             </div>
           `)))}
@@ -1544,7 +1635,7 @@
       body.innerHTML = `
         <div class="text-xs text-slate-300 leading-relaxed">
           참가자들이 스마트폰 카메라로 스캔하고 <b>본인 이름</b>을 고르면,<br/>
-          비밀로 제출하는 <b class="text-gold">1~5 숫자 + ⭐별 카드 패드</b>가 바로 열립니다!
+          비밀로 제출하는 <b class="text-gold">0~5 숫자 + ⭐별 카드 7장 패드</b>가 바로 열립니다!
         </div>
         <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto">
           <div id="phone-qr-canvas" class="w-[184px] h-[184px] flex items-center justify-center"></div>
