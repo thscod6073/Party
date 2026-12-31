@@ -134,13 +134,13 @@
     </div>
   </div>
 
-  <!-- 🖼️ 캐릭터 4단계 표정 그림 업로드 & AI 프롬프트 모달 -->
+  <!-- 🖼️ 캐릭터 5단계 표정 그림 업로드 & AI 프롬프트 모달 -->
   <div id="art-modal" class="hidden fixed inset-0 z-[81] bg-black/88 backdrop-blur-md items-center justify-center p-3 sm:p-6">
     <div class="neon-card rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col border border-muscat/55 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
         <div>
           <h2 class="text-lg sm:text-xl font-black text-muscat">🖼️ 샤인머스켓 캐릭터 표정 그림 업로드 &amp; AI 프롬프트</h2>
-          <p class="text-xs text-slate-400 mt-0.5">아래 4단계 프롬프트를 복사해 이미지를 생성하고 업로드하면 비율에 맞춰 자동으로 표정이 변합니다! (브라우저 영구 저장)</p>
+          <p class="text-xs text-slate-400 mt-0.5">아래 5단계 프롬프트(1.5단계 입 벌리기 포함)로 이미지를 만들어 업로드하면 자동으로 표정과 먹기 연출이 적용됩니다! (브라우저 영구 저장)</p>
         </div>
         <button id="close-art-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
@@ -201,7 +201,7 @@
     }
 
     // =========================================================================
-    // 2. IndexedDB Storage for Custom Character Expression Images (4 Stages)
+    // 2. IndexedDB Storage for Custom Character Expression Images (5 Stages)
     // =========================================================================
     const ART_DB_NAME = 'Party2026MuscatArtDB_v1';
     const ART_DB_VER = 1;
@@ -251,10 +251,6 @@
       if (!d) return;
       return new Promise((resolve) => {
         try {
-          const tx = d.transaction('expressions', 'readonly');
-          tx.abort();
-        } catch (_) {}
-        try {
           const tx = d.transaction('expressions', 'readwrite');
           tx.objectStore('expressions').put({ key, dataUrl, updatedAt: Date.now() });
           tx.oncomplete = () => resolve();
@@ -301,35 +297,42 @@
       });
     }
 
-    // 4단계 캐릭터 표정 슬롯 & 일관된 화풍의 복붙용 AI 이미지 프롬프트!
+    // 5단계 캐릭터 표정 슬롯 (1.5단계 입 벌리기 포함) & 일관된 화풍의 복붙용 AI 이미지 프롬프트!
     const EXPRESSION_SLOTS = [
       {
         key: 'stage1',
-        badge: '1단계 · 0% ~ 20% (여유)',
-        title: '아주 여유로운 표정 (예: 한계 50알 중 0~10알)',
-        desc: '입에 샤인머스켓이 조금 들어가 있어도 해맑고余裕롭게 웃고 있는 1단계 모습',
-        prompt: 'Vibrant Korean variety show style 2D webtoon character portrait, front-facing close-up bust shot of a cute cheerful young character with short dark brown hair wearing a bright yellow hoodie, centered against a clean dark navy neon studio background. EXPRESSION STAGE 1 (RELAXED & EASY): bright sparkling eyes, confident happy smile, relaxed rosy cheeks with just a couple of shiny lime-green Shine Muscat grapes tucked comfortably inside the mouth, holding a sparkling green Shine Muscat grape near their chin with a playful thumbs-up vibe. Crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no text, no watermark.',
+        badge: '1단계 · 0% ~ 20% (입 다물고 여유)',
+        title: '아주 여유로운 표정 · 입 다문 상태 (예: 한계 50알 중 0~10알)',
+        desc: '입에 아무것도 없이 편안하게 입을 다물고 웃고 있는 1단계 기본 모습 (손 없음)',
+        prompt: 'Vibrant Korean variety show style 2D webtoon character portrait, front-facing close-up head-and-shoulders shot of a cute cheerful young character with short dark brown hair wearing a bright yellow hoodie, centered against a clean dark navy neon studio background. EXPRESSION STAGE 1 (RELAXED & CALM): bright sparkling brown eyes, relaxed gentle closed-mouth smile, normal slim rosy cheeks with lips softly closed and completely empty mouth, shoulders relaxed with arms resting down completely out of frame. Crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no hands visible, no props, no text, no watermark.',
+      },
+      {
+        key: 'stage1_open',
+        badge: '1.5단계 · 1단계 포도알 들어갈 때 (입 벌림!)',
+        title: '1단계 먹기 연출 · "아~" 입 크게 벌린 상태',
+        desc: '1단계에서 포도알이 날아 들어갈 때만 잠깐 입을 크게 벌렸다가, 알이 다 들어가면 다시 입을 다뭅니다!',
+        prompt: 'Vibrant Korean variety show style 2D webtoon character portrait, exact same front-facing close-up head-and-shoulders shot of the exact same cute cheerful young character with short dark brown hair wearing a bright yellow hoodie, centered against the same clean dark navy neon studio background. EXPRESSION STAGE 1.5 (OPENING MOUTH TO EAT): bright sparkling brown eyes, happy playful expression, normal slim rosy cheeks, mouth opened wide in a cheerful big "Ahh" oval shape ready to catch food, completely empty mouth inside, shoulders relaxed with arms resting down completely out of frame. Crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no hands visible, no food, no props, no text, no watermark.',
       },
       {
         key: 'stage2',
-        badge: '2단계 · 21% ~ 60% (조금 어두워짐)',
-        title: '조금 어두워진 표정 (예: 한계 50알 중 11~30알)',
-        desc: '볼이 제법 빵빵해지고 표정이 슬슬 어두워지며 땀방울이 맺히기 시작하는 2단계 모습',
-        prompt: 'Vibrant Korean variety show style 2D webtoon character portrait, exact same front-facing close-up bust shot of the exact same cute young character with short dark brown hair wearing a bright yellow hoodie, centered against the same clean dark navy neon studio background. EXPRESSION STAGE 2 (SLIGHTLY DARK & UNEASY): cheeks noticeably puffed out like a chipmunk stuffed with many green Shine Muscat grapes, slightly shadowed forehead, furrowed worried eyebrows, uneasy side-glancing eyes, two small anime sweat drops on the temple, lips pressed tightly to hold the grapes inside. Crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no text, no watermark.',
+        badge: '2단계 · 21% ~ 60% (입 살짝 벌어짐)',
+        title: '조금 어두워진 표정 · 입 살짝 벌려 포도알 보임 (예: 11~30알)',
+        desc: '볼이 빵빵해지고 표정이 어두워지며, 살짝 벌어진 입 사이로 샤인머스켓 알들이 보입니다',
+        prompt: 'Vibrant Korean variety show style 2D webtoon character portrait, exact same front-facing close-up head-and-shoulders shot of the exact same cute young character with short dark brown hair wearing a bright yellow hoodie, centered against the same clean dark navy neon studio background. EXPRESSION STAGE 2 (SLIGHTLY DARK & UNEASY): cheeks noticeably puffed out like a chipmunk stuffed full, slightly shadowed forehead, furrowed worried eyebrows, uneasy side-glancing eyes, two small anime sweat drops on the temple, mouth slightly parted open revealing several shiny glossy bright lime-green Shine Muscat grapes tightly packed inside and peeking out between the parted lips. Crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no hands visible, no text, no watermark.',
       },
       {
         key: 'stage3',
-        badge: '3단계 · 61% ~ 100% (매우 안 좋음)',
-        title: '표정이 매우 안 좋아짐 · 한계 직전 (예: 한계 50알 중 31~50알)',
-        desc: '볼이 터질 듯이 거대하게 부풀고 얼굴이 새파랗게/새빨갛게 질려 금방이라도 뿜을 것 같은 3단계 모습',
-        prompt: 'Vibrant Korean variety show style 2D webtoon character portrait, exact same front-facing close-up bust shot of the exact same cute young character with short dark brown hair wearing a bright yellow hoodie, centered against the same clean dark navy neon studio background. EXPRESSION STAGE 3 (EXTREME DANGER, ABOUT TO BURST): hilariously massive balloon-like swollen cheeks packed to the absolute maximum limit with green Shine Muscat grapes bulging visibly, face flushed red with a dark ominous purple shadow across the forehead, wide trembling tearful panic eyes, heavy comic sweat pouring down, shaking speed lines around the head, desperately pinching mouth shut to stop from bursting. Crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no text, no watermark.',
+        badge: '3단계 · 61% ~ 100% (입 크게 벌어짐 · 위험!)',
+        title: '표정이 매우 안 좋아짐 · 입 크게 벌려 넘치기 직전 (예: 31~50알)',
+        desc: '볼이 터질 듯이 부풀고 크게 벌어진 입 안에 샤인머스켓이 넘치기 직전까지 꽉 찬 3단계 모습',
+        prompt: 'Vibrant Korean variety show style 2D webtoon character portrait, exact same front-facing close-up head-and-shoulders shot of the exact same cute young character with short dark brown hair wearing a bright yellow hoodie, centered against the same clean dark navy neon studio background. EXPRESSION STAGE 3 (EXTREME DANGER, ABOUT TO BURST): hilariously massive balloon-like swollen cheeks, face flushed red with a dark ominous purple shadow across the forehead, wide trembling tearful panic eyes, heavy comic sweat pouring down, shaking speed lines around the head, mouth forced wide open and crammed completely full to the brim with dozens of shiny glossy bright lime-green Shine Muscat grapes tightly packed and bulging visibly right at the edge of the wide-open lips, on the very brink of overflowing without spilling out yet. Crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no hands visible, no text, no watermark.',
       },
       {
         key: 'burst',
         badge: '4단계 · 100% 초과 (폭발! 패배)',
         title: '한계 초과 폭발! · 샤인머스켓 와르르 뿜음 연출',
         desc: '한계를 넘긴 알이 들어온 순간 볼이 펑! 터지며 샤인머스켓 알이 사방으로 쏟아지는 코믹 패배 엔딩',
-        prompt: 'Hilarious Korean variety show style 2D comic webtoon character portrait, exact same front-facing close-up bust shot of the exact same cute young character with short dark brown hair wearing a bright yellow hoodie, centered against the same dark navy neon studio background. EXPRESSION STAGE 4 (COMEDIC EXPLOSION & DEFEAT): mouth wide open in hilarious shock as dozens of glossy bright lime-green Shine Muscat grapes burst and fly outward in all directions like a comic fountain, spiral dizzy anime eyes, tiny comical ghost soul floating out of head, vibrant comic burst shockwave lines and flying green juice sparkles. Family-friendly funny variety-show gag, crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no text, no watermark.',
+        prompt: 'Hilarious Korean variety show style 2D comic webtoon character portrait, exact same front-facing close-up head-and-shoulders shot of the exact same cute young character with short dark brown hair wearing a bright yellow hoodie, centered against the same dark navy neon studio background. EXPRESSION STAGE 4 (COMEDIC EXPLOSION & DEFEAT): mouth wide open in hilarious shock as dozens of glossy bright lime-green Shine Muscat grapes burst and fly outward in all directions like a comic fountain, spiral dizzy anime eyes, tiny comical ghost soul floating out of head, vibrant comic burst shockwave lines and flying green juice sparkles. Family-friendly funny variety-show gag, crisp anime lineart, cel-shaded vibrant colors, consistent character design, square 1:1 composition, no hands visible, no text, no watermark.',
       },
     ];
 
@@ -409,7 +412,7 @@
       if (pid || pname) savePhoneIdentityLocal();
     }
 
-    // 현재 들어간 알 수 / 랜덤 한계치 비율에 따른 3단계 + 폭발 상태 계산!
+    // 현재 들어간 알 수 / 랜덤 한계치 비율에 따른 3단계 + 폭발 상태 계산
     // 예) 한계 50알 -> 0~10알(<=20%: stage1 여유), 11~30알(<=60%: stage2 조금 어두움), 31~50알(<=100%: stage3 매우 안 좋음), 51알+(burst 폭발!)
     function getExpressionStage(count, maxCap) {
       const cap = Math.max(1, Number(maxCap || 50));
@@ -430,6 +433,15 @@
           shortLabel: '폭발!',
           badgeCls: 'bg-sideA text-white border-white glow-a',
           ringCls: 'border-sideA glow-a',
+        };
+      }
+      if (stageKey === 'stage1_open') {
+        return {
+          key: 'stage1_open',
+          label: '😋 아~ 샤인머스켓 쏙 들어가는 중!!',
+          shortLabel: '1단계 · 냠냠',
+          badgeCls: 'bg-muscat/30 border-muscat text-lime-100',
+          ringCls: 'border-muscat glow-muscat',
         };
       }
       if (stageKey === 'stage3') {
@@ -485,8 +497,7 @@
       elimCounter: 0,
       finalRankings: [],
 
-      // Match State
-      // 'lobby' | 'playing' | 'burst_stop' | 'game_over'
+      // Match State: 'lobby' | 'playing' | 'burst_stop' | 'game_over'
       phase: 'lobby',
       matchNumber: 1,
       matchId: '',
@@ -499,11 +510,13 @@
       burstLoser: null,        // { id, name, added, finalCount, maxCapacity }
       turnHistory: [],         // 최근 투입 기록 최대 6건
       chewAnimNonce: 0,
+      stage1EatingOpen: false, // 1단계에서 포도알이 날아 들어갈 때 잠깐 입 벌림(1.5단계)
 
       // Realtime Subscriptions & Timers
       connectedPhones: {},
       unsubSession: null,
       botTimer: null,
+      eatingOpenTimer: null,
       autoFinishTimer: null,
 
       // Phone Mode State
@@ -779,15 +792,17 @@
 
     function clearTimers() {
       if (state.botTimer) { clearTimeout(state.botTimer); state.botTimer = null; }
+      if (state.eatingOpenTimer) { clearTimeout(state.eatingOpenTimer); state.eatingOpenTimer = null; }
       if (state.autoFinishTimer) { clearTimeout(state.autoFinishTimer); state.autoFinishTimer = null; }
+      state.stage1EatingOpen = false;
     }
 
     // =========================================================================
     // 6. Core Shine Muscat Turn-Based Survival Logic
     //    - 매 판 시작 시 30~100 랜덤 한계 결정
     //    - 이름(가나다)순 턴 진행 · 턴마다 1 / 2 / 3알 투입
+    //    - 1단계(입 다문 상태)에서 알 투입 시 1.5단계(입 벌림)로 열렸다가 닫힘!
     //    - currentCount > maxCapacity 를 만든 참가자 즉시 패배(탈락)
-    //    - 2명이면 즉시 최종 종료, 3명 이상이면 최후의 1인 남을 때까지 재대결!
     // =========================================================================
     function spawnFlyingGrapesFx(count = 1) {
       const stage = document.getElementById('muscat-character-stage');
@@ -809,20 +824,19 @@
       if (!state.botAutoPlay || state.phase !== 'playing') return;
       const cur = getCurrentTurnPlayer();
       const alive = getAlivePlayersSorted();
-      // 프리뷰 혼자 테스트 편의성: 첫 번째 생존자는 직접 조작하고 2번째 이후 생존자만 AI가 자동 투입!
       if (!cur || !alive.length || cur.id === alive[0].id) return;
 
       const curMatchId = state.matchId;
       const curSeq = state.turnSeq;
+      const botDelay = state.stage1EatingOpen ? 1250 : 950;
       state.botTimer = setTimeout(() => {
         state.botTimer = null;
         if (state.phase !== 'playing' || state.matchId !== curMatchId || state.turnSeq !== curSeq) return;
         const stage = getExpressionStage(state.currentCount, state.maxCapacity);
-        // 단계에 따라 1~3알 심리전 선택 (위험할수록 1알 선호, 여유로울수록 2~3알 과감하게!)
         const pickPool = stage === 'stage1' ? [2, 3, 3] : (stage === 'stage2' ? [1, 2, 2, 3] : [1, 1, 2]);
         const addCount = pickPool[Math.floor(Math.random() * pickPool.length)];
         processFeedAction(cur.id, addCount, curMatchId, curSeq);
-      }, 950);
+      }, botDelay);
     }
 
     async function startNewMuscatMatch(isRematch = false) {
@@ -881,7 +895,7 @@
       state.lastFeedEvent = feedEvt;
       state.turnHistory = [feedEvt, ...state.turnHistory].slice(0, 6);
 
-      // 한계 초과 판정!! (예: 한계 30알일 때 31번째 알 투입 시 패배!)
+      // 한계 초과 판정 (예: 한계 30알일 때 31번째 알 투입 시 패배!)
       if (state.currentCount > state.maxCapacity) {
         clearTimers();
         curTurnPlayer.eliminated = true;
@@ -912,7 +926,6 @@
 
         showToast(`💥 펑!! ${curTurnPlayer.name}님이 ${state.currentCount}알째에 한계(${state.maxCapacity}알)를 넘겨 탈락했습니다!!`, 'error');
 
-        // 2명 대결이었거나 최후의 1인만 남았다면 2.4초 뒤 자동 시상식 진입!
         if (getAlivePlayersSorted().length <= 1) {
           state.autoFinishTimer = setTimeout(() => {
             state.autoFinishTimer = null;
@@ -928,6 +941,25 @@
       if (prevStage !== nextStage) {
         setTimeout(() => sfx.stageWarn(), 220);
         showToast(nextStage === 'stage2' ? '😟 어라?! 캐릭터 표정이 조금 어두워졌습니다!!' : '😰 비상!! 캐릭터 표정이 매우 안 좋아졌습니다!! (한계 임박!)', 'warn');
+      }
+
+      // 1단계(입 다문 상태)에서 포도알이 들어갈 때 1.5단계(입 벌림)로 전환했다가 다 들어가면 다시 닫음!
+      if (state.eatingOpenTimer) {
+        clearTimeout(state.eatingOpenTimer);
+        state.eatingOpenTimer = null;
+      }
+      if (prevStage === 'stage1') {
+        state.stage1EatingOpen = true;
+        const openDurationMs = 580 + (addCount - 1) * 90 + 180;
+        const curMatchId = state.matchId;
+        state.eatingOpenTimer = setTimeout(() => {
+          state.eatingOpenTimer = null;
+          if (state.matchId !== curMatchId) return;
+          state.stage1EatingOpen = false;
+          if (state.phase === 'playing') renderFull();
+        }, openDurationMs);
+      } else {
+        state.stage1EatingOpen = false;
       }
 
       renderFull();
@@ -1037,7 +1069,6 @@
         matchNumber: state.matchNumber,
         matchId: state.matchId,
         currentCount: state.currentCount,
-        // 한계치는 비밀! 오직 폭발(burst_stop) 또는 종료(game_over) 때만 공개
         revealedMaxCapacity: (state.phase === 'burst_stop' || state.phase === 'game_over') ? state.maxCapacity : 0,
         expressionStage: stageKey,
         currentTurnPlayerId: curTurn?.id || '',
@@ -1236,7 +1267,7 @@
       getAudioCtx();
       state.phoneSubmitBusy = true;
       sfx.feedGrapes(count);
-      if (navigator.vibrate) navigator.vibrate(30);
+      if (navigator.vibrate) navigator.vibrate(25);
       renderFull();
 
       if (connectionMode === 'live' && db && state.sessionCode && d.matchId) {
@@ -1251,10 +1282,10 @@
             },
           }, { merge: true });
         } catch (err) {
-          console.warn('샤인머스켓 투입 전송 오류:', err);
+          console.warn('투입 전송 오류:', err);
           state.phoneSubmitBusy = false;
-          showToast('네트워크 지연으로 전송에 실패했습니다. 다시 눌러주세요!', 'error');
           renderFull();
+          showToast('네트워크 지연으로 전송에 실패했습니다. 다시 눌러주세요!', 'error');
         }
       }
     }
@@ -1264,12 +1295,13 @@
     // =========================================================================
     function renderDefaultCharacterSvg(stageKey) {
       const isS1 = stageKey === 'stage1';
+      const isS1Open = stageKey === 'stage1_open';
       const isS2 = stageKey === 'stage2';
       const isS3 = stageKey === 'stage3';
       const isBurst = stageKey === 'burst';
 
-      const cheekR = isS1 ? 26 : (isS2 ? 42 : (isS3 ? 58 : 34));
-      const cheekOffset = isS1 ? 56 : (isS2 ? 64 : (isS3 ? 72 : 58));
+      const cheekR = (isS1 || isS1Open) ? 26 : (isS2 ? 42 : (isS3 ? 58 : 34));
+      const cheekOffset = (isS1 || isS1Open) ? 56 : (isS2 ? 64 : (isS3 ? 72 : 58));
       const skinColor = isS3 ? '#fca5a5' : (isS2 ? '#f3cfb3' : '#fde2c4');
       const cheekBlush = isS3 ? '#ef4444' : (isS2 ? '#fb7185' : '#f472b6');
 
@@ -1323,7 +1355,6 @@
           <!-- 볼 빵빵 부풀어 오름 (샤인머스켓 가득!) -->
           <circle cx="${180 - cheekOffset}" cy="206" r="${cheekR}" fill="${skinColor}" stroke="#1e293b" stroke-width="3.5"/>
           <circle cx="${180 + cheekOffset}" cy="206" r="${cheekR}" fill="${skinColor}" stroke="#1e293b" stroke-width="3.5"/>
-          <!-- 볼 홍조 & 속에 비치는 연두빛 힌트 -->
           <ellipse cx="${180 - cheekOffset + 4}" cy="208" rx="${cheekR * 0.58}" ry="${cheekR * 0.42}" fill="${cheekBlush}" opacity="${isS3 ? '0.45' : '0.28'}"/>
           <ellipse cx="${180 + cheekOffset - 4}" cy="208" rx="${cheekR * 0.58}" ry="${cheekR * 0.42}" fill="${cheekBlush}" opacity="${isS3 ? '0.45' : '0.28'}"/>
           ${(isS2 || isS3) ? `
@@ -1335,21 +1366,18 @@
           <path d="M 86 154 C 82 86, 134 58, 180 58 C 226 58, 278 86, 274 154 C 254 114, 226 102, 206 122 C 194 102, 166 102, 152 124 C 132 104, 104 116, 86 154 Z" fill="#3b261d" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
 
           <!-- 눈 & 눈썹 (단계별 표정 변화!) -->
-          ${isS1 ? `
-            <!-- 1단계: 해맑은 반달 웃음 눈 -->
+          ${(isS1 || isS1Open) ? `
             <path d="M 124 140 Q 142 130 158 140" fill="none" stroke="#3b261d" stroke-width="4" stroke-linecap="round"/>
             <path d="M 202 140 Q 218 130 236 140" fill="none" stroke="#3b261d" stroke-width="4" stroke-linecap="round"/>
             <path d="M 126 168 Q 142 152 158 168" fill="none" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round"/>
             <path d="M 202 168 Q 218 152 234 168" fill="none" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round"/>
           ` : (isS2 ? `
-            <!-- 2단계: 슬슬 걱정되는 눈썹 + 땀방울 -->
             <path d="M 120 144 L 158 152" fill="none" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round"/>
             <path d="M 240 144 L 202 152" fill="none" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round"/>
             <circle cx="142" cy="168" r="10" fill="#1e293b"/><circle cx="145" cy="164" r="3.5" fill="#ffffff"/>
             <circle cx="218" cy="168" r="10" fill="#1e293b"/><circle cx="221" cy="164" r="3.5" fill="#ffffff"/>
             <path d="M 252 126 Q 260 142 252 150 Q 244 142 252 126 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="2"/>
           ` : (isS3 ? `
-            <!-- 3단계: 극한 공포 · 눈물 글썽 · 땀 폭포 -->
             <path d="M 118 152 L 160 138" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
             <path d="M 242 152 L 200 138" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
             <circle cx="142" cy="168" r="15" fill="#ffffff" stroke="#1e293b" stroke-width="3.5"/>
@@ -1362,24 +1390,28 @@
             <path d="M 258 124 Q 266 140 258 148 Q 250 140 258 124 Z" fill="#38bdf8"/>
             <path d="M 268 150 Q 275 162 268 168 Q 261 162 268 150 Z" fill="#38bdf8"/>
           ` : `
-            <!-- 4단계 폭발: X자/빙글빙글 기절 눈 -->
             <path d="M 128 156 L 154 180 M 154 156 L 128 180" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round"/>
             <path d="M 206 156 L 232 180 M 232 156 L 206 180" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round"/>
           `))}
 
           <!-- 입 & 샤인머스켓 연출 -->
           ${isS1 ? `
-            <path d="M 154 208 Q 180 232 206 208" fill="#be185d" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
-            <circle cx="180" cy="216" r="10" fill="url(#grapeBall)" stroke="#3f6212" stroke-width="1.5"/>
+            <path d="M 156 212 Q 180 226 204 212" fill="none" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round"/>
+          ` : (isS1Open ? `
+            <ellipse cx="180" cy="218" rx="28" ry="26" fill="#be185d" stroke="#1e293b" stroke-width="4"/>
+            <path d="M 158 228 Q 180 218 202 228 Q 180 244 158 228 Z" fill="#fb7185"/>
           ` : (isS2 ? `
-            <path d="M 158 214 Q 180 206 202 214" fill="none" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round"/>
-            <line x1="158" y1="208" x2="158" y2="220" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
-            <line x1="202" y1="208" x2="202" y2="220" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+            <ellipse cx="180" cy="216" rx="22" ry="12" fill="#881337" stroke="#1e293b" stroke-width="3.5"/>
+            <circle cx="171" cy="216" r="8" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="1.8"/>
+            <circle cx="189" cy="216" r="8" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="1.8"/>
           ` : (isS3 ? `
-            <path d="M 152 216 Q 166 204 180 216 Q 194 228 208 216" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
-            <circle cx="180" cy="214" r="9" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
+            <ellipse cx="180" cy="218" rx="34" ry="24" fill="#881337" stroke="#1e293b" stroke-width="4"/>
+            <circle cx="164" cy="214" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="196" cy="214" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="180" cy="210" r="12" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="172" cy="228" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="190" cy="228" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
           ` : `
-            <!-- 폭발! 입에서 샤인머스켓 쏟아져 나옴!! -->
             <ellipse cx="180" cy="222" rx="36" ry="30" fill="#881337" stroke="#1e293b" stroke-width="4"/>
             <circle cx="164" cy="220" r="14" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
             <circle cx="194" cy="224" r="15" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
@@ -1389,51 +1421,52 @@
             <circle cx="96" cy="204" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
             <circle cx="264" cy="200" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
             <circle cx="180" cy="276" r="12" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-          `))}
+          `)))}
         </svg>
       `;
     }
 
     function renderCharacterFaceStage(stageKey) {
-      const customUrl = state.customArt[stageKey] || '';
+      // 1.5단계(입 벌림)가 미업로드 상태인데 1단계 커스텀 이미지가 있다면 깜빡임 방지를 위해 1단계 이미지 유지!
+      const customUrl = state.customArt[stageKey]
+        || (stageKey === 'stage1_open' ? (state.customArt['stage1'] || '') : '');
       const meta = getStageDisplayMeta(stageKey);
       const animCls = stageKey === 'burst'
         ? 'animate-burst'
         : (stageKey === 'stage3' ? 'animate-tremble' : (state.chewAnimNonce > 0 ? 'animate-chew' : ''));
+      const showCap = state.hostPeekCapacity || state.phase === 'burst_stop' || state.phase === 'game_over';
 
       return `
-        <div id="muscat-character-stage" class="relative flex-1 min-h-0 w-full flex flex-col items-center justify-center overflow-hidden rounded-3xl bg-slate-950/70 border-2 ${meta.ringCls} p-3">
-          <!-- 상단 현재 표정 힌트 배지 -->
-          <div class="shrink-0 mb-2">
-            <span class="inline-block px-4 py-1 rounded-full border text-xs sm:text-sm font-black ${meta.badgeCls}">
+        <div class="flex-1 min-h-0 flex flex-col items-center justify-between gap-2.5 overflow-hidden">
+          <!-- 상단 알 수 카운터 & 표정 힌트 배지 -->
+          <div class="shrink-0 w-full flex flex-wrap items-center justify-between gap-2">
+            <span class="px-3.5 py-1.5 rounded-2xl border text-xs sm:text-sm font-black ${meta.badgeCls}">
               ${escapeHtml(meta.label)}
             </span>
-          </div>
-
-          <!-- 중앙 캐릭터 이미지 또는 SVG -->
-          <div key="face_${state.chewAnimNonce}_${stageKey}" class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden ${animCls}">
-            ${customUrl
-              ? `<img src="${customUrl}" alt="샤인머스켓 캐릭터 표정" class="max-h-full max-w-full object-contain rounded-2xl shadow-2xl" />`
-              : renderDefaultCharacterSvg(stageKey)}
-          </div>
-
-          <!-- 하단 현재 들어간 샤인머스켓 알 카운터 -->
-          <div class="shrink-0 mt-2 flex items-center justify-center gap-3 flex-wrap">
-            <div class="px-5 py-1.5 rounded-2xl bg-slate-900/95 border-2 border-muscat/60 flex items-center gap-2 shadow-xl">
-              <span class="text-xl sm:text-2xl">🍇</span>
-              <span class="text-xs sm:text-sm font-bold text-slate-300">현재 입 속 샤인머스켓:</span>
-              <span class="text-2xl sm:text-4xl font-black ${stageKey === 'burst' ? 'text-sideA' : 'text-muscat'} tabular-nums">${state.currentCount}</span>
-              <span class="text-sm sm:text-base font-black text-white">알</span>
+            <div class="flex items-center gap-2">
+              <div class="px-4 py-1.5 rounded-2xl bg-slate-950/90 border-2 border-muscat/60 flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-300">입 속 샤인머스켓</span>
+                <span class="text-2xl sm:text-3xl font-black text-muscat tabular-nums">${state.currentCount}알</span>
+              </div>
+              <div class="px-3 py-1.5 rounded-2xl bg-slate-950/90 border ${showCap ? 'border-gold text-gold' : 'border-white/15 text-slate-400'} text-xs sm:text-sm font-black tabular-nums">
+                ${showCap ? `한계: ${state.maxCapacity}알` : '한계: 30~100알 (비밀)'}
+              </div>
             </div>
-            ${(state.phase === 'burst_stop' || state.hostPeekCapacity) ? `
-              <div class="px-3.5 py-1.5 rounded-2xl bg-gold/20 border border-gold text-gold text-xs sm:text-sm font-black">
-                🔑 최대 한계: ${state.maxCapacity}알
+          </div>
+
+          <!-- 중앙 캐릭터 얼굴 무대 -->
+          <div id="muscat-character-stage" class="relative flex-1 min-h-0 w-full flex items-center justify-center rounded-3xl bg-slate-950/70 border-2 ${meta.ringCls} overflow-hidden p-3">
+            <div class="h-full max-h-[380px] aspect-square flex items-center justify-center ${animCls}">
+              ${customUrl
+                ? `<img src="${customUrl}" alt="캐릭터 표정" class="w-full h-full object-contain rounded-2xl shadow-2xl" />`
+                : renderDefaultCharacterSvg(stageKey)}
+            </div>
+
+            ${state.lastFeedEvent && state.phase === 'playing' ? `
+              <div class="animate-pop absolute bottom-3 right-3 px-3.5 py-1.5 rounded-2xl bg-bgDark/90 border border-muscat/60 text-xs sm:text-sm font-black text-white shadow-xl">
+                ${escapeHtml(state.lastFeedEvent.playerName)}님이 <span class="text-muscat">🍇 +${state.lastFeedEvent.added}알</span> 투입!
               </div>
-            ` : `
-              <div class="px-3.5 py-1.5 rounded-2xl bg-slate-900/90 border border-white/15 text-slate-400 text-xs font-bold">
-                🔒 한계 비밀 (30~100알 랜덤)
-              </div>
-            `}
+            ` : ''}
           </div>
         </div>
       `;
@@ -1491,7 +1524,7 @@
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <button onclick="window.__muscat.openArtModal()" class="px-3 py-1.5 rounded-xl bg-muscat/25 hover:bg-muscat/40 border border-muscat text-xs font-black text-lime-100 transition">🖼️ 표정 그림 설정 (${uploadedCount}/4)</button>
+              <button onclick="window.__muscat.openArtModal()" class="px-3 py-1.5 rounded-xl bg-muscat/25 hover:bg-muscat/40 border border-muscat text-xs font-black text-lime-100 transition">🖼️ 표정 그림 설정 (${uploadedCount}/5)</button>
               <button onclick="window.__muscat.openPhoneQr()" class="px-3 py-1.5 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-xs font-black text-cyan-100 transition">📱 폰 컨트롤러 QR</button>
               <button onclick="window.__muscat.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
               <button onclick="window.__muscat.openContestants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/35 border border-emerald/50 text-xs font-black text-emerald transition">👥 참가자 (${state.players.length}명)</button>
@@ -1552,6 +1585,7 @@
       const isPlaying = state.phase === 'playing';
       const isBurst = state.phase === 'burst_stop';
       const stageKey = isLobby ? 'stage1' : getExpressionStage(state.currentCount, state.maxCapacity);
+      const visualStageKey = (isPlaying && state.stage1EatingOpen) ? 'stage1_open' : stageKey;
 
       return `
         <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1680px] mx-auto overflow-hidden">
@@ -1578,8 +1612,7 @@
           <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
             <!-- 좌측: 메인 캐릭터 스테이지 -->
             <div class="lg:col-span-7 h-full min-h-0 neon-card rounded-3xl p-4 sm:p-5 border border-white/15 flex flex-col justify-between gap-3 overflow-hidden">
-              ${renderCharacterFaceStage(stageKey)}
-
+              ${renderCharacterFaceStage(visualStageKey)}
               <!-- 하단 상태/액션 바 -->
               <div class="shrink-0">
                 ${isLobby ? `
@@ -1862,7 +1895,7 @@
       body.innerHTML = `
         <div class="rounded-2xl p-3.5 bg-slate-900/90 border border-muscat/40 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="text-slate-200 leading-relaxed">
-            💡 <b class="text-muscat">비율 자동 전환:</b> 예) 랜덤 한계가 <b>50알</b>일 때 <b>0~10알(1단계 여유)</b> → <b>11~30알(2단계 조금 어두움)</b> → <b>31~50알(3단계 매우 안 좋음)</b> → <b>51알+(4단계 폭발!)</b>로 자동 전환됩니다!
+            💡 <b class="text-muscat">자동 먹기 &amp; 표정 전환:</b> 1단계에서 포도알이 날아 들어갈 때 <b>1.5단계(입 벌림)</b>로 전환됐다가 다 들어가면 다시 입을 다뭅니다! 2단계부터는 입이 벌어진 채로 한계(30~100알)에 따라 <b>2단계 → 3단계 → 4단계(폭발!)</b>로 자동 전환됩니다!
           </div>
           ${uploadedCount > 0 ? `
             <button onclick="window.__muscat.clearAllArt()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-pink-200 font-black text-xs shrink-0">🗑️ 전체 초기화</button>
@@ -2222,7 +2255,7 @@
         return;
       }
 
-      // 저장된 커스텀 캐릭터 표정 4장 불러오기
+      // 저장된 커스텀 캐릭터 표정 5장 불러오기
       state.customArt = await artIdbGetAll();
 
       const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
