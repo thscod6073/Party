@@ -924,7 +924,7 @@
         if (ans?.choice === 'A') countA++;
         else if (ans?.choice === 'B') countB++;
       }
-      const isTie55 = countA === 5 && countB === 5;
+          const isTie55 = countA > 0 && countA === countB;
       const byPlayer = {};
 
       for (const p of list) {
@@ -937,9 +937,10 @@
         const bet = Number(ans.bet);
         let won = false;
         const mult = BET_META[bet]?.mult || 1;
-        if (bet === 1) won = myCount >= 6;
-        else if (bet === 2) won = isTie55;
-        else if (bet === 3) won = myCount <= 4;
+              const otherCount = ans.choice === 'A' ? countB : countA;
+      if (bet === 1) won = myCount > otherCount;
+      else if (bet === 2) won = countA > 0 && countA === countB;
+      else if (bet === 3) won = myCount > 0 && myCount < otherCount;
 
         const doubleMul = ans.doubleChance ? 2 : 1;
         const points = won ? BASE_POINT * mult * doubleMul : 0;
@@ -8237,7 +8238,7 @@
       }
     }, 250);
   </script>
-         <!-- [통합 패치 ①] 1~3번 메인 게임 한 화면 맞춤 · 어워즈 우측 2단 · 3번 제시어·시간 나란히 배치 -->
+           <!-- [통합 패치 ①] 1~3번 메인 게임 한 화면 맞춤 · 어워즈 우측 2단 · 3번 제시어·시간 나란히 · 1번 인원수 비례 소수파 문구 자동 반영 -->
   <style>
     body.hub-fit-on { height: 100dvh !important; overflow: hidden !important; }
     body.hub-fit-on #app { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; }
@@ -8262,6 +8263,79 @@
     (function () {
       let fitOn = true;
       let arranging = false;
+      let lastKnownPlayerCount = 0;
+      const origTextMap = new WeakMap();
+
+      // [1번 게임] 현재 방 참가자 수를 감지해 "4명 이하 / 6명 이상 / 5:5" 안내 문구를 인원수 비례로 자동 갱신
+      function detectCurrentPlayerCount() {
+        const appEl = document.getElementById('app');
+        if (!appEl) return lastKnownPlayerCount;
+        const nodes = appEl.querySelectorAll('span, div, p');
+        for (let i = 0; i < nodes.length; i++) {
+          const el = nodes[i];
+          if (el.children.length > 1) continue;
+          const txt = String(el.textContent || '').trim();
+          const voteMatch = txt.match(/(?:투표|제출|완료|응답|베팅)[^0-9]*\d+\s*\/\s*(\d+)명/);
+          if (voteMatch && Number(voteMatch[1]) >= 2) {
+            lastKnownPlayerCount = Number(voteMatch[1]);
+            return lastKnownPlayerCount;
+          }
+          const lobbyMatch = txt.match(/^(\d+)\s*\/\s*\d+명$/);
+          if (lobbyMatch && Number(lobbyMatch[1]) >= 2) {
+            lastKnownPlayerCount = Number(lobbyMatch[1]);
+            return lastKnownPlayerCount;
+          }
+        }
+        const lbRows = document.querySelectorAll('#leaderboard-modal-body tbody tr');
+        if (lbRows.length >= 2) {
+          lastKnownPlayerCount = lbRows.length;
+        }
+        return lastKnownPlayerCount;
+      }
+
+      function syncG1DynamicMinorityLabels() {
+        const n = detectCurrentPlayerCount();
+        if (!n || n < 2) return;
+        const minorityMax = Math.floor((n - 1) / 2);
+        const majorityMin = Math.floor(n / 2) + 1;
+        const isEven = n % 2 === 0;
+        const tieHalf = Math.floor(n / 2);
+        const minLabel = minorityMax <= 0 ? '소수파 없음' : (minorityMax === 1 ? '1명' : minorityMax + '명 이하');
+        const majLabel = majorityMin + '명 이상';
+        const tieLabel = isEven ? (tieHalf + ':' + tieHalf) : '동률 없음(홀수)';
+
+        const roots = [document.getElementById('app'), document.getElementById('rules-modal')].filter(Boolean);
+        arranging = true;
+        try {
+          roots.forEach(function (root) {
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            let node;
+            while ((node = walker.nextNode())) {
+              const cur = node.nodeValue || '';
+              if (!origTextMap.has(node)) {
+                if (/(?:4명\s*이하|6명\s*이상|5\s*:\s*5)/.test(cur)) {
+                  origTextMap.set(node, cur);
+                } else {
+                  continue;
+                }
+              }
+              const base = origTextMap.get(node);
+              let next = base
+                .replace(/4명\s*이하/g, minLabel)
+                .replace(/6명\s*이상/g, majLabel);
+              if (isEven) {
+                next = next.replace(/5\s*:\s*5/g, tieLabel);
+              } else {
+                next = next.replace(/5\s*:\s*5\s*동률/g, '동률 없음(홀수)').replace(/5\s*:\s*5/g, '동률 없음');
+              }
+              if (node.nodeValue !== next) node.nodeValue = next;
+            }
+          });
+        } finally {
+          arranging = false;
+        }
+      }
+
       function arrangeG3DrawHeader(main) {
         if (!main || arranging) return;
         const timerEl = main.querySelector('#host-timer-value');
@@ -8351,6 +8425,7 @@
         const main = document.querySelector('#app > main');
         const isHost = window.innerWidth >= 768 && !!(header && (header.textContent.includes('CODE:') || document.querySelector('button[onclick*="backToLobby"]')));
         bar.style.display = isHost ? 'flex' : 'none';
+        syncG1DynamicMinorityLabels();
         if (isHost && main) {
           arrangeG3DrawHeader(main);
           arrangeSettlementSideBySide(main);
@@ -8392,6 +8467,8 @@
         else document.exitFullscreen?.().catch(() => {});
       };
       new MutationObserver(scheduleFit).observe(document.getElementById('app'), { childList: true, subtree: true });
+      const rulesModalEl = document.getElementById('rules-modal');
+      if (rulesModalEl) new MutationObserver(scheduleFit).observe(rulesModalEl, { childList: true, subtree: true, attributes: true });
       window.addEventListener('resize', scheduleFit);
       document.addEventListener('fullscreenchange', scheduleFit);
       scheduleFit();
