@@ -1089,7 +1089,7 @@
         const pid = encodeURIComponent(state.playerId || '');
         const myName = encodeURIComponent(state.players[state.playerId]?.name || '');
         if (newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
-          const targetPage = (newRoom.customBuzzer.targetPage === 'custom5.html' || newRoom.customBuzzer.targetPage === 'custom6.html' || newRoom.customBuzzer.targetPage === 'custom7.html')
+          const targetPage = ['custom5.html', 'custom6.html', 'custom7.html', 'custom8.html'].includes(newRoom.customBuzzer.targetPage)
             ? newRoom.customBuzzer.targetPage
             : 'custom.html';
           const modeParam = targetPage === 'custom.html' ? 'buzzer' : 'phone';
