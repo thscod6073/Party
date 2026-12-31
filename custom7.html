@@ -308,7 +308,7 @@
       maxLives: 3,            // 기본 3라이프 (모달에서 2/3/5 변경 가능)
       pickDurationSec: 5,     // 기본 5초 선택 시간 (3/5/7초 변경 가능)
       voiceEnabled: true,
-      autoNextRound: true,
+      autoNextRound: false,   // 기본 수동 진행 (방장이 다음 라운드 시작 버튼 클릭 시 진행)
       botAutoPlay: false,
       availableVoices: [],
       selectedVoiceName: '',
@@ -444,40 +444,61 @@
       }
 
       try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        state.currentUtterance = utter; // Chrome GC로 인한 onend 누락 방지
-        utter.lang = 'ko-KR';
-        utter.rate = 1.18;
-        utter.pitch = 1.08;
-        if (state.availableVoices.length === 0) loadKoreanVoices();
-        const voice = state.availableVoices.find((v) => v.name === state.selectedVoiceName) || state.availableVoices[0];
-        if (voice) utter.voice = voice;
+        const synth = window.speechSynthesis;
+        const wasBusy = synth.speaking || synth.pending;
+        if (wasBusy) synth.cancel();
 
-        if (typeof onDone === 'function') {
-          // 음성이 실제로 시작되면 "가위! 바위! 보!" 끝(onend)에 딱 맞춰 공개 (지연 방지 상한 1.35초)
-          utter.onstart = () => {
-            if (state.voiceFallbackTimer) { clearTimeout(state.voiceFallbackTimer); state.voiceFallbackTimer = null; }
-            state.revealTimer = setTimeout(fireDone, 1350);
-          };
-          utter.onend = () => {
-            state.currentUtterance = null;
-            fireDone();
-          };
-          utter.onerror = () => {
-            state.currentUtterance = null;
-            sfx.rpsCall();
-            state.revealTimer = setTimeout(fireDone, 420);
-          };
-          // 브라우저 정책 등으로 음성 시작이 막힐 경우 안전 폴백
-          state.voiceFallbackTimer = setTimeout(() => {
-            state.currentUtterance = null;
-            sfx.rpsCall();
-            fireDone();
-          }, 1500);
-        }
+        const startSpeak = () => {
+          const utter = new SpeechSynthesisUtterance(text);
+          state.currentUtterance = utter; // Chrome GC로 인한 onend 누락 방지
+          utter.lang = 'ko-KR';
+          utter.rate = 1.1;
+          utter.pitch = 1.06;
+          if (state.availableVoices.length === 0) loadKoreanVoices();
+          const voice = state.availableVoices.find((v) => v.name === state.selectedVoiceName) || state.availableVoices[0];
+          if (voice) utter.voice = voice;
 
-        window.speechSynthesis.speak(utter);
+          if (typeof onDone === 'function') {
+            // 음성이 시작되면 발화가 끝날 때(onend)까지 기다렸다가 딱 맞춰 공개 (무한 대기 방지 상한 4.5초)
+            utter.onstart = () => {
+              if (state.voiceFallbackTimer) { clearTimeout(state.voiceFallbackTimer); state.voiceFallbackTimer = null; }
+              state.revealTimer = setTimeout(() => {
+                state.currentUtterance = null;
+                fireDone();
+              }, 4500);
+            };
+            utter.onend = () => {
+              state.currentUtterance = null;
+              fireDone();
+            };
+            utter.onerror = (ev) => {
+              state.currentUtterance = null;
+              // 수동 취소(리셋/페이지 이동)로 발생한 에러는 무시
+              if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
+              sfx.rpsCall();
+              state.revealTimer = setTimeout(fireDone, 420);
+            };
+            // 브라우저 정책 등으로 음성 시작 자체가 막힐 경우에만 안전 폴백 (뒤늦은 음성 겹침 방지 위해 cancel)
+            state.voiceFallbackTimer = setTimeout(() => {
+              try {
+                if (state.currentUtterance) {
+                  state.currentUtterance.onstart = null;
+                  state.currentUtterance.onend = null;
+                  state.currentUtterance.onerror = null;
+                }
+                synth.cancel();
+              } catch (_) {}
+              state.currentUtterance = null;
+              sfx.rpsCall();
+              state.revealTimer = setTimeout(fireDone, 420);
+            }, 3200);
+          }
+
+          synth.speak(utter);
+        };
+
+        if (wasBusy) setTimeout(startSpeak, 50);
+        else startSpeak();
       } catch (_) {
         state.currentUtterance = null;
         sfx.rpsCall();
@@ -629,6 +650,12 @@
       if (state.botTimers.length > 0) {
         state.botTimers.forEach((tid) => clearTimeout(tid));
         state.botTimers = [];
+      }
+      if (state.currentUtterance) {
+        state.currentUtterance.onstart = null;
+        state.currentUtterance.onend = null;
+        state.currentUtterance.onerror = null;
+        state.currentUtterance = null;
       }
       if ('speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch (_) {}
@@ -789,76 +816,81 @@
 
       // "가위! 바위! 보!" 음성 완료 타이밍에 딱 맞춰 AI 손 공개 + 전원 승패 판정!
       speakRpsCall('가위! 바위! 보!', async () => {
-        if (state.phase !== 'revealing' || state.roundId !== curRoundId) return;
-        if (state.shuffleTimer) { clearInterval(state.shuffleTimer); state.shuffleTimer = null; }
+        try {
+          if (state.phase !== 'revealing' || state.roundId !== curRoundId) return;
+          if (state.shuffleTimer) { clearInterval(state.shuffleTimer); state.shuffleTimer = null; }
 
-        state.aiFinalHand = aiHand;
-        state.aiShuffleHand = aiHand;
-        sfx.rpsSlam();
+          state.aiFinalHand = aiHand;
+          state.aiShuffleHand = aiHand;
+          sfx.rpsSlam();
 
-        const alive = getAlivePlayers();
-        const roundOutcomes = alive.map((p) => ({
-          player: p,
-          result: judgeRps(p.choice, aiHand),
-        }));
+          const alive = getAlivePlayers();
+          const roundOutcomes = alive.map((p) => ({
+            player: p,
+            result: judgeRps(p.choice, aiHand),
+          }));
 
-        // 극적 예외 방지: 마지막 남은 생존자 전원이 이번 판 패배로 동시에 라이프 0이 되면 무효 재대결!
-        const losers = roundOutcomes.filter((o) => o.result === 'lose');
-        const wouldAllDie = alive.length >= 2 && losers.length === alive.length && losers.every((o) => o.player.lives <= 1);
+          // 극적 예외 방지: 마지막 남은 생존자 전원이 이번 판 패배로 동시에 라이프 0이 되면 무효 재대결!
+          const losers = roundOutcomes.filter((o) => o.result === 'lose');
+          const wouldAllDie = alive.length >= 2 && losers.length === alive.length && losers.every((o) => o.player.lives <= 1);
 
-        let anyoneLostLife = false;
-        let newlyEliminatedNames = [];
+          let anyoneLostLife = false;
+          let newlyEliminatedNames = [];
 
-        if (wouldAllDie) {
-          state.roundVoidMessage = '⚡ 생존자 전원 동시 탈락 위기! 무효 처리되어 라이프 유지 후 다시 대결합니다!';
-          roundOutcomes.forEach(({ player, result }) => {
-            player.lastResult = result;
-            player.lostLifeThisRound = false;
-          });
-        } else {
-          roundOutcomes.forEach(({ player, result }) => {
-            player.lastResult = result;
-            if (result === 'lose') {
-              anyoneLostLife = true;
-              player.lostLifeThisRound = true;
-              player.lives = Math.max(0, player.lives - 1);
-              if (player.lives <= 0) {
-                player.eliminated = true;
-                state.elimCounter += 1;
-                player.eliminatedOrder = state.elimCounter;
-                newlyEliminatedNames.push(player.name);
-              }
-            } else {
+          if (wouldAllDie) {
+            state.roundVoidMessage = '⚡ 생존자 전원 동시 탈락 위기! 무효 처리되어 라이프 유지 후 다시 대결합니다!';
+            roundOutcomes.forEach(({ player, result }) => {
+              player.lastResult = result;
               player.lostLifeThisRound = false;
-            }
-          });
-        }
+            });
+          } else {
+            roundOutcomes.forEach(({ player, result }) => {
+              player.lastResult = result;
+              if (result === 'lose') {
+                anyoneLostLife = true;
+                player.lostLifeThisRound = true;
+                player.lives = Math.max(0, player.lives - 1);
+                if (player.lives <= 0) {
+                  player.eliminated = true;
+                  state.elimCounter += 1;
+                  player.eliminatedOrder = state.elimCounter;
+                  newlyEliminatedNames.push(player.name);
+                }
+              } else {
+                player.lostLifeThisRound = false;
+              }
+            });
+          }
 
-        state.phase = 'round_result';
-        setTimeout(() => {
-          if (state.roundId !== curRoundId) return;
-          if (anyoneLostLife) sfx.lose();
-          else sfx.survive();
-        }, 220);
+          state.phase = 'round_result';
+          setTimeout(() => {
+            if (state.roundId !== curRoundId) return;
+            if (anyoneLostLife) sfx.lose();
+            else sfx.survive();
+          }, 220);
 
-        if (newlyEliminatedNames.length > 0) {
-          showToast(`💀 라이프 0! ${newlyEliminatedNames.join(', ')}님 탈락!!`, 'error');
-        }
+          if (newlyEliminatedNames.length > 0) {
+            showToast(`💀 라이프 0! ${newlyEliminatedNames.join(', ')}님 탈락!!`, 'error');
+          }
 
-        renderFull();
-        await syncSessionToFirestore();
+          renderFull();
+          await syncSessionToFirestore();
 
-        // 최후의 1인 이하만 남으면 자동으로 최종 시상식 진입
-        if (getAlivePlayers().length <= 1) {
-          state.autoNextTimer = setTimeout(() => {
-            state.autoNextTimer = null;
-            if (state.phase === 'round_result') finalizeGameOver();
-          }, 2200);
-        } else if (state.autoNextRound) {
-          state.autoNextTimer = setTimeout(() => {
-            state.autoNextTimer = null;
-            if (state.phase === 'round_result') startNextRpsRound();
-          }, 3000);
+          // 최후의 1인 이하만 남으면 자동으로 최종 시상식 진입
+          if (getAlivePlayers().length <= 1) {
+            state.autoNextTimer = setTimeout(() => {
+              state.autoNextTimer = null;
+              if (state.phase === 'round_result') finalizeGameOver();
+            }, 2200);
+          } else if (state.autoNextRound) {
+            state.autoNextTimer = setTimeout(() => {
+              state.autoNextTimer = null;
+              if (state.phase === 'round_result') startNextRpsRound();
+            }, 3000);
+          }
+        } catch (err) {
+          console.error('가위바위보 결과 판정 오류:', err);
+          renderFull();
         }
       });
     }
@@ -1565,7 +1597,7 @@
           ` : (phase === 'choosing' ? `
             <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 text-center border-2 ${state.phonePickedHand ? 'border-emerald glow-emerald' : 'border-gold glow-gold'}">
               <div class="text-sm font-black ${state.phonePickedHand ? 'text-emerald' : 'text-gold'}">
-                ${state.phonePickedHand ? `🔒 [${HAND_META[state.phonePickedHand].emoji} ${HAND_META[state.phonePickedHand].label}] 선택 완료! (마감 전 변경 가능)` : '⚡ 지금 가위 · 바위 · 보 중 하나를 선택하세요!'}
+                ${state.phonePickedHand && HAND_META[state.phonePickedHand] ? `🔒 [${HAND_META[state.phonePickedHand].emoji} ${HAND_META[state.phonePickedHand].label}] 선택 완료! (마감 전 변경 가능)` : '⚡ 지금 가위 · 바위 · 보 중 하나를 선택하세요!'}
               </div>
             </div>
             <div class="flex-1 min-h-0 flex flex-col gap-3 pb-1">
@@ -1601,7 +1633,7 @@
                   ${me?.lastResult === 'win' ? 'AI 격파! 생존!!' : (me?.lastResult === 'draw' ? '무승부! 생존!!' : (me?.lostLifeThisRound ? '패배! 라이프 -1' : '전원 탈락 위기 무효 생존!'))}
                 </div>
                 <div class="text-xs font-bold text-slate-300">
-                  AI: ${d.aiFinalHand ? `${HAND_META[d.aiFinalHand].emoji} ${HAND_META[d.aiFinalHand].label}` : '-'} · 나: ${me?.choice ? `${HAND_META[me.choice].emoji} ${HAND_META[me.choice].label}` : '미제출'}
+                  AI: ${d.aiFinalHand && HAND_META[d.aiFinalHand] ? `${HAND_META[d.aiFinalHand].emoji} ${HAND_META[d.aiFinalHand].label}` : '-'} · 나: ${me?.choice && HAND_META[me.choice] ? `${HAND_META[me.choice].emoji} ${HAND_META[me.choice].label}` : '미제출'}
                 </div>
               </div>
             </div>
