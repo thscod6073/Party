@@ -149,75 +149,75 @@
     }
 
     // =========================================================================
-    // 2. Built-in 4-Syllable Korean Noun / Idiom Dictionary (80 Prefixes · 1,000+ Words)
+    // 2. Built-in 4-Syllable Korean Noun / Idiom Dictionary (100+ Prefixes · 1,200+ Words)
     //    - 1차: 내장 사전 즉시 검증
     //    - 2차: 한국어 위키낱말사전 + 한국어 위키백과 실시간 동시 조회 (명사·사자성어·복합명사)
-    //    - 3차: 방장 1클릭 재심(인정/오답 보정) 완벽 지원!
+    //    - 3차: 방장 1클릭 재심(실제 단어 인정 / 오답 변경) 완벽 지원!
     // =========================================================================
     const WORD_BANK = {
       '자동': ['판매', '세차', '운전', '이체', '화기', '응답', '제어', '변속', '인식', '등록', '결제', '잠금', '번역', '충전', '조절', '갱신'],
       '대학': ['병원', '생활', '입시', '동기', '선배', '후배', '축제', '교수', '강의', '동창', '졸업', '등록', '진학', '입학', '시절', '과정', '교육'],
-      '인공': ['지능', '위성', '호흡', '눈물', '관절', '감미', '수정', '심장', '강우', '잔디', '조미', '피부', '지능', '호수', '섬유'],
-      '전화': ['번호', '통화', '상담', '연결', '면접', '주문', '예약', '사기', '요금', '벨소', '교환', '기계', '영어', '설문', '안내', '카드'],
+      '인공': ['지능', '위성', '호흡', '눈물', '관절', '감미', '수정', '심장', '강우', '잔디', '조미', '피부', '호수', '섬유'],
+      '전화': ['위복', '번호', '통화', '상담', '연결', '면접', '주문', '예약', '사기', '요금', '교환', '기계', '영어', '설문', '안내', '카드'],
       '비밀': ['번호', '유지', '결사', '요원', '문서', '작전', '보장', '공간', '회의', '기지', '연애', '친구', '일기', '통로', '무기', '계약', '투표', '경찰', '병기', '조직'],
-      '사랑': ['노래', '싸움', '고백', '표현', '감정', '열병', '타령', '관계', '마음', '기억', '편지', '맹세', '이야'],
+      '사랑': ['노래', '싸움', '고백', '표현', '감정', '열병', '타령', '관계', '마음', '기억', '편지', '맹세'],
       '친구': ['관계', '사이', '소개', '모임', '선물', '부탁', '약속', '추천', '추가', '목록', '사랑', '우정', '가족'],
       '시간': ['여행', '관리', '절약', '낭비', '초과', '단축', '엄수', '배분', '개념', '약속', '흐름', '차이', '제한', '부족', '연장', '표시'],
-      '전자': ['제품', '기계', '사전', '우편', '결제', '서명', '투표', '담배', '파장', '회로', '계산', '칠판', '책자', '상거', '기기', '카드', '화폐'],
-      '고속': ['도로', '버스', '열차', '철도', '충전', '주행', '성장', '회전', '촬영', '이동', '통신', '주파', '터미'],
+      '전자': ['제품', '기계', '사전', '우편', '결제', '서명', '투표', '담배', '파장', '회로', '계산', '칠판', '책자', '기기', '카드', '화폐'],
+      '고속': ['도로', '버스', '열차', '철도', '충전', '주행', '성장', '회전', '촬영', '이동', '통신', '주파'],
       '국제': ['공항', '전화', '대회', '사회', '관계', '회의', '기구', '표준', '결혼', '선물', '무역', '시장', '법원', '경기', '교류', '협력', '우편', '학생', '면허'],
-      '국립': ['공원', '극장', '병원', '대학', '묘지', '과학', '박물', '도서', '미술', '국악', '발레', '오페', '합창'],
+      '국립': ['공원', '극장', '병원', '대학', '묘지', '과학', '국악', '발레', '합창'],
       '자연': ['현상', '보호', '재해', '환경', '과학', '경관', '치유', '소멸', '발생', '법칙', '생태', '식품', '주의', '재배', '분만', '사망', '유산', '농법'],
-      '사회': ['생활', '문제', '현상', '복지', '활동', '경험', '봉사', '적응', '계층', '구조', '제도', '단체', '운동', '주의', '보장', '초년', '인식', '비판', '질서'],
+      '사회': ['생활', '문제', '현상', '복지', '활동', '경험', '봉사', '적응', '계층', '구조', '제도', '단체', '운동', '주의', '보장', '인식', '비판', '질서'],
       '경제': ['활동', '성장', '위기', '발전', '규모', '개발', '효과', '정책', '이론', '원리', '관념', '능력', '상황', '사정', '협력', '제재', '원조', '침체', '회복'],
-      '문화': ['생활', '유산', '행사', '축제', '센터', '예술', '공간', '충격', '교류', '차이', '상품', '산업', '시설', '재청', '유적', '강국', '전파', '권력'],
-      '역사': ['소설', '기록', '현장', '유물', '유적', '인물', '교육', '공부', '수업', '왜곡', '의식', '사건', '전통', '박물', '탐방'],
+      '문화': ['생활', '유산', '행사', '축제', '센터', '예술', '공간', '충격', '교류', '차이', '상품', '산업', '시설', '유적', '강국', '전파', '권력'],
+      '역사': ['소설', '기록', '현장', '유물', '유적', '인물', '교육', '공부', '수업', '왜곡', '의식', '사건', '전통', '탐방'],
       '교육': ['과정', '기관', '제도', '방식', '방법', '내용', '효과', '환경', '시설', '목적', '목표', '철학', '정책', '행정', '방송', '열기', '현장', '대학'],
       '건강': ['검진', '관리', '식품', '보험', '상태', '유지', '증진', '회복', '기능', '비결', '상식', '정보', '음료', '보조', '진단', '이상'],
-      '안전': ['사고', '수칙', '교육', '장치', '벨트', '지대', '관리', '점검', '검사', '기준', '대책', '운전', '거리', '요원', '불감', '지향', '망치', '보장'],
-      '환경': ['오염', '보호', '문제', '파괴', '운동', '단체', '변화', '적응', '개선', '정책', '기준', '영향', '미화', '보전', '위생', '호르'],
-      '교통': ['사고', '수단', '체증', '정체', '법규', '위반', '카드', '요금', '질서', '안전', '신호', '표지', '방송', '정보', '마비', '혼잡', '시설', '망치'],
+      '안전': ['사고', '수칙', '교육', '장치', '벨트', '지대', '관리', '점검', '검사', '기준', '대책', '운전', '거리', '요원', '지향', '보장'],
+      '환경': ['오염', '보호', '문제', '파괴', '운동', '단체', '변화', '적응', '개선', '정책', '기준', '영향', '미화', '보전', '위생'],
+      '교통': ['사고', '수단', '체증', '정체', '법규', '위반', '카드', '요금', '질서', '안전', '신호', '표지', '방송', '정보', '마비', '혼잡', '시설'],
       '신호': ['체계', '위반', '대기', '전달', '발신', '수신', '해독', '교환', '감지', '장치'],
-      '우주': ['여행', '정거', '탐사', '개발', '비행', '선박', '공간', '시대', '산업', '과학', '전쟁', '쓰레', '먼지', '기지'],
-      '지구': ['온난', '과학', '환경', '촌락', '평화', '방위', '중력', '자전', '공전', '내부', '표면', '대기', '자기'],
-      '바다': ['표범', '사자', '거북', '낚시', '여행', '풍경', '바람', '냄새', '수영', '생물', '생태', '코끼'],
-      '하늘': ['공원', '정원', '다리', '높이', '아래', '색깔', '구름', '바라', '자전'],
-      '겨울': ['방학', '철새', '날씨', '바람', '코트', '패딩', '여행', '축제', '스포츠', '올림', '왕국', '연가', '준비', '나기', '잠자'],
-      '여름': ['방학', '휴가', '날씨', '철새', '옷차', '과일', '음식', '여행', '축제', '별미', '보양', '나기', '더위'],
+      '우주': ['여행', '탐사', '개발', '비행', '선박', '공간', '시대', '산업', '과학', '전쟁', '먼지', '기지'],
+      '지구': ['과학', '환경', '촌락', '평화', '방위', '중력', '자전', '공전', '내부', '표면', '대기', '자기'],
+      '바다': ['표범', '사자', '거북', '낚시', '여행', '풍경', '바람', '냄새', '수영', '생물', '생태'],
+      '하늘': ['공원', '정원', '다리', '높이', '아래', '색깔', '구름'],
+      '겨울': ['방학', '철새', '날씨', '바람', '코트', '패딩', '여행', '축제', '왕국', '연가', '준비', '나기'],
+      '여름': ['방학', '휴가', '날씨', '철새', '과일', '음식', '여행', '축제', '별미', '보양', '나기', '더위'],
       '가을': ['단풍', '하늘', '바람', '날씨', '여행', '축제', '야구', '운동', '소풍', '전어', '독서', '추수', '남자', '여자'],
-      '봄날': ['햇살', '바람', '나들', '소풍', '여행', '기억'],
-      '생일': ['파티', '선물', '케이', '축하', '미역', '잔치', '기념', '카드', '초대', '모임', '음식', '소원'],
-      '결혼': ['식장', '준비', '선물', '반지', '생활', '기념', '사진', '정보', '자금', '비용', '신고', '계약', '발표', '축하', '상대', '조건', '적령'],
+      '봄날': ['햇살', '바람', '소풍', '여행', '기억'],
+      '생일': ['파티', '선물', '축하', '잔치', '기념', '카드', '초대', '모임', '음식', '소원'],
+      '결혼': ['식장', '준비', '선물', '반지', '생활', '기념', '사진', '정보', '자금', '비용', '신고', '계약', '발표', '축하', '상대', '조건'],
       '가족': ['관계', '모임', '여행', '사진', '식사', '사랑', '화목', '구성', '단위', '제도', '오락', '영화', '회의', '수당', '치료', '상담'],
-      '학교': ['생활', '폭력', '급식', '수업', '축제', '규칙', '교칙', '시설', '주변', '앞문', '뒷문', '선생', '친구', '동기', '성적', '교육', '운영'],
+      '학교': ['생활', '폭력', '급식', '수업', '축제', '규칙', '교칙', '시설', '주변', '앞문', '뒷문', '친구', '동기', '성적', '교육', '운영'],
       '회사': ['생활', '동료', '선배', '후배', '업무', '회식', '규정', '방침', '대표', '사장', '임원', '직원', '조직', '문화', '규모', '설립', '경영', '사정', '위치'],
-      '직장': ['생활', '동료', '상사', '부하', '선배', '후배', '인간', '스트', '문화', '내부', '연애', '이직', '퇴사', '만족', '건강', '어린'],
+      '직장': ['생활', '동료', '상사', '부하', '선배', '후배', '문화', '내부', '연애', '이직', '퇴사', '만족', '건강'],
       '아침': ['식사', '운동', '산책', '햇살', '안개', '이슬', '출근', '시간', '방송', '뉴스', '고요', '메뉴', '밥상', '기상'],
       '저녁': ['식사', '시간', '노을', '하늘', '바람', '모임', '약속', '메뉴', '밥상', '산책', '운동', '뉴스', '방송', '퇴근'],
-      '주말': ['여행', '나들', '농장', '부부', '알바', '근무', '특가', '행사', '일정', '계획', '약속', '휴식', '영화', '예능'],
+      '주말': ['여행', '농장', '부부', '알바', '근무', '특가', '행사', '일정', '계획', '약속', '휴식', '영화', '예능'],
       '휴가': ['계획', '일정', '기간', '비용', '신청', '승인', '복귀', '시즌', '철새', '선물', '숙소'],
       '여행': ['계획', '일정', '가방', '경비', '정보', '상품', '코스', '장소', '선물', '사진', '기록', '동반', '작가', '안내', '보험', '자유'],
       '음식': ['문화', '재료', '종류', '냄새', '조리', '배달', '포장', '주문', '취향', '궁합', '중독', '조절', '섭취', '관리', '위생', '축제', '기행'],
-      '요리': ['대회', '수업', '학원', '교실', '비법', '재료', '도구', '시간', '실력', '연구', '전문', '방송', '프로그램', '책자', '과정'],
-      '커피': ['전문', '원두', '향기', '찌꺼', '머신', '포트', '믹스', '우유', '쿠폰', '선물', '음료', '중독', '한잔', '타임'],
-      '영화': ['감독', '배우', '음악', '관람', '예매', '티켓', '추천', '리뷰', '평점', '개봉', '상영', '제작', '촬영', '대본', '포스', '축제', '산업', '감상', '평론'],
+      '요리': ['대회', '수업', '학원', '교실', '비법', '재료', '도구', '시간', '실력', '연구', '전문', '방송', '책자', '과정'],
+      '커피': ['전문', '원두', '향기', '머신', '포트', '믹스', '우유', '쿠폰', '선물', '음료', '중독', '한잔', '타임'],
+      '영화': ['감독', '배우', '음악', '관람', '예매', '티켓', '추천', '리뷰', '평점', '개봉', '상영', '제작', '촬영', '대본', '축제', '산업', '감상', '평론'],
       '음악': ['방송', '감상', '축제', '공연', '학원', '수업', '교육', '이론', '치료', '산업', '시장', '차트', '파일', '재생', '영화', '천재', '재능', '활동'],
       '운동': ['선수', '경기', '방법', '효과', '기구', '시설', '시간', '부족', '신경', '능력', '습관', '복장', '모자', '양말', '가방', '치료', '처방'],
-      '축구': ['선수', '경기', '감독', '심판', '구장', '대회', '리그', '협회', '연맹', '교실', '클럽', '유니', '전술', '전략', '중계', '해설', '사랑'],
-      '야구': ['선수', '경기', '감독', '심판', '구장', '대회', '리그', '협회', '연맹', '교실', '클럽', '유니', '모자', '글러', '방망', '중계', '해설', '규칙'],
-      '게임': ['회사', '개발', '엔진', '캐릭', '서버', '채널', '유저', '중독', '산업', '시장', '대회', '리그', '방송', '영상', '공략', '규칙', '방법', '아이'],
-      '공부': ['방법', '비법', '시간', '습관', '계획', '환경', '장소', '모임', '방해', '스트', '부담', '능력', '실력', '의욕', '집중', '자료'],
-      '시험': ['기간', '공부', '문제', '범위', '성적', '결과', '발표', '합격', '불합', '감독', '시간', '장소', '접수', '응시', '준비', '대비', '스트', '부담', '운전'],
+      '축구': ['선수', '경기', '감독', '심판', '구장', '대회', '리그', '협회', '연맹', '교실', '클럽', '전술', '전략', '중계', '해설', '사랑'],
+      '야구': ['선수', '경기', '감독', '심판', '구장', '대회', '리그', '협회', '연맹', '교실', '클럽', '모자', '중계', '해설', '규칙'],
+      '게임': ['회사', '개발', '엔진', '서버', '채널', '유저', '중독', '산업', '시장', '대회', '리그', '방송', '영상', '공략', '규칙', '방법'],
+      '공부': ['방법', '비법', '시간', '습관', '계획', '환경', '장소', '모임', '방해', '부담', '능력', '실력', '의욕', '집중', '자료'],
+      '시험': ['기간', '공부', '문제', '범위', '성적', '결과', '발표', '합격', '감독', '시간', '장소', '접수', '응시', '준비', '대비', '부담', '운전'],
       '면접': ['시험', '질문', '답변', '준비', '복장', '태도', '결과', '합격', '탈락', '일정', '장소', '위원', '심사', '평가', '기회', '경험'],
-      '취업': ['준비', '성공', '실패', '활동', '정보', '박람', '지원', '추천', '알선', '규칙', '시장', '난관', '비자', '교육', '훈련', '연계', '기회'],
-      '창업': ['준비', '자금', '비용', '지원', '교육', '정보', '아이', '성공', '실패', '박람', '센터', '동아', '계획', '전략', '정신', '멤버'],
+      '취업': ['준비', '성공', '실패', '활동', '정보', '지원', '추천', '알선', '규칙', '시장', '난관', '비자', '교육', '훈련', '연계', '기회'],
+      '창업': ['준비', '자금', '비용', '지원', '교육', '정보', '성공', '실패', '센터', '계획', '전략', '정신', '멤버'],
       '투자': ['자금', '금액', '수익', '손실', '위험', '전략', '정보', '종목', '상품', '회사', '기관', '신탁', '유치', '심사', '결정', '기회', '가치', '효과'],
       '저축': ['습관', '금액', '목표', '상품', '은행', '계좌', '비율', '방법', '계획', '의지', '효과', '보험'],
       '신용': ['카드', '등급', '점수', '평가', '조회', '대출', '거래', '불량', '회복', '정보', '보증', '사회', '관계', '위기', '금고', '협동'],
-      '계약': ['기간', '조건', '내용', '체결', '연장', '갱신', '해지', '파기', '위반', '금액', '서류', '서명', '당사', '관계', '직군', '결혼'],
-      '약속': ['시간', '장소', '날짜', '취소', '변경', '이행', '위반', '파기', '어음', '지키', '상대'],
+      '계약': ['기간', '조건', '내용', '체결', '연장', '갱신', '해지', '파기', '위반', '금액', '서류', '서명', '관계', '직군', '결혼'],
+      '약속': ['시간', '장소', '날짜', '취소', '변경', '이행', '위반', '파기', '어음', '상대'],
       '기억': ['장치', '능력', '상실', '회복', '조작', '왜곡', '저장', '공간', '속도', '용량', '카드', '소자', '세포'],
-      '생각': ['정리', '변화', '차이', '전환', '공유', '교환', '표현', '전달', '방식', '습관', '구조', '회로', '주머'],
+      '생각': ['정리', '변화', '차이', '전환', '공유', '교환', '표현', '전달', '방식', '습관', '구조', '회로'],
       '마음': ['가짐', '준비', '상태', '변화', '치유', '안정', '평화', '여유', '고생', '고향', '속내', '전달', '표현', '선물'],
       '감정': ['표현', '조절', '기복', '변화', '상태', '이입', '소모', '노동', '싸움', '대립', '교류', '공유', '상처', '치유', '폭발', '억제'],
       '성격': ['차이', '유형', '검사', '진단', '형성', '변화', '장애', '파탄', '특징', '장점', '단점', '개조'],
@@ -236,7 +236,6 @@
       '유비': ['무환'],
       '이심': ['전심'],
       '작심': ['삼일'],
-      '전화': ['위복', '번호', '통화', '상담', '연결', '면접', '주문', '예약', '사기', '요금'],
       '진퇴': ['양난'],
       '청출': ['어람'],
       '칠전': ['팔기'],
@@ -250,33 +249,134 @@
       '대기': ['만성', '오염', '상태', '시간', '순번', '인원', '명단', '장소', '전력', '발령'],
       '최선': ['방안', '선택', '노력', '방법', '결과', '대책'],
       '최고': ['기록', '속도', '수준', '등급', '가격', '품질', '인기', '실력', '성적', '기온', '권력', '경영', '가치', '선물'],
-      '최소': ['비용', '시간', '인원', '금액', '단위', '기준', '조건', '한도', '한의', '공배'],
+      '최소': ['비용', '시간', '인원', '금액', '단위', '기준', '조건', '한도'],
       '최대': ['규모', '속도', '출력', '용량', '크기', '인원', '금액', '효과', '관심', '위기', '공약', '할인', '혜택'],
       '무한': ['반복', '도전', '경쟁', '가능', '공간', '시간', '동력', '리필', '사랑', '신뢰', '자유', '확장', '증식'],
       '실시': ['간격', '기간', '계획', '여부', '방법', '결과', '기관', '대상'],
-      '초보': ['운전', '단계', '과정', '수준', '자용', '입문', '강좌', '교실'],
+      '초보': ['운전', '단계', '과정', '수준', '입문', '강좌', '교실'],
       '전문': ['분야', '지식', '기술', '인력', '기관', '업체', '병원', '대학', '과정', '교육', '위원', '경영', '상담', '매장', '서적'],
       '기본': ['원칙', '개념', '지식', '자세', '실력', '요금', '구조', '단위', '정보', '사항', '조건', '권리', '생활', '소득', '급여', '옵션'],
       '특별': ['관리', '할인', '혜택', '행사', '공연', '방송', '기획', '선물', '메뉴', '대우', '채용', '전형', '검사', '수사', '구역', '자치', '회계'],
       '개인': ['정보', '생활', '취향', '능력', '성향', '사정', '공간', '시간', '목표', '기록', '사업', '회생', '파산', '소유', '주의', '방송', '지도', '면담'],
-      '단체': ['생활', '활동', '행동', '여행', '사진', '주문', '할인', '예약', '관람', '경기', '종목', '협약', '교섭', '급식', '보험', '티셔'],
+      '단체': ['생활', '활동', '행동', '여행', '사진', '주문', '할인', '예약', '관람', '경기', '종목', '협약', '교섭', '급식', '보험'],
       '실내': ['활동', '운동', '온도', '습도', '공기', '환경', '공간', '장식', '조명', '수영', '골프', '낚시', '체육', '흡연', '식물', '정원'],
-      '야외': ['활동', '운동', '공연', '무대', '촬영', '결혼', '수영', '캠핑', '바비', '행사', '축제', '전시', '수업', '훈련'],
+      '야외': ['활동', '운동', '공연', '무대', '촬영', '결혼', '수영', '캠핑', '행사', '축제', '전시', '수업', '훈련'],
       '응급': ['상황', '처치', '환자', '치료', '수술', '구조', '대처', '조치', '의료', '센터', '병동', '차량', '호출', '키트'],
       '소방': ['대원', '본부', '차량', '시설', '장비', '점검', '훈련', '안전', '교육', '도로', '호스', '펌프', '헬기', '청장'],
-      '경찰': ['공무', '서장', '청장', '병원', '대학', '학교', '조직', '인력', '장비', '차량', '수사', '조사', '출동', '신고', '특공'],
+      '경찰': ['서장', '청장', '병원', '대학', '학교', '조직', '인력', '장비', '차량', '수사', '조사', '출동', '신고'],
     };
 
     const PREFIX_LIST = Object.keys(WORD_BANK);
+    const VERIFY_CACHE = new Map();
+
+    // 한글 완성형 2글자 정제 및 검증
+    function sanitizeTwoSyllables(raw) {
+      return String(raw || '').replace(/\s+/g, '').trim();
+    }
+
+    function isValidTwoHangul(str) {
+      return /^[가-힣]{2}$/.test(str);
+    }
+
+    async function fetchJsonTimeout(url, timeoutMs = 3600) {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) {
+        clearTimeout(tid);
+        return null;
+      }
+    }
+
+    // 2차 검증: 한국어 위키낱말사전(Wiktionary) + 한국어 위키백과(Wikipedia) 동시 실시간 조회
+    async function verifyKoreanWordOnline(fullWord) {
+      const clean = String(fullWord || '').trim();
+      if (!/^[가-힣]{4}$/.test(clean)) return { valid: false, source: '', definition: '' };
+      if (VERIFY_CACHE.has(clean)) return VERIFY_CACHE.get(clean);
+
+      const wiktUrl = `https://ko.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(clean)}&prop=extracts&explaintext=1&exchars=180&redirects=1&format=json&origin=*`;
+      const wikiUrl = `https://ko.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(clean)}&prop=extracts&exintro=1&explaintext=1&exchars=160&redirects=1&format=json&origin=*`;
+
+      const [wiktData, wikiData] = await Promise.all([
+        fetchJsonTimeout(wiktUrl, 3600),
+        fetchJsonTimeout(wikiUrl, 3600),
+      ]);
+
+      // 1) 위키낱말사전 우선 확인
+      if (wiktData?.query?.pages) {
+        const pages = Object.values(wiktData.query.pages);
+        const found = pages.find((p) => p && !p.missing && Number(p.pageid) > 0);
+        if (found) {
+          const snippet = String(found.extract || '')
+            .replace(/==+[^=]+==+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 72);
+          const result = {
+            valid: true,
+            source: '위키낱말사전',
+            definition: snippet || '한국어 위키낱말사전 등재 단어',
+          };
+          VERIFY_CACHE.set(clean, result);
+          return result;
+        }
+      }
+
+      // 2) 위키백과 확인 (고유명사·복합명사·사자성어 보강)
+      if (wikiData?.query?.pages) {
+        const pages = Object.values(wikiData.query.pages);
+        const found = pages.find((p) => p && !p.missing && Number(p.pageid) > 0);
+        if (found) {
+          const snippet = String(found.extract || '').replace(/\s+/g, ' ').trim().slice(0, 72);
+          const result = {
+            valid: true,
+            source: '한국어 위키백과',
+            definition: snippet || '한국어 위키백과 등재 표제어',
+          };
+          VERIFY_CACHE.set(clean, result);
+          return result;
+        }
+      }
+
+      const failRes = { valid: false, source: '사전 미등재', definition: '' };
+      VERIFY_CACHE.set(clean, failRes);
+      return failRes;
+    }
+
+    // 3단 통합 검증 (1차 내장 명사사전 → 2차 온라인 사전)
+    async function verifyWordFull(prefix, rawSuffix) {
+      const suffix = sanitizeTwoSyllables(rawSuffix);
+      if (!suffix) {
+        return { suffix: '', fullWord: '', valid: false, source: '미제출', definition: '', reason: '시간 초과 / 미제출' };
+      }
+      if (!isValidTwoHangul(suffix)) {
+        return { suffix, fullWord: `${prefix}${suffix}`, valid: false, source: '형식 오류', definition: '', reason: '한글 2글자만 인정!' };
+      }
+      const fullWord = `${prefix}${suffix}`;
+      const localList = WORD_BANK[prefix] || [];
+      if (localList.includes(suffix)) {
+        return { suffix, fullWord, valid: true, source: '기본 명사 사전', definition: '실제 4글자 명사 확인!', reason: '' };
+      }
+
+      const online = await verifyKoreanWordOnline(fullWord);
+      if (online.valid) {
+        return { suffix, fullWord, valid: true, source: online.source, definition: online.definition, reason: '' };
+      }
+      return { suffix, fullWord, valid: false, source: '사전 없음', definition: '', reason: '사전에 없는 단어!' };
+    }
 
     // =========================================================================
-    // 3. Constants, Local Storage & Global State
+    // 3. Constants & Global State (라이프 2개 · 동시 탈락자 경기 종료 후 자동 재대결)
     // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const LS_PLAYER_SESSION = 'party2026_player_session';
     const LS_CUSTOM_PHONE_ID = 'party2026_custom_phone_identity_v1';
     const PLAYER_COLORS = ['#00f0ff', '#ff2e93', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e', '#84cc16', '#f59e0b'];
-    const INITIAL_LIVES = 2; // 라이프 2개 (❤️❤️)
+    const INITIAL_LIVES = 2;
 
     function safeLSGet(key, fallback = '') {
       try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
@@ -344,19 +444,6 @@
       if (pid || pname) savePhoneIdentityLocal();
     }
 
-    function isHangulTwoChars(s) {
-      return /^[가-힣]{2}$/.test(String(s || '').trim());
-    }
-
-    function renderLivesHearts(lives) {
-      const n = Math.max(0, Math.min(INITIAL_LIVES, Number(lives || 0)));
-      let out = '';
-      for (let i = 0; i < INITIAL_LIVES; i++) {
-        out += i < n ? '❤️' : '🖤';
-      }
-      return out;
-    }
-
     const state = {
       mode: 'host', // 'host' | 'phone'
       fromSource: '',
@@ -364,30 +451,25 @@
       sessionCode: '',
       isFullscreen: false,
 
-      // Host Options
       timeLimitSec: 10, // 7 | 10 | 15
       botAutoPlay: false,
 
-      // Room Players Pool
       roomPlayersPool: [],
-
-      // Players (라이프 2개 시작!)
       players: [
-        { id: 'p1', name: '민수', color: PLAYER_COLORS[0], avatar: '', lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '', fullWord: '', verifyValid: null, verifySource: '', verifyDetail: '', lostLifeThisRound: false, roundStartLives: INITIAL_LIVES },
-        { id: 'p2', name: '지수', color: PLAYER_COLORS[1], avatar: '', lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '', fullWord: '', verifyValid: null, verifySource: '', verifyDetail: '', lostLifeThisRound: false, roundStartLives: INITIAL_LIVES },
-        { id: 'p3', name: '채영', color: PLAYER_COLORS[2], avatar: '', lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '', fullWord: '', verifyValid: null, verifySource: '', verifyDetail: '', lostLifeThisRound: false, roundStartLives: INITIAL_LIVES },
+        { id: 'p1', name: '민수', color: PLAYER_COLORS[0], avatar: '', lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '' },
+        { id: 'p2', name: '지수', color: PLAYER_COLORS[1], avatar: '', lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '' },
+        { id: 'p3', name: '채영', color: PLAYER_COLORS[2], avatar: '', lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '' },
       ],
 
-      // Stage & Tiebreak Queue (본 경기 종료 후 동시 탈락자 자동 재대결!)
-      stageMode: 'main', // 'main' | 'tiebreak'
+      // 진행 스테이지: 'main' (본 경기) | 'tiebreak' (동시 탈락자 재대결)
+      stageMode: 'main',
+      stageLabel: '본 경기 · 4글자 명사 서바이벌',
       activePlayerIds: [],
-      stageStartRank: 1,
-      stageLabel: '본 경기 · 라이프 2개 서바이벌',
-      stageElimWaves: [], // [{ ids: [...] }] 현재 무대 내 라운드별 탈락자 물결
-      tieQueue: [],       // [{ startRank, ids, label }] 동시 탈락 재대결 대기열
-      finalRankings: [],
+      currentRangeStart: 1,
+      currentRangeEnd: 3,
+      tieQueue: [], // [{ startRank, endRank, ids, label }]
 
-      // Round State: 'lobby' | 'input' | 'verifying' | 'round_result' | 'game_over'
+      // Phase: 'lobby' | 'input' | 'verifying' | 'round_result' | 'game_over'
       phase: 'lobby',
       roundNumber: 0,
       roundId: '',
@@ -395,8 +477,14 @@
       usedPrefixes: [],
       inputEndAt: 0,
       inputRemainingMs: 10000,
-      roundSummary: '',
       lastTickSec: -1,
+
+      // 라운드 판정 & 방장 재심 스냅샷
+      roundResults: {}, // playerId -> { suffix, fullWord, valid, source, definition, reason, lostLife, nowEliminated, hostOverridden }
+      roundPreSnapshot: null,
+      stageFinishedAfterRound: false,
+      lastRoundSummary: '',
+      finalRankings: [],
 
       // Timers & Subscriptions
       connectedPhones: {},
@@ -455,9 +543,9 @@
     const sfx = {
       pop: () => playTone(560, 0.08, 'triangle', 0.11),
       tick: () => playTone(880, 0.05, 'triangle', 0.09),
-      submit: () => { playTone(520, 0.06, 'triangle', 0.1, 0); playTone(760, 0.09, 'triangle', 0.11, 0.05); },
+      submit: () => { playTone(520, 0.06, 'triangle', 0.1, 0); playTone(740, 0.08, 'triangle', 0.11, 0.04); },
       pass: () => { playTone(523, 0.09, 'triangle', 0.13, 0); playTone(659, 0.09, 'triangle', 0.13, 0.07); playTone(784, 0.18, 'triangle', 0.15, 0.14); },
-      wrong: () => { playTone(260, 0.16, 'sawtooth', 0.13, 0); playTone(180, 0.3, 'square', 0.14, 0.12); },
+      fail: () => { playTone(250, 0.16, 'sawtooth', 0.14, 0); playTone(175, 0.3, 'square', 0.15, 0.12); },
       fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08)); },
     };
 
@@ -469,7 +557,7 @@
       if (!canvas) return;
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      const colors = ['#00f0ff', '#10b981', '#ffd166', '#ff2e93', '#a855f7', '#ffffff'];
+      const colors = ['#00f0ff', '#ffd166', '#ff2e93', '#10b981', '#a855f7', '#ffffff'];
       for (let i = 0; i < count; i++) {
         confettiPieces.push({
           x: Math.random() * canvas.width,
@@ -509,7 +597,7 @@
     }
 
     // =========================================================================
-    // 5. Common Helpers (XSS Escape, Toast, Safe Clipboard Copy, Modals)
+    // 5. General Helpers
     // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
@@ -561,8 +649,7 @@
         ta.remove();
         if (ok) showToast(customMsg, 'success');
         else showToast('복사에 실패했습니다.', 'error');
-      } catch (err) {
-        console.warn('복사 오류:', err);
+      } catch (_) {
         showToast('복사에 실패했습니다.', 'error');
       }
     }
@@ -585,16 +672,23 @@
       );
     }
 
-    function getActiveStagePlayers() {
+    function renderLivesHearts(lives) {
+      const n = Math.max(0, Math.min(INITIAL_LIVES, Number(lives || 0)));
+      let out = '';
+      for (let i = 0; i < INITIAL_LIVES; i++) out += i < n ? '❤️' : '🖤';
+      return out;
+    }
+
+    function getStageParticipants() {
       if (!state.activePlayerIds.length) return state.players;
       return state.players.filter((p) => state.activePlayerIds.includes(p.id));
     }
 
     function getAliveInStage() {
-      return getActiveStagePlayers().filter((p) => !p.eliminated);
+      return getStageParticipants().filter((p) => !p.eliminated);
     }
 
-    function clearTimers() {
+    function clearAllTimers() {
       if (state.timerRafId) { cancelAnimationFrame(state.timerRafId); state.timerRafId = null; }
       if (state.botTimers.length > 0) {
         state.botTimers.forEach((tid) => clearTimeout(tid));
@@ -602,108 +696,9 @@
       }
     }
 
-    // =========================================================================
-    // 6. 3-Stage Real Korean Word Verification Engine
-    //    1) 내장 4글자 명사/사자성어 사전 즉시 확인
-    //    2) 한국어 위키낱말사전(ko.wiktionary.org) 실시간 조회
-    //    3) 한국어 위키백과(ko.wikipedia.org) 실시간 조회 (명사·고유명사·복합명사)
-    // =========================================================================
-    const verifyCache = new Map();
-
-    async function fetchJsonTimeout(url, timeoutMs = 3500) {
-      const ctrl = new AbortController();
-      const tid = setTimeout(() => ctrl.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(tid);
-        if (!res.ok) return null;
-        return await res.json();
-      } catch (_) {
-        clearTimeout(tid);
-        return null;
-      }
-    }
-
-    async function checkKoreanWiktionary(word) {
-      try {
-        const url = `https://ko.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(word)}&redirects=1&prop=extracts&exintro=1&explaintext=1&format=json&origin=*`;
-        const data = await fetchJsonTimeout(url, 3200);
-        const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
-        for (const p of pages) {
-          if (p && !('missing' in p) && Number(p.pageid) > 0) {
-            const raw = String(p.extract || '').replace(/\s+/g, ' ').trim();
-            // 한국어 표제어 여부 간단 확인 (외국어 단독 항목 제외)
-            if (!raw || /한국어|명사|어원|한자|사자성어|관용/.test(raw) || raw.length >= 10) {
-              return { valid: true, source: '위키낱말사전', detail: raw.slice(0, 62) || '한국어 위키낱말사전 등재 단어' };
-            }
-          }
-        }
-      } catch (_) {}
-      return null;
-    }
-
-    async function checkKoreanWikipedia(word) {
-      try {
-        const url = `https://ko.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(word)}&redirects=1&prop=extracts&exintro=1&explaintext=1&exsentences=1&format=json&origin=*`;
-        const data = await fetchJsonTimeout(url, 3200);
-        const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
-        for (const p of pages) {
-          if (p && !('missing' in p) && Number(p.pageid) > 0) {
-            const raw = String(p.extract || '').replace(/\s+/g, ' ').trim();
-            // 동음이의·문서 존재 확인
-            return { valid: true, source: '한국어 위키백과', detail: raw.slice(0, 62) || '한국어 위키백과 등재 표제어' };
-          }
-        }
-      } catch (_) {}
-      return null;
-    }
-
-    async function verifyFourCharWord(prefix, suffix) {
-      const cleanSuf = String(suffix || '').trim();
-      if (!cleanSuf) {
-        return { valid: false, source: '미제출', detail: '제한시간 내 입력하지 못했습니다' };
-      }
-      if (!isHangulTwoChars(cleanSuf)) {
-        return { valid: false, source: '형식 오류', detail: '완성된 한글 정확히 2글자만 인정됩니다' };
-      }
-
-      const fullWord = `${prefix}${cleanSuf}`;
-      if (verifyCache.has(fullWord)) return verifyCache.get(fullWord);
-
-      // 1차: 내장 사전 즉시 확인
-      const bankList = WORD_BANK[prefix] || [];
-      if (bankList.includes(cleanSuf)) {
-        const res = { valid: true, source: '내장 명사사전', detail: `실제 4글자 단어 [${fullWord}] 확인!` };
-        verifyCache.set(fullWord, res);
-        return res;
-      }
-
-      // 2차: 위키낱말사전 + 위키백과 병렬 실시간 검증
-      const [wikt, wiki] = await Promise.all([
-        checkKoreanWiktionary(fullWord),
-        checkKoreanWikipedia(fullWord),
-      ]);
-
-      if (wikt?.valid) {
-        verifyCache.set(fullWord, wikt);
-        return wikt;
-      }
-      if (wiki?.valid) {
-        verifyCache.set(fullWord, wiki);
-        return wiki;
-      }
-
-      const failRes = { valid: false, source: '사전 미등재', detail: '사전·위키에서 찾을 수 없는 단어 (방장 재심 가능)' };
-      verifyCache.set(fullWord, failRes);
-      return failRes;
-    }
-
-    // =========================================================================
-    // 7. Core Survival Game Logic (라이프 2개 · 동시 탈락자 자동 재대결!)
-    // =========================================================================
-    function pickNextPrefix() {
+    function pickRandomPrefix() {
       let pool = PREFIX_LIST.filter((k) => !state.usedPrefixes.includes(k));
-      if (pool.length === 0) {
+      if (!pool.length) {
         state.usedPrefixes = [];
         pool = [...PREFIX_LIST];
       }
@@ -712,57 +707,59 @@
       return chosen;
     }
 
+    // =========================================================================
+    // 6. Core Word Survival Logic (2 Lives · 3-Tier Verify · Simultaneous Tie Rematch)
+    // =========================================================================
     function scheduleBotSubmissions(roundId, prefix) {
       if (!state.botAutoPlay) return;
-      const bots = getAliveInStage().slice(1);
-      const validPool = WORD_BANK[prefix] || ['생활', '관리'];
-      const fakePool = ['뷁쉙', '카라', '퐁당', '무야', '호호', '아무'];
+      const alive = getAliveInStage();
+      const bots = alive.slice(1);
+      const validChoices = WORD_BANK[prefix] || ['생활', '관리'];
+      const fakeChoices = ['뭉치', '뿅뿅', '꿀꺽', '우와', '치킨', '나비'];
 
       bots.forEach((bot) => {
-        const maxDelay = Math.max(1200, state.timeLimitSec * 1000 - 1500);
-        const delay = Math.round(900 + Math.random() * (maxDelay - 900));
+        const delay = Math.round(1100 + Math.random() * Math.min(4800, state.timeLimitSec * 520));
         const tid = setTimeout(() => {
           if (state.phase !== 'input' || state.roundId !== roundId || bot.eliminated || bot.submittedSuffix) return;
-          const makeCorrect = Math.random() < 0.72;
-          const suf = makeCorrect
-            ? validPool[Math.floor(Math.random() * validPool.length)]
-            : fakePool[Math.floor(Math.random() * fakePool.length)];
-          applyPlayerSuffix(bot.id, suf, roundId);
+          const willFail = Math.random() < 0.28;
+          const suffix = willFail
+            ? fakeChoices[Math.floor(Math.random() * fakeChoices.length)]
+            : validChoices[Math.floor(Math.random() * validChoices.length)];
+          applyPlayerSuffixInput(bot.id, suffix, roundId);
         }, delay);
         state.botTimers.push(tid);
       });
     }
 
-    async function startNextWordRound() {
+    async function startNewWordRound() {
       const alive = getAliveInStage();
       if (alive.length <= 1) {
-        await advanceStageOrFinish();
+        await proceedAfterRoundResult();
         return;
       }
 
-      clearTimers();
+      clearAllTimers();
       state.roundNumber += 1;
-      state.currentPrefix = pickNextPrefix();
-      state.roundId = `word_${state.stageMode}_${state.roundNumber}_${Date.now()}`;
+      state.currentPrefix = pickRandomPrefix();
+      state.roundId = `w10_${state.stageMode}_${state.roundNumber}_${Date.now()}`;
       state.phase = 'input';
-      state.roundSummary = '';
+      state.roundResults = {};
+      state.roundPreSnapshot = null;
+      state.stageFinishedAfterRound = false;
+      state.lastRoundSummary = '';
       state.lastTickSec = -1;
-      state.inputRemainingMs = state.timeLimitSec * 1000;
-      state.inputEndAt = Date.now() + state.inputRemainingMs;
 
-      alive.forEach((p) => {
+      state.players.forEach((p) => {
         p.submittedSuffix = '';
-        p.fullWord = '';
-        p.verifyValid = null;
-        p.verifySource = '';
-        p.verifyDetail = '';
-        p.lostLifeThisRound = false;
-        p.roundStartLives = p.lives;
       });
+
+      const totalMs = state.timeLimitSec * 1000;
+      state.inputEndAt = Date.now() + totalMs;
+      state.inputRemainingMs = totalMs;
 
       sfx.pop();
       renderFull();
-      await resetRemoteSubmissions();
+      await resetRemotePicksForRound();
       await syncSessionToFirestore();
       scheduleBotSubmissions(state.roundId, state.currentPrefix);
 
@@ -775,14 +772,14 @@
         state.inputRemainingMs = rem;
         const secCeil = Math.ceil(rem / 1000);
 
-        const txtEl = document.getElementById('word-timer-txt');
-        const barEl = document.getElementById('word-timer-bar');
+        const txtEl = document.getElementById('w10-timer-txt');
+        const barEl = document.getElementById('w10-timer-bar');
         if (txtEl) {
           txtEl.textContent = `${(rem / 1000).toFixed(1)}초`;
           txtEl.className = `text-3xl sm:text-5xl font-black tabular-nums ${rem <= 3000 ? 'text-sideA animate-pulse' : 'text-gold'}`;
         }
         if (barEl) {
-          const pct = Math.max(0, Math.min(100, (rem / Math.max(1, state.timeLimitSec * 1000)) * 100));
+          const pct = Math.max(0, Math.min(100, (rem / totalMs) * 100));
           barEl.style.width = `${pct.toFixed(1)}%`;
         }
 
@@ -793,7 +790,7 @@
 
         if (rem <= 0) {
           state.timerRafId = null;
-          verifyAndScoreCurrentRound();
+          evaluateCurrentRound();
           return;
         }
         state.timerRafId = requestAnimationFrame(tick);
@@ -801,167 +798,189 @@
       state.timerRafId = requestAnimationFrame(tick);
     }
 
-    function applyPlayerSuffix(playerId, rawSuffix, roundId) {
+    function applyPlayerSuffixInput(playerId, rawSuffix, roundId) {
       if (state.phase !== 'input') return;
       if (roundId && state.roundId && roundId !== state.roundId) return;
       const p = state.players.find((x) => x.id === playerId);
       if (!p || p.eliminated || !state.activePlayerIds.includes(p.id)) return;
 
-      const clean = String(rawSuffix || '').replace(/\s+/g, '').slice(0, 2);
+      const clean = sanitizeTwoSyllables(rawSuffix);
       if (!clean) return;
       if (p.submittedSuffix === clean) return;
 
       p.submittedSuffix = clean;
-      p.fullWord = `${state.currentPrefix}${clean}`;
       sfx.submit();
       renderFull();
 
       const alive = getAliveInStage();
       if (alive.length > 0 && alive.every((pl) => !!pl.submittedSuffix)) {
-        showToast('✅ 생존자 전원 입력 완료! 잠시 후 자동 사전 검증을 시작합니다!', 'success');
+        showToast('✅ 전원 뒷 2글자 제출 완료! 바로 사전을 검증합니다!', 'success');
         setTimeout(() => {
-          if (state.phase === 'input' && state.roundId === roundId) {
-            verifyAndScoreCurrentRound();
-          }
+          if (state.phase === 'input' && state.roundId === roundId) evaluateCurrentRound();
         }, 450);
       }
     }
 
-    function recomputeRoundLivesFromVerification() {
-      const alive = getAliveInStage();
-      let passCnt = 0;
-      let failCnt = 0;
-      const newlyOutNames = [];
+    function captureRoundPreSnapshot() {
+      return {
+        currentRangeStart: state.currentRangeStart,
+        currentRangeEnd: state.currentRangeEnd,
+        tieQueue: state.tieQueue.map((g) => ({ ...g, ids: [...g.ids] })),
+        players: state.players.map((p) => ({
+          id: p.id,
+          lives: p.lives,
+          eliminated: p.eliminated,
+          finalRank: p.finalRank,
+        })),
+      };
+    }
 
-      alive.forEach((p) => {
-        const baseLives = Number(p.roundStartLives ?? INITIAL_LIVES);
-        if (p.verifyValid) {
-          p.lives = baseLives;
-          p.lostLifeThisRound = false;
-          passCnt += 1;
-        } else {
-          p.lives = Math.max(0, baseLives - 1);
-          p.lostLifeThisRound = true;
-          failCnt += 1;
-          if (p.lives <= 0) newlyOutNames.push(p.name);
+    // 스냅샷 기준으로 roundResults를 적용해 라이프·탈락·동시탈락 재대결 대기열을 결정론적으로 계산!
+    // (방장 1클릭 재심 시에도 오차 없이 100% 정확히 재계산됩니다.)
+    function recomputePenaltiesFromResults() {
+      const snap = state.roundPreSnapshot;
+      if (!snap) return;
+
+      state.currentRangeStart = snap.currentRangeStart;
+      state.currentRangeEnd = snap.currentRangeEnd;
+      state.tieQueue = snap.tieQueue.map((g) => ({ ...g, ids: [...g.ids] }));
+      snap.players.forEach((sp) => {
+        const target = state.players.find((p) => p.id === sp.id);
+        if (target) {
+          target.lives = sp.lives;
+          target.eliminated = sp.eliminated;
+          target.finalRank = sp.finalRank;
         }
       });
 
-      const outMsg = newlyOutNames.length > 0
-        ? ` · 💀 탈락 확정: ${newlyOutNames.join(', ')}${newlyOutNames.length >= 2 ? ' (동시 탈락!)' : ''}`
-        : '';
-      state.roundSummary = `✅ 생존 ${passCnt}명 · ❌ 라이프 차감 ${failCnt}명${outMsg}`;
+      const activeAlive = getAliveInStage();
+      const newlyEliminated = [];
+      let lostCount = 0;
+
+      activeAlive.forEach((p) => {
+        const r = state.roundResults[p.id];
+        if (!r) return;
+        if (!r.valid) {
+          lostCount += 1;
+          r.lostLife = true;
+          p.lives = Math.max(0, p.lives - 1);
+          if (p.lives <= 0) {
+            p.eliminated = true;
+            r.nowEliminated = true;
+            newlyEliminated.push(p);
+          } else {
+            r.nowEliminated = false;
+          }
+        } else {
+          r.lostLife = false;
+          r.nowEliminated = false;
+        }
+      });
+
+      const remainingAlive = getAliveInStage();
+      let elimMsg = '';
+
+      if (newlyEliminated.length === 1) {
+        const elimP = newlyEliminated[0];
+        elimP.finalRank = state.currentRangeEnd;
+        elimMsg = `💀 ${elimP.name}님 탈락 (${elimP.finalRank}위 확정)!`;
+        state.currentRangeEnd -= 1;
+      } else if (newlyEliminated.length >= 2) {
+        const endR = state.currentRangeEnd;
+        const startR = endR - newlyEliminated.length + 1;
+        const tieLabel = `공동 ${startR}~${endR}위 동시 탈락 재대결 (${newlyEliminated.map((x) => x.name).join(' vs ')})`;
+        state.tieQueue.push({
+          startRank: startR,
+          endRank: endR,
+          ids: newlyEliminated.map((x) => x.id),
+          label: tieLabel,
+        });
+        elimMsg = `⚡ 동시 탈락 (${newlyEliminated.map((x) => x.name).join(' · ')}) → 경기 종료 후 ${startR}~${endR}위 재대결 예약!`;
+        state.currentRangeEnd -= newlyEliminated.length;
+      }
+
+      if (remainingAlive.length === 1) {
+        remainingAlive[0].finalRank = state.currentRangeStart;
+        state.stageFinishedAfterRound = true;
+        const winText = `🏆 ${remainingAlive[0].name}님 ${state.currentRangeStart}위 확정!`;
+        state.lastRoundSummary = elimMsg ? `${winText} · ${elimMsg}` : winText;
+      } else if (remainingAlive.length === 0) {
+        state.stageFinishedAfterRound = true;
+        state.lastRoundSummary = elimMsg || '⚡ 전원 동시 탈락! 재대결을 진행합니다!';
+      } else {
+        state.stageFinishedAfterRound = false;
+        if (elimMsg) {
+          state.lastRoundSummary = elimMsg;
+        } else if (lostCount > 0) {
+          state.lastRoundSummary = `💔 ${lostCount}명 오답 (라이프 -1)! 생존 ${remainingAlive.length}명 계속 진행!`;
+        } else {
+          state.lastRoundSummary = `✅ 생존자 전원 실제 단어 완성!! (라이프 전원 유지)`;
+        }
+      }
     }
 
-    async function verifyAndScoreCurrentRound() {
+    async function evaluateCurrentRound() {
       if (state.phase !== 'input') return;
-      clearTimers();
-      state.phase = 'verifying';
+      clearAllTimers();
       state.inputRemainingMs = 0;
+      state.phase = 'verifying';
+      state.roundPreSnapshot = captureRoundPreSnapshot();
       renderFull();
       await syncSessionToFirestore();
 
       const alive = getAliveInStage();
-      const prefix = state.currentPrefix;
+      const verifiedEntries = await Promise.all(
+        alive.map(async (p) => {
+          const res = await verifyWordFull(state.currentPrefix, p.submittedSuffix);
+          return [p.id, { ...res, lostLife: false, nowEliminated: false, hostOverridden: false }];
+        })
+      );
 
-      await Promise.all(alive.map(async (p) => {
-        const res = await verifyFourCharWord(prefix, p.submittedSuffix);
-        p.fullWord = p.submittedSuffix ? `${prefix}${p.submittedSuffix}` : '';
-        p.verifyValid = !!res.valid;
-        p.verifySource = res.source || '';
-        p.verifyDetail = res.detail || '';
-      }));
-
-      recomputeRoundLivesFromVerification();
+      state.roundResults = Object.fromEntries(verifiedEntries);
+      recomputePenaltiesFromResults();
       state.phase = 'round_result';
 
-      const anyFailed = alive.some((p) => !p.verifyValid);
-      if (anyFailed) sfx.wrong();
+      const anyLost = Object.values(state.roundResults).some((r) => !r.valid);
+      if (anyLost) sfx.fail();
       else sfx.pass();
 
       renderFull();
       await syncSessionToFirestore();
     }
 
-    // 방장 1클릭 재심: 신조어/복합명사 현장 인정 또는 오답 변경 시 라이프 즉시 재계산!
-    async function toggleHostOverride(playerId) {
-      if (state.phase !== 'round_result') return;
-      const p = state.players.find((x) => x.id === playerId);
-      if (!p || p.eliminated) return;
-
-      p.verifyValid = !p.verifyValid;
-      p.verifySource = p.verifyValid ? '👑 방장 인정' : '👑 방장 오답 처리';
-      p.verifyDetail = p.verifyValid ? '방장 재심으로 실제 단어로 인정되었습니다!' : '방장 재심으로 오답 처리되었습니다!';
-      recomputeRoundLivesFromVerification();
+    async function toggleHostJudgeOverride(playerId) {
+      if (state.phase !== 'round_result' || !state.roundResults[playerId]) return;
+      const r = state.roundResults[playerId];
+      r.valid = !r.valid;
+      r.hostOverridden = true;
+      r.source = r.valid ? '👑 방장 인정' : '👑 방장 오답 처리';
+      r.reason = r.valid ? '' : '방장 판정 오답';
+      recomputePenaltiesFromResults();
       sfx.pop();
       renderFull();
       await syncSessionToFirestore();
+      showToast(r.valid ? `✅ [${r.fullWord || '제출'}] 방장 재심으로 실제 단어 인정!` : `❌ [${r.fullWord || '제출'}] 오답 처리되었습니다.`, 'info');
     }
 
-    async function proceedAfterResult() {
-      if (state.phase !== 'round_result') return;
-
-      // 1) 이번 라운드에 라이프가 0이 된 탈락자 확정 & 동시 탈락 물결 기록
-      const aliveBefore = getAliveInStage();
-      const newlyEliminated = aliveBefore.filter((p) => p.lives <= 0);
-      if (newlyEliminated.length > 0) {
-        newlyEliminated.forEach((p) => { p.eliminated = true; });
-        state.stageElimWaves.push({ ids: newlyEliminated.map((p) => p.id) });
-      }
-
-      const stillAlive = getAliveInStage();
-      if (stillAlive.length >= 2) {
-        await startNextWordRound();
+    async function proceedAfterRoundResult() {
+      // 1) 현재 스테이지(본 경기 또는 재대결)가 아직 안 끝났으면 다음 제시어 라운드!
+      if (!state.stageFinishedAfterRound && getAliveInStage().length >= 2) {
+        await startNewWordRound();
         return;
       }
 
-      await advanceStageOrFinish();
-    }
-
-    async function advanceStageOrFinish() {
-      // 현재 무대(본 경기 또는 재대결 그룹)의 순위 확정 및 동시 탈락자 재대결 대기열 생성!
-      const stillAlive = getAliveInStage();
-      let cursorRank = state.stageStartRank || 1;
-      const newTieGroups = [];
-
-      // 최후의 생존자 1명 -> 현재 무대의 최고 순위 확정!
-      if (stillAlive.length === 1) {
-        stillAlive[0].finalRank = cursorRank;
-        cursorRank += 1;
-      }
-
-      // 늦게 탈락한 그룹부터 높은 순위 부여 (가장 먼저 탈락한 사람이 꼴찌!)
-      const wavesHighToLow = [...state.stageElimWaves].reverse();
-      for (const wave of wavesHighToLow) {
-        if (wave.ids.length === 1) {
-          const p = state.players.find((x) => x.id === wave.ids[0]);
-          if (p) p.finalRank = cursorRank;
-          cursorRank += 1;
-        } else if (wave.ids.length >= 2) {
-          const names = wave.ids
-            .map((id) => state.players.find((x) => x.id === id)?.name || '')
-            .filter(Boolean)
-            .join(' vs ');
-          newTieGroups.push({
-            startRank: cursorRank,
-            ids: [...wave.ids],
-            label: `🔥 공동 ${cursorRank}위 동시탈락 재대결 (${names})`,
-          });
-          cursorRank += wave.ids.length;
-        }
-      }
-
-      state.stageElimWaves = [];
-      state.tieQueue = [...newTieGroups, ...state.tieQueue];
-
-      // 동시 탈락자 재대결 대기열이 있으면 해당 인원들만 라이프 2개 리필 후 재대결 시작!
+      // 2) 동시 탈락자 재대결 대기열이 남아 있으면 가장 앞 그룹을 꺼내 라이프 2개 리필 후 재대결 시작!
       if (state.tieQueue.length > 0) {
+        // 순위가 높은(숫자가 작은) 동점 그룹부터 우선 재대결
+        state.tieQueue.sort((a, b) => a.startRank - b.startRank);
         const nextGrp = state.tieQueue.shift();
+
         state.stageMode = 'tiebreak';
-        state.stageStartRank = nextGrp.startRank;
         state.stageLabel = nextGrp.label;
         state.activePlayerIds = [...nextGrp.ids];
-        state.roundNumber = 0;
+        state.currentRangeStart = nextGrp.startRank;
+        state.currentRangeEnd = nextGrp.endRank;
+        state.stageFinishedAfterRound = false;
 
         state.players.forEach((p) => {
           if (nextGrp.ids.includes(p.id)) {
@@ -969,70 +988,60 @@
             p.eliminated = false;
             p.finalRank = 0;
             p.submittedSuffix = '';
-            p.fullWord = '';
-            p.verifyValid = null;
-            p.verifySource = '';
-            p.verifyDetail = '';
-            p.lostLifeThisRound = false;
-            p.roundStartLives = INITIAL_LIVES;
           }
         });
 
-        showToast(`🔥 ${nextGrp.label} 시작! (라이프 2개 리필)`, 'warn');
-        await startNextWordRound();
+        showToast(`🔥 ${nextGrp.label} 시작! (라이프 ❤️❤️ 리필!)`, 'warn');
+        await startNewWordRound();
         return;
       }
 
-      // 모든 순위 확정 -> 최종 시상식!
-      const sortedFinal = [...state.players].sort((a, b) => (a.finalRank || 99) - (b.finalRank || 99));
-      state.finalRankings = sortedFinal.map((player, idx) => ({
+      // 3) 모든 순위 확정 완료 → 최종 시상식!
+      const sorted = [...state.players].sort((a, b) => (a.finalRank || 99) - (b.finalRank || 99) || b.lives - a.lives);
+      state.finalRankings = sorted.map((player, idx) => ({
         rank: player.finalRank || idx + 1,
         player,
       }));
       state.phase = 'game_over';
       sfx.fanfare();
-      launchConfetti(170);
+      launchConfetti(180);
       renderFull();
       await syncSessionToFirestore();
     }
 
     async function resetFullGame() {
-      clearTimers();
+      clearAllTimers();
       state.stageMode = 'main';
-      state.stageStartRank = 1;
-      state.stageLabel = '본 경기 · 라이프 2개 서바이벌';
-      state.stageElimWaves = [];
-      state.tieQueue = [];
-      state.finalRankings = [];
+      state.stageLabel = '본 경기 · 4글자 명사 서바이벌';
       state.activePlayerIds = state.players.map((p) => p.id);
+      state.currentRangeStart = 1;
+      state.currentRangeEnd = state.players.length;
+      state.tieQueue = [];
       state.phase = 'lobby';
       state.roundNumber = 0;
       state.roundId = '';
       state.currentPrefix = '';
-      state.usedPrefixes = [];
-      state.roundSummary = '';
       state.inputRemainingMs = state.timeLimitSec * 1000;
+      state.roundResults = {};
+      state.roundPreSnapshot = null;
+      state.stageFinishedAfterRound = false;
+      state.lastRoundSummary = '';
+      state.finalRankings = [];
 
       state.players.forEach((p) => {
         p.lives = INITIAL_LIVES;
         p.eliminated = false;
         p.finalRank = 0;
         p.submittedSuffix = '';
-        p.fullWord = '';
-        p.verifyValid = null;
-        p.verifySource = '';
-        p.verifyDetail = '';
-        p.lostLifeThisRound = false;
-        p.roundStartLives = INITIAL_LIVES;
       });
 
-      await resetRemoteSubmissions();
+      await resetRemotePicksForRound();
       await syncSessionToFirestore();
       renderFull();
     }
 
     // =========================================================================
-    // 8. Firestore Real-Time Sync (Shared 'custom_buzzers' + 'rooms' Auto-Redirect!)
+    // 7. Firestore Real-Time Sync (Shared 'custom_buzzers' + 'rooms' Auto-Redirect!)
     // =========================================================================
     async function broadcastRoomBuzzerSignal(active, targetPage = 'custom10.html') {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
@@ -1041,7 +1050,7 @@
           customBuzzer: {
             active: !!active,
             buzzerCode: state.sessionCode || state.roomCode,
-            activeGame: active ? (targetPage ? 'word_suffix' : 'board') : 'board',
+            activeGame: active ? (targetPage ? 'word_suffix_game' : 'board') : 'board',
             targetPage: active ? (targetPage || '') : '',
             at: Date.now(),
           },
@@ -1063,14 +1072,14 @@
       } catch (_) {}
     }
 
-    async function resetRemoteSubmissions() {
+    async function resetRemotePicksForRound() {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
       const cleared = {};
       state.players.forEach((p) => {
         cleared[p.id] = { playerId: p.id, roundId: state.roundId || '', suffix: '', at: Date.now() };
       });
       try {
-        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), { wordSubs: cleared }, { merge: true });
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), { word10Picks: cleared }, { merge: true });
       } catch (_) {}
     }
 
@@ -1088,7 +1097,8 @@
         currentPrefix: state.currentPrefix,
         timeLimitSec: state.timeLimitSec,
         inputEndAt: state.inputEndAt,
-        roundSummary: state.roundSummary,
+        lastRoundSummary: state.lastRoundSummary,
+        roundResults: state.phase === 'round_result' ? state.roundResults : {},
         players: state.players.map((p) => ({
           id: p.id,
           name: p.name,
@@ -1096,24 +1106,18 @@
           lives: p.lives,
           eliminated: !!p.eliminated,
           finalRank: p.finalRank || 0,
-          submittedSuffix: (state.phase === 'round_result' || state.phase === 'verifying') ? (p.submittedSuffix || '') : '',
-          fullWord: (state.phase === 'round_result' || state.phase === 'verifying') ? (p.fullWord || '') : '',
-          verifyValid: p.verifyValid,
-          verifySource: p.verifySource || '',
-          verifyDetail: p.verifyDetail || '',
-          lostLifeThisRound: !!p.lostLifeThisRound,
         })),
-        finalRankings: state.finalRankings.map((r) => ({ rank: r.rank, id: r.player.id, name: r.player.name })),
+        finalRankings: state.finalRankings.map((r) => ({ rank: r.rank, id: r.player.id, name: r.player.name, lives: r.player.lives })),
         updatedAt: Date.now(),
       };
       try {
         await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
           buzzerCode: state.sessionCode,
           hubRoomCode: state.roomCode || '',
-          activeGame: 'word_suffix',
+          activeGame: 'word_suffix_game',
           targetPage: 'custom10.html',
           exitTo: '',
-          wordState: payload,
+          word10State: payload,
           updatedAt: Date.now(),
         }, { merge: true });
       } catch (err) {
@@ -1132,11 +1136,11 @@
             if (!snap.exists()) return;
             const d = snap.data();
 
-            if (d.wordSubs && typeof d.wordSubs === 'object' && state.phase === 'input' && state.roundId) {
-              Object.values(d.wordSubs).forEach((sub) => {
-                if (!sub || !sub.playerId || !sub.suffix) return;
-                if (sub.roundId !== state.roundId) return;
-                applyPlayerSuffix(sub.playerId, sub.suffix, sub.roundId);
+            if (d.word10Picks && typeof d.word10Picks === 'object' && state.phase === 'input' && state.roundId) {
+              Object.values(d.word10Picks).forEach((pick) => {
+                if (!pick || !pick.playerId || !pick.suffix) return;
+                if (pick.roundId !== state.roundId) return;
+                applyPlayerSuffixInput(pick.playerId, pick.suffix, pick.roundId);
               });
             }
 
@@ -1184,7 +1188,7 @@
 
           const tp = String(docData.targetPage || '');
           const ag = String(docData.activeGame || '');
-          if (tp === 'custom10.html' || ag === 'word_suffix') {
+          if (tp === 'custom10.html' || ag === 'word_suffix_game') {
             state.phoneSawOwnSession = true;
           } else if (state.phoneSawOwnSession && window.location.protocol !== 'blob:') {
             const hubCode = docData.hubRoomCode || state.roomCode || state.sessionCode;
@@ -1202,7 +1206,7 @@
             return;
           }
 
-          const data = docData.wordState || null;
+          const data = docData.word10State || null;
           if (!data) { renderFull(); return; }
           const prevPhase = state.phoneData?.phase;
           state.phoneData = data;
@@ -1229,39 +1233,40 @@
             }
           }
 
+          // 새 라운드 시작 시 입력창 초기화
           if (data.roundId && state.phoneSyncedRoundId !== data.roundId) {
             state.phoneSyncedRoundId = data.roundId;
             state.phoneDraftSuffix = '';
             state.phoneSubmittedSuffix = '';
           }
 
-          const meObj = allP.find((p) => p.id === state.phoneMyId);
-          if (data.phase === 'round_result' && prevPhase !== 'round_result' && meObj && (data.activePlayerIds || []).includes(state.phoneMyId)) {
-            if (meObj.verifyValid) {
+          const myRes = data.roundResults?.[state.phoneMyId] || null;
+          if (data.phase === 'round_result' && prevPhase !== 'round_result' && myRes) {
+            if (myRes.valid) {
               sfx.pass();
               if (navigator.vibrate) navigator.vibrate(65);
             } else {
-              sfx.wrong();
-              if (navigator.vibrate) navigator.vibrate([150, 50, 180]);
+              sfx.fail();
+              if (navigator.vibrate) navigator.vibrate([150, 60, 180]);
             }
           } else if (data.phase === 'game_over' && prevPhase !== 'game_over') {
             sfx.fanfare();
             if (navigator.vibrate) navigator.vibrate([120, 50, 200]);
           }
 
-          // 입력 중 키보드 포커스가 끊기지 않도록 핵심 상태가 바뀔 때만 리렌더!
+          const meObj = allP.find((p) => p.id === state.phoneMyId);
+          // 한글 입력 중에 다른 사람 제출로 input DOM이 덮어씌워지지 않도록 시그니처 체크!
           const uiSig = [
             state.phoneMyId,
             state.phoneMyName,
             data.phase,
-            data.stageMode || 'main',
             data.roundId || '',
             data.currentPrefix || '',
             state.phoneSubmittedSuffix || '',
             meObj?.lives ?? 2,
             meObj?.eliminated ? 1 : 0,
-            meObj?.verifyValid,
-            meObj?.verifySource || '',
+            meObj?.finalRank || 0,
+            myRes ? `${myRes.valid}_${myRes.hostOverridden ? 1 : 0}` : '',
             (data.activePlayerIds || []).join(','),
             allP.map((p) => p.id).join(','),
           ].join('|');
@@ -1269,7 +1274,7 @@
           state.phoneUiSig = uiSig;
           renderFull();
 
-          // 새 라운드 입력 시작 시 모바일 입력창 자동 포커스 유도
+          // 입력 라운드 시작 시 모바일 입력창 자동 포커스
           if (data.phase === 'input' && !state.phoneSubmittedSuffix) {
             setTimeout(() => {
               const inp = document.getElementById('phone-suffix-input');
@@ -1284,19 +1289,19 @@
       );
     }
 
-    async function sendPhoneSuffix() {
+    async function sendPhoneSuffixSubmit() {
       const d = state.phoneData;
       if (!d || !state.phoneMyId || d.phase !== 'input') return;
       if (!(d.activePlayerIds || []).includes(state.phoneMyId)) return;
       const me = (d.players || []).find((p) => p.id === state.phoneMyId);
-      if (!me || me.eliminated) return;
+      if (me?.eliminated) return;
 
-      const inp = document.getElementById('phone-suffix-input');
-      const raw = (inp ? inp.value : state.phoneDraftSuffix) || '';
-      const clean = String(raw).replace(/\s+/g, '').trim();
-      if (!isHangulTwoChars(clean)) {
-        showToast('뒷말 한글 정확히 2글자를 입력해 주세요!', 'warn');
-        if (inp) inp.focus();
+      const inpEl = document.getElementById('phone-suffix-input');
+      const raw = inpEl ? inpEl.value : state.phoneDraftSuffix;
+      const clean = sanitizeTwoSyllables(raw);
+      if (!isValidTwoHangul(clean)) {
+        showToast('완성된 한글 2글자를 정확히 입력해 주세요! (예: 번호)', 'warn');
+        if (inpEl) inpEl.focus();
         return;
       }
 
@@ -1311,7 +1316,7 @@
       if (connectionMode === 'live' && db && state.sessionCode && d.roundId) {
         try {
           await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
-            wordSubs: {
+            word10Picks: {
               [state.phoneMyId]: {
                 playerId: state.phoneMyId,
                 roundId: d.roundId,
@@ -1321,17 +1326,20 @@
             },
           }, { merge: true });
         } catch (err) {
-          console.warn('단어 제출 전송 오류:', err);
+          console.warn('단어 제출 오류:', err);
+          state.phoneSubmittedSuffix = '';
+          state.phoneUiSig = '';
+          renderFull();
           showToast('네트워크 지연으로 제출에 실패했습니다. 다시 눌러주세요!', 'error');
         }
       }
     }
 
     // =========================================================================
-    // 9. Navigation Helpers
+    // 8. Navigation Helpers
     // =========================================================================
     async function goBackToBoard() {
-      clearTimers();
+      clearAllTimers();
       await clearBridgeOnExit('board');
       await broadcastRoomBuzzerSignal(true, '');
       if (window.location.protocol === 'blob:') {
@@ -1345,7 +1353,7 @@
     }
 
     async function goBackOrigin() {
-      clearTimers();
+      clearAllTimers();
       await clearBridgeOnExit('hub');
       await broadcastRoomBuzzerSignal(false, '');
       if (window.location.protocol === 'blob:') {
@@ -1363,7 +1371,7 @@
     }
 
     // =========================================================================
-    // 10. Host & Phone UI Renderers
+    // 9. Host & Phone UI Renderers
     // =========================================================================
     function renderHeader() {
       const phones = getActiveConnectedPhonesList();
@@ -1398,12 +1406,12 @@
         <div class="flex-1 flex items-center justify-center p-4 overflow-y-auto">
           <div class="animate-pop neon-card rounded-[34px] p-6 sm:p-9 max-w-3xl w-full border-4 border-sideB glow-b text-center space-y-6">
             <div class="space-y-2">
-              <span class="inline-block px-4 py-1 rounded-full bg-sideB/20 border border-sideB text-sideB text-xs font-black">🔤 4-LETTER WORD SURVIVAL FINAL</span>
-              <h1 class="text-3xl sm:text-5xl font-black text-white">🏆 단어 뒷말 맞히기 최종 순위 확정!!</h1>
+              <span class="inline-block px-4 py-1 rounded-full bg-sideB/20 border border-sideB text-sideB text-xs font-black">🔤 4-SYLLABLE WORD SURVIVAL FINAL</span>
+              <h1 class="text-3xl sm:text-5xl font-black text-white">🏆 단어 뒷말 맞히기 최종 순위!!</h1>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
               ${state.finalRankings.map((r, i) => `
-                <div class="rounded-2xl p-4 border-2 ${i === 0 ? 'bg-sideB/15 border-sideB glow-b' : (i === 1 ? 'bg-slate-800/90 border-slate-400/50' : 'bg-slate-900/90 border-white/15')} flex items-center justify-between gap-3">
+                <div class="rounded-2xl p-4 border-2 ${i === 0 ? 'bg-gold/15 border-gold glow-gold' : (i === 1 ? 'bg-slate-800/90 border-slate-400/50' : 'bg-slate-900/90 border-white/15')} flex items-center justify-between gap-3">
                   <div class="flex items-center gap-3 min-w-0">
                     <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg shrink-0 border-2 border-white/30" style="background:${r.player.color}; color:#0b0e1d;">
                       ${r.player.avatar
@@ -1411,16 +1419,17 @@
                         : escapeHtml(r.player.name.slice(0, 2))}
                     </div>
                     <div class="min-w-0">
-                      <div class="text-xs font-black ${i === 0 ? 'text-sideB' : 'text-slate-400'}">${medals[i] || `${r.rank}위`}</div>
+                      <div class="text-xs font-black ${i === 0 ? 'text-gold' : 'text-slate-400'}">${medals[i] || `${r.rank}위`}</div>
                       <div class="text-xl font-black text-white truncate">${escapeHtml(r.player.name)}</div>
+                      <div class="text-xs mt-0.5">${renderLivesHearts(r.player.lives)}</div>
                     </div>
                   </div>
-                  <span class="text-2xl font-black ${i === 0 ? 'text-sideB' : 'text-slate-500'}">#${r.rank}</span>
+                  <span class="text-2xl font-black ${i === 0 ? 'text-gold' : 'text-slate-500'}">#${r.rank}</span>
                 </div>
               `).join('')}
             </div>
             <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button onclick="window.__word10.resetAll()" class="px-7 py-3.5 rounded-2xl bg-sideB hover:brightness-110 text-bgDark font-black text-base shadow-lg transition">🔄 전원 라이프 2개 부활 · 새 게임!</button>
+              <button onclick="window.__word10.resetAll()" class="px-7 py-3.5 rounded-2xl bg-sideB hover:brightness-110 text-bgDark font-black text-base shadow-lg transition">🔄 라이프 2개 리필 · 새 게임 시작!</button>
               <button onclick="window.__word10.backToBoard()" class="px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">🎴 게임판으로 돌아가기</button>
             </div>
           </div>
@@ -1431,19 +1440,17 @@
     function renderHostArenaView() {
       if (state.phase === 'game_over') return renderGameOverView();
 
-      const stagePlayers = getActiveStagePlayers();
+      const stagePlayers = getStageParticipants();
       const alive = getAliveInStage();
       const isLobby = state.phase === 'lobby';
       const isInput = state.phase === 'input';
       const isVerifying = state.phase === 'verifying';
       const isResult = state.phase === 'round_result';
 
-      const submittedCnt = alive.filter((p) => !!p.submittedSuffix).length;
+      const submittedCount = alive.filter((p) => !!p.submittedSuffix).length;
       const firstUnpicked = alive.find((p) => !p.submittedSuffix) || alive[0];
-
-      const p1Char = state.currentPrefix ? state.currentPrefix[0] : '앞';
-      const p2Char = state.currentPrefix ? state.currentPrefix[1] : '말';
       const pCount = stagePlayers.length;
+
       const gridLayout = pCount <= 2
         ? 'grid-cols-2 grid-rows-1'
         : (pCount === 3
@@ -1454,29 +1461,34 @@
                     ? 'grid-cols-2 sm:grid-cols-3 grid-rows-3 sm:grid-rows-2'
                     : 'grid-cols-2 sm:grid-cols-4 grid-rows-4 sm:grid-rows-2')));
 
-      // 라운드 결과 후 다음 버튼 안내 문구 미리 계산
-      const remainingAfterResult = alive.filter((p) => p.lives > 0).length;
-      const nextBtnText = remainingAfterResult >= 2
-        ? `🔤 다음 제시어 출제 (ROUND ${state.roundNumber + 1}) →`
-        : '🏁 무대 정산 (동시 탈락 재대결 / 최종 시상식) →';
+      const p1 = state.currentPrefix ? state.currentPrefix.charAt(0) : '?';
+      const p2 = state.currentPrefix ? state.currentPrefix.charAt(1) : '?';
+
+      let nextBtnLabel = `🔤 다음 제시어 출제 (ROUND ${state.roundNumber + 1}) →`;
+      if (state.stageFinishedAfterRound) {
+        if (state.tieQueue.length > 0) {
+          const nextTie = [...state.tieQueue].sort((a, b) => a.startRank - b.startRank)[0];
+          nextBtnLabel = `🔥 동시 탈락자 재대결 시작 (${nextTie.startRank}~${nextTie.endRank}위) →`;
+        } else {
+          nextBtnLabel = '🏆 최종 순위 확정 시상식 →';
+        }
+      }
 
       return `
         <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1760px] mx-auto overflow-hidden">
-          <!-- 상단 타이틀 & 옵션 바 -->
+          <!-- 상단 게임 타이틀 & 제한시간/옵션 바 -->
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-sideB/45 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2.5 py-0.5 rounded-lg bg-sideB/20 border border-sideB/60 text-sideB text-[11px] font-black">GAME #10</span>
-              <h1 class="text-base sm:text-lg font-black text-white">🔤 단어 뒷말 맞히기 (4글자 명사)</h1>
-              <span class="px-2.5 py-0.5 rounded-full ${state.stageMode === 'tiebreak' ? 'bg-sideA/25 border border-sideA text-pink-200' : 'bg-gold/15 border border-gold/40 text-gold'} text-[11px] font-black">
-                ${escapeHtml(state.stageLabel)} · 생존 ${alive.length}/${pCount}명
-              </span>
-              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">라이프 2개(❤️❤️) · 없는 단어 시 -1</span>
+              <h1 class="text-base sm:text-lg font-black text-white">🔤 단어 뒷말 맞히기 서바이벌</h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold text-[11px] font-black">${escapeHtml(state.stageLabel)}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">4글자 명사 · 라이프 ❤️❤️ · 동시 탈락 자동 재대결</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <div class="inline-flex items-center gap-1 bg-slate-900/90 px-2 py-1 rounded-xl border border-white/10">
-                <span class="text-[11px] font-bold text-slate-400 mr-0.5">제한:</span>
+              <div class="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-xl border border-white/10">
+                <span class="text-[11px] font-bold text-slate-400 mr-1">제한시간:</span>
                 ${[7, 10, 15].map((sec) => `
-                  <button onclick="window.__word10.setTimeLimit(${sec})" ${isInput ? 'disabled' : ''}
+                  <button onclick="window.__word10.setTimeLimit(${sec})" ${isInput || isVerifying ? 'disabled' : ''}
                     class="px-2 py-0.5 rounded-lg text-[11px] font-black transition ${state.timeLimitSec === sec ? 'bg-sideB text-bgDark' : 'bg-slate-800 text-slate-300 hover:text-white'}">${sec}초</button>
                 `).join('')}
               </div>
@@ -1487,96 +1499,93 @@
             </div>
           </div>
 
-          <!-- 중앙 대형 4글자 단어 제시어 스테이지 -->
+          <!-- 중앙 앞 2글자 제시어 & 타이머 / 액션 스테이지 -->
           <div class="shrink-0 neon-card rounded-3xl px-5 py-4 border-2 ${isInput ? 'border-sideB glow-b' : (isResult ? 'border-gold glow-gold' : 'border-white/15')} grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
             <!-- 좌측: 라운드 안내 -->
             <div class="lg:col-span-4 space-y-1.5 text-center lg:text-left">
               <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-slate-900 border border-white/15 text-xs font-black text-sideB">
-                ${isLobby ? 'READY · 명사 4글자 서바이벌' : `ROUND ${state.roundNumber} · 4글자 명사 완성`}
+                ${isLobby ? 'READY · 4글자 명사 기준' : `ROUND ${state.roundNumber} · 생존 ${alive.length}명`}
               </div>
               <div class="text-lg sm:text-2xl font-black text-white break-keep">
                 ${isLobby
-                  ? '제시된 앞 2글자 뒤에 이어질 2글자를 입력하세요!'
+                  ? '앞 2글자를 보고 실제 4글자 명사를 완성하세요!'
                   : (isInput
-                      ? `📱 뒷 2글자 입력 중... (${submittedCnt} / ${alive.length}명 완료)`
+                      ? `⚡ 뒷 2글자 입력 중... (${submittedCount} / ${alive.length}명 제출)`
                       : (isVerifying
-                          ? '🔍 내장 사전 · 위키낱말사전 · 위키백과 실시간 검증 중...'
-                          : escapeHtml(state.roundSummary)))}
+                          ? '🔍 한국어 사전 실시간 검증 중...'
+                          : escapeHtml(state.lastRoundSummary)))}
               </div>
-              <div class="text-xs text-slate-400">
-                ${isResult
-                  ? '💡 사전에 안 나온 신조어나 자연스러운 복합명사는 각 카드의 [👑 방장 인정]으로 즉시 보정할 수 있습니다!'
-                  : '실제 존재하는 4글자 명사·사자성어면 생존! 없는 단어·미제출 시 라이프 ❤️ 1개 차감!'}
+              <div class="text-[11px] text-slate-400">
+                ${isResult ? '💡 신조어·띄어쓰기 복합명사는 각 카드의 [👑 방장 재심] 버튼으로 즉시 인정/변경 가능!' : '내장 명사 사전 + 위키낱말사전 + 위키백과 3단 자동 검증!'}
               </div>
             </div>
 
-            <!-- 중앙: 4글자 대형 블록 타일 ([ 앞 ][ 앞 ] + [ ? ][ ? ]) -->
+            <!-- 중앙: 4글자 대형 글자 타일 [앞][앞][?][?] -->
             <div class="lg:col-span-4 flex items-center justify-center gap-2 sm:gap-3">
-              <div class="w-16 h-20 sm:w-24 sm:h-28 rounded-2xl bg-gradient-to-b from-sideB via-cyan-400 to-blue-600 border-4 border-white text-bgDark flex items-center justify-center text-4xl sm:text-6xl font-black shadow-2xl glow-b">
-                ${escapeHtml(p1Char)}
+              <div class="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl bg-gradient-to-b from-sideB to-cyan-600 border-2 border-white text-bgDark flex items-center justify-center text-4xl sm:text-5xl font-black shadow-xl tile-pulse">
+                ${escapeHtml(p1)}
               </div>
-              <div class="w-16 h-20 sm:w-24 sm:h-28 rounded-2xl bg-gradient-to-b from-sideB via-cyan-400 to-blue-600 border-4 border-white text-bgDark flex items-center justify-center text-4xl sm:text-6xl font-black shadow-2xl glow-b">
-                ${escapeHtml(p2Char)}
+              <div class="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl bg-gradient-to-b from-sideB to-cyan-600 border-2 border-white text-bgDark flex items-center justify-center text-4xl sm:text-5xl font-black shadow-xl tile-pulse">
+                ${escapeHtml(p2)}
               </div>
-              <div class="text-xl sm:text-2xl font-black text-slate-500">+</div>
-              <div class="w-16 h-20 sm:w-24 sm:h-28 rounded-2xl bg-slate-950/90 border-4 border-dashed ${isInput ? 'border-gold text-gold tile-pulse' : 'border-white/25 text-slate-500'} flex items-center justify-center text-4xl sm:text-5xl font-black">
+              <div class="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl bg-slate-950/90 border-2 border-dashed border-gold/80 text-gold flex items-center justify-center text-3xl sm:text-4xl font-black">
                 ?
               </div>
-              <div class="w-16 h-20 sm:w-24 sm:h-28 rounded-2xl bg-slate-950/90 border-4 border-dashed ${isInput ? 'border-gold text-gold tile-pulse' : 'border-white/25 text-slate-500'} flex items-center justify-center text-4xl sm:text-5xl font-black">
+              <div class="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl bg-slate-950/90 border-2 border-dashed border-gold/80 text-gold flex items-center justify-center text-3xl sm:text-4xl font-black">
                 ?
               </div>
             </div>
 
-            <!-- 우측: 타이머 / 시작·마감·다음 라운드 버튼 -->
+            <!-- 우측: 타이머 또는 시작/다음 라운드 버튼 -->
             <div class="lg:col-span-4 flex flex-col items-center lg:items-end justify-center gap-2.5">
-              ${isInput ? `
+              ${isLobby ? `
+                <button onclick="window.__word10.startRound()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideB via-emerald to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-b transition">
+                  🔤 ROUND 1 제시어 출제!!
+                </button>
+              ` : (isInput ? `
                 <div class="w-full max-w-xs space-y-2 text-center lg:text-right">
                   <div class="flex items-center justify-between lg:justify-end gap-3">
                     <span class="text-xs font-black text-gold">⏱️ 남은 입력 시간</span>
-                    <button onclick="window.__word10.forceVerify()" class="px-3 py-1 rounded-lg bg-gold/20 hover:bg-gold/35 border border-gold text-gold font-black text-[11px]">⚡ 즉시 마감·검증</button>
+                    <button onclick="window.__word10.forceEvaluate()" class="px-2.5 py-1 rounded-lg bg-sideA/25 border border-sideA text-pink-200 text-[11px] font-black hover:bg-sideA hover:text-white transition">즉시 마감</button>
                   </div>
-                  <div id="word-timer-txt" class="text-3xl sm:text-5xl font-black text-gold tabular-nums">
+                  <div id="w10-timer-txt" class="text-3xl sm:text-5xl font-black text-gold tabular-nums">
                     ${(state.inputRemainingMs / 1000).toFixed(1)}초
                   </div>
-                  <div class="w-full h-3.5 rounded-full bg-slate-950 border border-white/15 overflow-hidden">
-                    <div id="word-timer-bar" class="h-full rounded-full bg-gradient-to-r from-sideA via-gold to-sideB transition-all duration-75"
-                      style="width:${Math.max(0, Math.min(100, (state.inputRemainingMs / Math.max(1, state.timeLimitSec * 1000)) * 100)).toFixed(1)}%"></div>
+                  <div class="w-full h-3 rounded-full bg-slate-950 border border-white/15 overflow-hidden">
+                    <div id="w10-timer-bar" class="h-full rounded-full bg-gradient-to-r from-sideA via-gold to-sideB transition-all duration-75"
+                      style="width:${Math.max(0, Math.min(100, (state.inputRemainingMs / (state.timeLimitSec * 1000)) * 100)).toFixed(1)}%"></div>
                   </div>
                 </div>
               ` : (isVerifying ? `
-                <div class="flex items-center gap-3 px-5 py-3 rounded-2xl bg-slate-900 border border-sideB/50">
-                  <div class="w-6 h-6 rounded-full border-4 border-sideB/30 border-t-sideB animate-spin"></div>
-                  <span class="text-base font-black text-sideB">실제 단어 검증 중...</span>
+                <div class="flex items-center gap-2.5 text-sideB font-black text-lg">
+                  <div class="w-6 h-6 rounded-full border-3 border-sideB/30 border-t-sideB animate-spin"></div>
+                  <span>사전 검증 중...</span>
                 </div>
-              ` : (isResult ? `
-                <button onclick="window.__word10.proceed()" class="px-7 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-lg shadow-2xl glow-gold transition">
-                  ${nextBtnText}
-                </button>
               ` : `
-                <button onclick="window.__word10.startRound()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideB via-emerald to-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-b transition">
-                  🔤 ROUND 1 제시어 출제!!
+                <button onclick="window.__word10.nextStep()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-base sm:text-lg shadow-2xl glow-gold transition">
+                  ${nextBtnLabel}
                 </button>
               `))}
             </div>
           </div>
 
-          <!-- 하단 참가자 카드 그리드 (남은 화면 가로·세로 100% 꽉 채움!) -->
+          <!-- 참가자 카드 그리드 (화면 가로·세로 전체 꽉 채움!) -->
           <div class="flex-1 min-h-0 w-full overflow-hidden">
             <div class="grid ${gridLayout} gap-3 sm:gap-4 h-full w-full">
               ${stagePlayers.map((p) => {
-                const isPass = isResult && !p.eliminated && p.verifyValid === true;
-                const isFail = isResult && !p.eliminated && p.verifyValid === false;
-                const willDie = isFail && p.lives <= 0;
-                const borderCls = p.eliminated
-                  ? 'border-slate-700/50 opacity-45 grayscale'
+                const res = isResult ? state.roundResults[p.id] : null;
+                const isPass = res && res.valid;
+                const isFail = res && !res.valid;
+                const borderCls = p.eliminated && !(res && res.nowEliminated)
+                  ? 'border-slate-700/60 opacity-45 grayscale'
                   : (isPass
                       ? 'border-emerald glow-emerald bg-emerald/10'
                       : (isFail
-                          ? 'border-sideA glow-a animate-wrong bg-sideA/10'
-                          : (isInput && p.submittedSuffix ? 'border-emerald' : 'border-white/15')));
+                          ? 'border-sideA glow-a bg-sideA/10 animate-wrong'
+                          : (isInput && p.submittedSuffix ? 'border-sideB glow-b' : 'border-white/15')));
 
                 return `
-                  <div class="neon-card rounded-3xl p-4 border-2 transition flex flex-col justify-between gap-2 h-full min-h-0 overflow-hidden ${borderCls}">
+                  <div class="neon-card rounded-3xl p-3.5 sm:p-5 border-2 transition flex flex-col justify-between gap-2 h-full min-h-0 overflow-hidden ${borderCls}">
                     <!-- 상단 이름 & 라이프 2개 -->
                     <div class="shrink-0 flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2 min-w-0">
@@ -1585,55 +1594,51 @@
                         </div>
                         <span class="text-base sm:text-xl font-black text-white truncate">${escapeHtml(p.name)}</span>
                       </div>
-                      <div class="shrink-0 text-base sm:text-xl tracking-tight">
-                        ${p.eliminated
-                          ? '<span class="px-2.5 py-0.5 rounded-full bg-sideA text-white text-xs font-black">💀 탈락</span>'
-                          : renderLivesHearts(p.lives)}
+                      <div class="shrink-0 text-base sm:text-lg tracking-tight">
+                        ${p.eliminated ? `<span class="px-2.5 py-0.5 rounded-full bg-sideA text-white text-xs font-black">💀 ${p.finalRank ? `${p.finalRank}위 탈락` : '탈락'}</span>` : renderLivesHearts(p.lives)}
                       </div>
                     </div>
 
-                    <!-- 중앙 제출 단어 & 검증 결과 표시 -->
-                    <div class="flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2 px-1">
-                      ${p.eliminated ? `
+                    <!-- 중앙 단어 공개 / 입력 대기 영역 -->
+                    <div class="flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2 overflow-hidden">
+                      ${p.eliminated && !(res && res.nowEliminated) ? `
                         <div class="text-5xl opacity-55">💀</div>
-                        <div class="text-xs font-bold text-slate-400">탈락 (관전 중)</div>
-                      ` : (isResult ? `
-                        ${p.submittedSuffix ? `
-                          <div class="animate-pop flex items-center justify-center gap-1">
-                            <span class="text-2xl sm:text-4xl font-black text-sideB">${escapeHtml(state.currentPrefix)}</span>
-                            <span class="text-2xl sm:text-4xl font-black ${isPass ? 'text-gold' : 'text-sideA underline decoration-wavy'}">${escapeHtml(p.submittedSuffix)}</span>
+                        <div class="text-xs font-bold text-slate-400">${p.finalRank ? `${p.finalRank}위 확정` : '재대결 대기 중'}</div>
+                      ` : (res ? `
+                        <div class="animate-pop space-y-1.5 w-full">
+                          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                            <span class="px-2.5 py-1 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB text-2xl sm:text-3xl font-black">${escapeHtml(state.currentPrefix)}</span>
+                            <span class="px-2.5 py-1 rounded-xl ${res.valid ? 'bg-emerald text-bgDark' : 'bg-sideA text-white'} text-2xl sm:text-3xl font-black">${escapeHtml(res.suffix || '미제출')}</span>
                           </div>
-                        ` : `
-                          <div class="text-2xl sm:text-3xl font-black text-sideA">⌛ 미제출</div>
-                        `}
-                        <div class="space-y-0.5 max-w-full">
-                          <span class="inline-block px-3 py-0.5 rounded-full text-xs font-black ${isPass ? 'bg-emerald/25 text-emerald border border-emerald' : 'bg-sideA/25 text-pink-200 border border-sideA'}">
-                            ${isPass ? `✅ 통과! (${escapeHtml(p.verifySource)})` : (willDie ? `💀 라이프 0! 탈락 (${escapeHtml(p.verifySource)})` : `❌ 라이프 -1 (${escapeHtml(p.verifySource)})`)}
-                          </span>
-                          ${p.verifyDetail ? `<div class="text-[11px] text-slate-300 line-clamp-2 break-keep">${escapeHtml(p.verifyDetail)}</div>` : ''}
+                          <div class="text-xs font-black ${res.valid ? 'text-emerald' : 'text-pink-200'}">
+                            ${res.valid ? `✅ 실제 단어 확인! (${escapeHtml(res.source)})` : `❌ ${escapeHtml(res.reason || '사전에 없는 단어')} (라이프 -1)`}
+                          </div>
+                          ${res.definition ? `
+                            <div class="text-[11px] text-slate-300 bg-slate-950/75 rounded-xl px-2.5 py-1.5 border border-white/10 line-clamp-2 break-keep">${escapeHtml(res.definition)}</div>
+                          ` : ''}
                         </div>
-                      ` : (isVerifying ? `
-                        <div class="text-2xl sm:text-3xl font-black text-white">${p.submittedSuffix ? escapeHtml(`${state.currentPrefix}${p.submittedSuffix}`) : '⌛ 미제출'}</div>
-                        <div class="text-xs font-bold text-sideB animate-pulse">🔍 사전 확인 중...</div>
                       ` : (isInput ? `
-                        <div class="text-5xl sm:text-6xl ${p.submittedSuffix ? 'animate-pop' : 'opacity-45'}">${p.submittedSuffix ? '🔒' : '✍️'}</div>
-                        <div class="text-xs sm:text-sm font-black ${p.submittedSuffix ? 'text-emerald' : 'text-slate-400'}">${p.submittedSuffix ? '뒷말 제출 완료!' : '스마트폰으로 입력 중...'}</div>
+                        <div class="text-5xl sm:text-6xl ${p.submittedSuffix ? 'animate-pop' : 'opacity-45'}">${p.submittedSuffix ? '🔒' : '⌨️'}</div>
+                        <div class="text-xs sm:text-sm font-black ${p.submittedSuffix ? 'text-sideB' : 'text-slate-400'}">${p.submittedSuffix ? '뒷 2글자 제출 완료!' : '스마트폰 입력 중...'}</div>
+                      ` : (isVerifying ? `
+                        <div class="w-10 h-10 rounded-full border-4 border-sideB/30 border-t-sideB animate-spin"></div>
+                        <div class="text-xs font-black text-sideB">사전 조회 중...</div>
                       ` : `
-                        <div class="text-5xl opacity-50">🔤</div>
+                        <div class="text-5xl opacity-55">🔤</div>
                         <div class="text-xs font-bold text-slate-400">라이프 ${p.lives} / ${INITIAL_LIVES} 준비 완료</div>
                       `)))}
                     </div>
 
-                    <!-- 하단 방장 재심 1클릭 보정 버튼 -->
+                    <!-- 하단 방장 1클릭 재심 버튼 (결과 단계에서 노출) -->
                     <div class="shrink-0 text-center">
-                      ${isResult && !p.eliminated ? `
-                        <button onclick="window.__word10.toggleOverride('${p.id}')"
-                          class="px-3 py-1 rounded-xl border text-[11px] font-black transition ${isPass ? 'bg-slate-800 hover:bg-sideA/30 border-white/15 text-slate-300' : 'bg-gold/20 hover:bg-gold/35 border-gold text-gold'}">
-                          ${isPass ? '👑 방장 오답으로 변경' : '👑 방장 실제 단어로 인정!'}
+                      ${res ? `
+                        <button onclick="window.__word10.toggleJudge('${p.id}')"
+                          class="w-full py-1.5 rounded-xl text-[11px] font-black border transition ${res.valid ? 'bg-slate-900/90 border-white/15 text-slate-300 hover:border-sideA hover:text-pink-200' : 'bg-gold/20 border-gold text-gold hover:bg-gold hover:text-bgDark'}">
+                          ${res.valid ? '👑 방장 재심: 오답으로 변경' : '👑 방장 재심: 실제 단어로 인정!'}
                         </button>
                       ` : `
-                        <div class="text-[11px] font-bold text-slate-500">
-                          ${p.eliminated ? '탈락' : `남은 라이프 ${p.lives}개`}
+                        <div class="text-[11px] font-bold text-slate-400">
+                          ${p.eliminated ? '탈락' : `남은 라이프: ${p.lives}개`}
                         </div>
                       `}
                     </div>
@@ -1643,16 +1648,13 @@
             </div>
           </div>
 
-          <!-- PC 프리뷰 테스트용 직접 입력 바 -->
+          <!-- PC 프리뷰 테스트 입력 바 (프리뷰에서 직접 한글 2글자 쳐보고 사전 검증 체험 가능!) -->
           ${isInput && firstUnpicked ? `
             <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-slate-300">⌨️ PC 테스트 입력 (<b class="text-gold">${escapeHtml(firstUnpicked.name)}</b>):</span>
-                <span class="px-2 py-0.5 rounded-lg bg-sideB/20 text-sideB font-black">${escapeHtml(state.currentPrefix)} +</span>
-              </div>
+              <span class="font-bold text-slate-300">⌨️ PC 테스트 입력 (<b class="text-gold">${escapeHtml(firstUnpicked.name)}</b> · 제시어 <b class="text-sideB">[${escapeHtml(state.currentPrefix)}__]</b>):</span>
               <div class="flex items-center gap-1.5">
-                <input id="pc-test-suffix-input" maxlength="2" placeholder="뒷 2글자"
-                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__word10.pcTestSubmit('${firstUnpicked.id}'); }"
+                <input id="pc-test-suffix-input" maxlength="4" placeholder="뒷 2글자"
+                  onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); window.__word10.pcTestSubmit('${firstUnpicked.id}'); }"
                   class="w-28 px-3 py-1.5 rounded-xl bg-slate-950 border border-sideB/50 text-white font-black text-center text-sm focus:outline-none focus:border-gold" />
                 <button onclick="window.__word10.pcTestSubmit('${firstUnpicked.id}')" class="px-4 py-1.5 rounded-xl bg-sideB text-bgDark font-black text-xs">제출</button>
               </div>
@@ -1663,11 +1665,20 @@
     }
 
     // =========================================================================
-    // 11. Participant Smartphone Controller View (?mode=phone)
+    // 10. Participant Smartphone Controller View (?mode=phone)
     // =========================================================================
     function renderPhoneView() {
       const d = state.phoneData;
-      const players = d?.players || [];
+      if (!d) {
+        return `
+          <div class="h-full flex flex-col items-center justify-center p-6 text-center gap-3">
+            <div class="w-12 h-12 rounded-full border-4 border-sideB/30 border-t-sideB animate-spin"></div>
+            <div class="text-base font-black text-sideB">단어 뒷말 방(${escapeHtml(state.sessionCode)}) 연결 중...</div>
+          </div>
+        `;
+      }
+
+      const players = d.players || [];
       const me = players.find((p) => p.id === state.phoneMyId);
       const hasKnownIdentity = !!(state.phonePid || normPlayerName(state.phoneMyName));
 
@@ -1714,23 +1725,16 @@
         `;
       }
 
-      if (!d) {
-        return `
-          <div class="h-full flex flex-col items-center justify-center p-6 text-center gap-3">
-            <div class="w-12 h-12 rounded-full border-4 border-sideB/30 border-t-sideB animate-spin"></div>
-            <div class="text-base font-black text-sideB">단어 뒷말 방(${escapeHtml(state.sessionCode)}) 연결 중...</div>
-          </div>
-        `;
-      }
-
       const phase = d.phase || 'lobby';
       const isActive = (d.activePlayerIds || []).includes(state.phoneMyId);
       const isElim = !!me?.eliminated;
-      const prefix = d.currentPrefix || '??';
+      const myRes = phase === 'round_result' ? (d.roundResults?.[state.phoneMyId] || null) : null;
+      const p1 = d.currentPrefix ? d.currentPrefix.charAt(0) : '?';
+      const p2 = d.currentPrefix ? d.currentPrefix.charAt(1) : '?';
 
       return `
-        <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-y-auto">
-          <!-- 상단 내 정보 & 라이프 바 -->
+        <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-hidden">
+          <!-- 상단 내 정보 & 라이프 -->
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="text-[10px] font-black text-sideB truncate">🔤 ${escapeHtml(d.stageLabel || '단어 뒷말 맞히기')} · CODE ${escapeHtml(state.sessionCode)}</div>
@@ -1746,80 +1750,74 @@
             <div class="flex-1 flex flex-col items-center justify-center text-center">
               <div class="animate-pop neon-card rounded-3xl p-6 w-full border-2 border-sideB glow-b space-y-3">
                 <div class="text-5xl">🏆</div>
-                <div class="text-2xl font-black text-sideB">단어 뒷말 맞히기 최종 종료!</div>
+                <div class="text-2xl font-black text-sideB">단어 뒷말 맞히기 종료!</div>
                 <div class="space-y-1.5 text-left">
                   ${(d.finalRankings || []).map((r) => `
                     <div class="px-3 py-2 rounded-xl ${r.id === state.phoneMyId ? 'bg-sideB/20 border border-sideB text-sideB' : 'bg-slate-900 text-white'} font-black text-sm flex justify-between">
                       <span>${r.rank}위 · ${escapeHtml(r.name)}</span>
-                      <span>${r.rank === 1 ? '🥇' : (r.rank === 2 ? '🥈' : (r.rank === 3 ? '🥉' : ''))}</span>
+                      <span>${renderLivesHearts(r.lives)}</span>
                     </div>
                   `).join('')}
                 </div>
               </div>
             </div>
-          ` : (!isActive || isElim ? `
+          ` : (!isActive || (isElim && !(myRes && myRes.nowEliminated)) ? `
             <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="neon-card rounded-3xl p-7 w-full border ${isElim ? 'border-sideA glow-a' : 'border-white/15'} space-y-3">
+              <div class="neon-card rounded-3xl p-7 w-full border border-white/15 space-y-3">
                 <div class="text-6xl">${isElim ? '💀' : '👀'}</div>
-                <div class="text-2xl font-black ${isElim ? 'text-sideA' : 'text-gold'}">
-                  ${me?.finalRank ? `내 최종 순위 확정 (${me.finalRank}위)!` : (isElim ? '탈락 (관전 중)' : '다른 동점자 재대결 관전 중!')}
+                <div class="text-2xl font-black text-gold">
+                  ${me?.finalRank ? `${me.finalRank}위 확정!` : (isElim ? '탈락 (관전 중)' : '관전 & 대기 중!')}
                 </div>
-                <p class="text-xs text-slate-300">동시 탈락자 재대결 차례가 오면 입력창이 자동으로 다시 열립니다!</p>
-              </div>
-            </div>
-          ` : (phase === 'round_result' ? `
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="animate-pop neon-card rounded-3xl p-6 w-full border-4 ${me?.verifyValid ? 'border-emerald glow-emerald' : 'border-sideA glow-a'} space-y-3">
-                <div class="text-4xl font-black text-white">
-                  <span class="text-sideB">${escapeHtml(prefix)}</span><span class="${me?.verifyValid ? 'text-gold' : 'text-sideA'}">${escapeHtml(me?.submittedSuffix || '??')}</span>
-                </div>
-                <div class="text-2xl font-black ${me?.verifyValid ? 'text-emerald' : 'text-sideA'}">
-                  ${me?.verifyValid ? '✅ 실제 단어 통과!' : (me?.lives <= 0 ? '💀 라이프 0! 탈락!' : '❌ 없는 단어! 라이프 -1')}
-                </div>
-                <div class="text-xs font-bold text-slate-300">${escapeHtml(me?.verifySource || '')} · ${escapeHtml(me?.verifyDetail || '')}</div>
-                <div class="text-2xl tracking-widest">${renderLivesHearts(me?.lives ?? 0)}</div>
+                <p class="text-xs text-slate-300">동시 탈락자 재대결이나 남은 경기가 진행 중입니다!</p>
               </div>
             </div>
           ` : (phase === 'verifying' ? `
             <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="neon-card rounded-3xl p-7 w-full border border-sideB/50 space-y-3">
+              <div class="neon-card rounded-3xl p-8 w-full border-2 border-sideB glow-b space-y-3">
                 <div class="w-12 h-12 mx-auto rounded-full border-4 border-sideB/30 border-t-sideB animate-spin"></div>
-                <div class="text-xl font-black text-sideB">실제 단어 사전 검증 중...</div>
-                <div class="text-lg font-black text-white">${escapeHtml(prefix)}${escapeHtml(state.phoneSubmittedSuffix || '??')}</div>
+                <div class="text-xl font-black text-sideB">🔍 실제 단어인지 사전 검증 중...</div>
+              </div>
+            </div>
+          ` : (phase === 'round_result' && myRes ? `
+            <div class="flex-1 flex flex-col items-center justify-center text-center">
+              <div class="animate-pop neon-card rounded-3xl p-6 w-full border-4 ${myRes.valid ? 'border-emerald glow-emerald' : 'border-sideA glow-a'} space-y-4">
+                <div class="text-5xl">${myRes.valid ? '✅🎉' : (myRes.nowEliminated ? '💀💥' : '💔❌')}</div>
+                <div class="text-3xl font-black text-white">
+                  <span class="text-sideB">${escapeHtml(d.currentPrefix || '')}</span><span class="${myRes.valid ? 'text-emerald' : 'text-sideA'}">${escapeHtml(myRes.suffix || '미제출')}</span>
+                </div>
+                <div class="text-xl font-black ${myRes.valid ? 'text-emerald' : 'text-sideA'}">
+                  ${myRes.valid ? `생존 성공!! (${escapeHtml(myRes.source)})` : (myRes.nowEliminated ? '라이프 0 · 탈락!!' : `오답! 라이프 -1 (${escapeHtml(myRes.reason || '')})`)}
+                </div>
+                ${myRes.definition ? `<div class="text-xs text-slate-300 bg-slate-950/80 p-3 rounded-xl border border-white/10">${escapeHtml(myRes.definition)}</div>` : ''}
+                <div class="text-2xl tracking-widest">${renderLivesHearts(me?.lives ?? 0)}</div>
               </div>
             </div>
           ` : (phase === 'input' ? `
+            <!-- 제시어 4글자 타일 + 뒷 2글자 입력창 -->
             <div class="flex-1 flex flex-col justify-center gap-4">
-              <!-- 앞 2글자 대형 표시 -->
               <div class="neon-card rounded-3xl p-5 border-2 border-sideB glow-b text-center space-y-3">
-                <div class="text-xs font-black text-gold">ROUND ${d.roundNumber || 1} · 4글자 명사 완성!</div>
+                <div class="text-xs font-black text-gold">ROUND ${d.roundNumber || 1} · 4글자 명사를 완성하세요!</div>
                 <div class="flex items-center justify-center gap-2">
-                  <div class="w-16 h-20 rounded-2xl bg-gradient-to-b from-sideB to-blue-600 border-2 border-white text-bgDark flex items-center justify-center text-4xl font-black">
-                    ${escapeHtml(prefix[0] || '')}
-                  </div>
-                  <div class="w-16 h-20 rounded-2xl bg-gradient-to-b from-sideB to-blue-600 border-2 border-white text-bgDark flex items-center justify-center text-4xl font-black">
-                    ${escapeHtml(prefix[1] || '')}
-                  </div>
-                  <span class="text-xl font-black text-slate-400">+</span>
-                  <div class="w-24 h-20 rounded-2xl bg-slate-950 border-2 border-gold flex items-center justify-center text-3xl font-black text-gold">
-                    ${escapeHtml(state.phoneSubmittedSuffix || '??')}
-                  </div>
+                  <div class="w-14 h-16 rounded-2xl bg-sideB text-bgDark flex items-center justify-center text-3xl font-black shadow-lg">${escapeHtml(p1)}</div>
+                  <div class="w-14 h-16 rounded-2xl bg-sideB text-bgDark flex items-center justify-center text-3xl font-black shadow-lg">${escapeHtml(p2)}</div>
+                  <div class="w-14 h-16 rounded-2xl bg-slate-950 border-2 border-dashed border-gold text-gold flex items-center justify-center text-2xl font-black">${escapeHtml((state.phoneSubmittedSuffix || state.phoneDraftSuffix).charAt(0) || '?')}</div>
+                  <div class="w-14 h-16 rounded-2xl bg-slate-950 border-2 border-dashed border-gold text-gold flex items-center justify-center text-2xl font-black">${escapeHtml((state.phoneSubmittedSuffix || state.phoneDraftSuffix).charAt(1) || '?')}</div>
                 </div>
               </div>
 
               ${state.phoneSubmittedSuffix ? `
                 <div class="animate-pop neon-card rounded-3xl p-6 border-2 border-emerald glow-emerald text-center space-y-2">
                   <div class="text-4xl">🔒</div>
-                  <div class="text-xl font-black text-emerald">[${escapeHtml(prefix)}${escapeHtml(state.phoneSubmittedSuffix)}] 제출 완료!</div>
-                  <p class="text-xs text-slate-300">다른 참가자 입력이 끝나면 자동으로 사전 검증이 시작됩니다!</p>
+                  <div class="text-xl font-black text-emerald">[${escapeHtml(d.currentPrefix)}${escapeHtml(state.phoneSubmittedSuffix)}] 제출 완료!</div>
+                  <p class="text-xs text-slate-300">다른 참가자 제출이 끝나면 사전 검증 결과가 공개됩니다!</p>
                 </div>
               ` : `
                 <div class="neon-card rounded-3xl p-4 border border-white/15 space-y-3">
                   <label for="phone-suffix-input" class="block text-xs font-black text-slate-300 text-center">뒤에 이어질 한글 2글자를 입력하세요!</label>
-                  <input id="phone-suffix-input" type="text" maxlength="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                  <input id="phone-suffix-input" type="text" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                     value="${escapeHtml(state.phoneDraftSuffix)}"
                     oninput="window.__word10.phoneOnDraft(this.value)"
-                    onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__word10.phoneSubmit(); }"
+                    onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); window.__word10.phoneSubmit(); }"
                     placeholder="예: 번호"
                     class="w-full py-4 px-4 rounded-2xl bg-slate-950 border-2 border-sideB text-white text-center text-3xl font-black tracking-widest focus:outline-none focus:border-gold" />
                   <button onclick="window.__word10.phoneSubmit()"
@@ -1846,7 +1844,7 @@
     }
 
     // =========================================================================
-    // 12. Modals (Contestants, Phone QR)
+    // 11. Modals (Contestants, Phone QR)
     // =========================================================================
     function renderContestantsModalBody() {
       const body = document.getElementById('contestants-modal-body');
@@ -1871,7 +1869,7 @@
 
         <div class="flex gap-2">
           <input id="new-word-player-name" maxlength="10" placeholder="직접 참가자 이름 입력"
-            onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__word10.addPlayer(); }"
+            onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); window.__word10.addPlayer(); }"
             class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-xs focus:outline-none focus:border-sideB" />
           <button onclick="window.__word10.addPlayer()" class="px-4 py-2.5 rounded-xl bg-sideB text-bgDark font-black text-xs shrink-0">➕ 추가</button>
         </div>
@@ -1926,22 +1924,26 @@
     }
 
     function renderFull() {
-      const app = document.getElementById('app');
-      if (!app) return;
-      if (state.mode === 'phone') {
-        app.innerHTML = renderPhoneView();
-        return;
+      try {
+        const app = document.getElementById('app');
+        if (!app) return;
+        if (state.mode === 'phone') {
+          app.innerHTML = renderPhoneView();
+          return;
+        }
+        app.innerHTML = `
+          ${renderHeader()}
+          <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full overflow-hidden">
+            ${renderHostArenaView()}
+          </main>
+        `;
+      } catch (err) {
+        console.error('화면 렌더링 오류:', err);
       }
-      app.innerHTML = `
-        ${renderHeader()}
-        <main class="flex-1 min-h-0 flex flex-col p-2.5 sm:p-4 w-full overflow-hidden">
-          ${renderHostArenaView()}
-        </main>
-      `;
     }
 
     // =========================================================================
-    // 13. Events, Global API & Init
+    // 12. Events, Global API & Init
     // =========================================================================
     function bindStaticEvents() {
       const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -1961,7 +1963,7 @@
         await syncSessionToFirestore();
         await broadcastRoomBuzzerSignal(true, 'custom10.html');
         sfx.pop();
-        showToast('📡 참가자 스마트폰에 단어 뒷말 맞히기 호출 신호를 다시 보냈습니다!', 'success');
+        showToast('📡 참가자 스마트폰에 단어 뒷말 컨트롤러 호출 신호를 다시 보냈습니다!', 'success');
       },
       toggleFullscreen: async () => {
         try {
@@ -1979,21 +1981,23 @@
         state.botAutoPlay = !state.botAutoPlay;
         sfx.pop();
         renderFull();
-        showToast(state.botAutoPlay ? '🤖 AI 테스트 ON! (2번 이후 참가자가 자동으로 뒷 2글자를 입력합니다)' : '🤖 AI 테스트 OFF', 'info');
+        showToast(state.botAutoPlay ? '🤖 AI 테스트 ON! (2번 이후 참가자가 자동으로 단어를 입력합니다)' : '🤖 AI 테스트 OFF', 'info');
       },
-      startRound: () => startNextWordRound(),
-      forceVerify: () => verifyAndScoreCurrentRound(),
-      toggleOverride: (pid) => toggleHostOverride(pid),
-      proceed: () => proceedAfterResult(),
+      startRound: startNewWordRound,
+      forceEvaluate: evaluateCurrentRound,
+      toggleJudge: toggleHostJudgeOverride,
+      nextStep: proceedAfterRoundResult,
       resetAll: () => { sfx.pop(); resetFullGame(); },
       pcTestSubmit: (pid) => {
         const inp = document.getElementById('pc-test-suffix-input');
-        const val = (inp?.value || '').trim();
-        if (!isHangulTwoChars(val)) {
-          showToast('한글 정확히 2글자를 입력해 주세요!', 'warn');
+        const val = sanitizeTwoSyllables(inp ? inp.value : '');
+        if (!isValidTwoHangul(val)) {
+          showToast('완성된 한글 2글자를 입력해 주세요!', 'warn');
+          if (inp) inp.focus();
           return;
         }
-        applyPlayerSuffix(pid, val, state.roundId);
+        if (inp) inp.value = '';
+        applyPlayerSuffixInput(pid, val, state.roundId);
       },
 
       // Contestants Modal
@@ -2007,11 +2011,14 @@
           if (p) {
             state.players.push({
               id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-              lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '', fullWord: '', verifyValid: null, verifySource: '', verifyDetail: '', lostLifeThisRound: false, roundStartLives: INITIAL_LIVES,
+              lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '',
             });
           }
         }
-        if (state.phase === 'lobby') state.activePlayerIds = state.players.map((p) => p.id);
+        if (state.phase === 'lobby') {
+          state.activePlayerIds = state.players.map((p) => p.id);
+          state.currentRangeEnd = state.players.length;
+        }
         sfx.pop();
         syncSessionToFirestore();
         renderContestantsModalBody();
@@ -2032,9 +2039,12 @@
           name: roomMatch ? roomMatch.name : name,
           avatar: roomMatch?.avatar || '',
           color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-          lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '', fullWord: '', verifyValid: null, verifySource: '', verifyDetail: '', lostLifeThisRound: false, roundStartLives: INITIAL_LIVES,
+          lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '',
         });
-        if (state.phase === 'lobby') state.activePlayerIds = state.players.map((p) => p.id);
+        if (state.phase === 'lobby') {
+          state.activePlayerIds = state.players.map((p) => p.id);
+          state.currentRangeEnd = state.players.length;
+        }
         if (inp) inp.value = '';
         sfx.pop();
         syncSessionToFirestore();
@@ -2044,7 +2054,10 @@
       removePlayer: (id) => {
         if (state.players.length <= 2) { showToast('최소 2명 이상 필요합니다!', 'warn'); return; }
         state.players = state.players.filter((p) => p.id !== id);
-        if (state.phase === 'lobby') state.activePlayerIds = state.players.map((p) => p.id);
+        if (state.phase === 'lobby') {
+          state.activePlayerIds = state.players.map((p) => p.id);
+          state.currentRangeEnd = state.players.length;
+        }
         sfx.pop();
         syncSessionToFirestore();
         renderContestantsModalBody();
@@ -2078,9 +2091,9 @@
         renderFull();
       },
       phoneOnDraft: (val) => {
-        state.phoneDraftSuffix = String(val || '');
+        state.phoneDraftSuffix = sanitizeTwoSyllables(val);
       },
-      phoneSubmit: sendPhoneSuffix,
+      phoneSubmit: sendPhoneSuffixSubmit,
     };
 
     async function loadRoomPlayersPool(roomCode) {
@@ -2129,12 +2142,13 @@
         state.roomCode = qRoom || fallbackRoom;
         state.sessionCode = state.roomCode || genShortCode();
         state.activePlayerIds = state.players.map((p) => p.id);
+        state.currentRangeStart = 1;
+        state.currentRangeEnd = state.players.length;
 
-        // 네트워크 대기 전에 화면을 즉시 띄워 프리뷰 지연 및 빈 화면 방지
+        // 비동기 로드 전 화면을 먼저 렌더링해 프리뷰 지연 방지
         renderFull();
 
         const roomPool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
-
         if (qContestants) {
           const parsed = qContestants.split(',').map((s) => s.trim()).filter(Boolean).map((entry, i) => {
             const parts = entry.split('|');
@@ -2143,24 +2157,27 @@
             const matched = roomPool.find((p) => p.id === id || p.name === name);
             return {
               id, name, avatar: matched?.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-              lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '', fullWord: '', verifyValid: null, verifySource: '', verifyDetail: '', lostLifeThisRound: false, roundStartLives: INITIAL_LIVES,
+              lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '',
             };
           });
           if (parsed.length >= 2) state.players = parsed;
         } else if (roomPool.length >= 2) {
           state.players = roomPool.slice(0, 10).map((p, i) => ({
             id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-            lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '', fullWord: '', verifyValid: null, verifySource: '', verifyDetail: '', lostLifeThisRound: false, roundStartLives: INITIAL_LIVES,
+            lives: INITIAL_LIVES, eliminated: false, finalRank: 0, submittedSuffix: '',
           }));
         }
 
         state.activePlayerIds = state.players.map((p) => p.id);
+        state.currentRangeStart = 1;
+        state.currentRangeEnd = state.players.length;
+
         renderFull();
         attachHostSessionListener();
         await syncSessionToFirestore();
         await broadcastRoomBuzzerSignal(true, 'custom10.html');
       } catch (err) {
-        console.warn('단어 뒷말 초기화 오류:', err);
+        console.warn('단어 뒷말 맞히기 초기화 오류:', err);
         renderFull();
       }
     }
