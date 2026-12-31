@@ -261,7 +261,7 @@
       '✊✌️✋ AI 대결 가위바위보 서바이벌',
       '🃏 카드 심리전',
       '🍇 샤인머스켓 입에 많이 넣기',
-      '미니게임 10 (준비 중)',
+      '🔤 단어 뒷말 맞히기',
     ];
 
     // 2010~2019년 한국 메가 히트곡 60선 풀 (중복 없는 30곡 × 2세트)
@@ -597,6 +597,7 @@
       if (!list[6] || /^미니게임 7|^순위 결정전 게임 7/i.test(list[6])) list[6] = DEFAULT_GAMES[6];
       if (!list[7] || /^미니게임 8|^순위 결정전 게임 8/i.test(list[7])) list[7] = DEFAULT_GAMES[7];
       if (!list[8] || /^미니게임 9|^순위 결정전 게임 9/i.test(list[8])) list[8] = DEFAULT_GAMES[8];
+      if (!list[9] || /^미니게임 10|^순위 결정전 게임 10/i.test(list[9])) list[9] = DEFAULT_GAMES[9];
       return list;
     }
 
@@ -1201,7 +1202,7 @@
             if (!snap.exists()) { renderFull(); return; }
             const data = snap.data();
                     // [5·6번 게임 폰 자동 연결] 방장이 허벅지 씨름(custom5.html) 또는 청기 백기(custom6.html)를 열면 폰 자동 이동!
-                                if (['custom5.html', 'custom6.html', 'custom7.html', 'custom8.html', 'custom9.html'].includes(data.targetPage) && window.location.protocol !== 'blob:')    {
+                                        if (['custom5.html', 'custom6.html', 'custom7.html', 'custom8.html', 'custom9.html', 'custom10.html'].includes(data.targetPage) && window.location.protocol !== 'blob:')     {
           window.location.href = `${data.targetPage}?mode=phone&from=hub&room=${encodeURIComponent(state.buzzerCode)}&pid=${encodeURIComponent(state.phonePid || state.phoneMyId || '')}&name=${encodeURIComponent(state.phoneMyName || '')}`;
           return;
         }
@@ -2451,7 +2452,11 @@
   ${picked.idx === 8 ? `
   <button onclick="window.location.href='custom9.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource||'hub')}'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-lime-400 via-emerald-400 to-cyan-400 hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl transition">🍇 샤인머스켓 많이 넣기 바로 시작! →</button>
 ` : `
+  ${picked.idx === 9 ? `
+  <button onclick="window.location.href='custom10.html?room=${encodeURIComponent(state.buzzerCode)}&from=${encodeURIComponent(state.fromSource||'hub')}'" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-300 hover:brightness-110 text-bgDark font-black text-base sm:text-lg shadow-xl transition">🔤 단어 뒷말 맞히기 바로 시작! →</button>
+` : `
   <button onclick="window.__custom.markCardUsed(${picked.idx})" class="px-8 py-4 rounded-2xl bg-emerald text-bgDark font-black text-base shadow-xl transition">✅ 게임 완료 처리</button>
+`}
 `}
 `}
 `}
