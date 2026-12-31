@@ -322,7 +322,7 @@
       elimCounter: 0,
       finalRankings: [],
 
-      // Round State: 'lobby' | 'choosing' | 'revealing' | 'round_result' | 'game_over'
+      // Round State: 'lobby' | 'choosing' | 'round_result' | 'game_over'
       phase: 'lobby',
       roundNumber: 0,
       roundId: '',
@@ -331,14 +331,13 @@
       aiShuffleHand: 'scissors',
       aiFinalHand: '',
       roundVoidMessage: '',
+      voiceCueStage: 0, // 0: 대기, 1: 가위!, 2: 바위!, 3: 보!
 
       // Timers & Subscriptions
       connectedPhones: {},
       unsubSession: null,
       shuffleTimer: null,
       timerRafId: null,
-      revealTimer: null,
-      voiceFallbackTimer: null,
       autoNextTimer: null,
       botTimers: [],
       lastTickSec: -1,
@@ -395,14 +394,12 @@
       pop: () => playTone(560, 0.08, 'triangle', 0.11),
       tick: () => playTone(740, 0.06, 'sine', 0.09),
       pick: () => { playTone(520, 0.06, 'triangle', 0.1, 0); playTone(760, 0.08, 'triangle', 0.11, 0.04); },
-      rpsCall: () => {
-        // 음성 OFF 시 리듬감 있는 "가위! 바위! 보!!" 3박자 타격음
-        playTone(440, 0.1, 'triangle', 0.13, 0);
-        playTone(554, 0.1, 'triangle', 0.13, 0.2);
-        playTone(880, 0.22, 'square', 0.15, 0.42);
+      cueBeat: (step) => {
+        if (step === 1) playTone(440, 0.11, 'triangle', 0.13, 0);
+        else if (step === 2) playTone(554, 0.11, 'triangle', 0.13, 0);
+        else playTone(880, 0.2, 'square', 0.14, 0);
       },
       rpsSlam: () => {
-        // "보!" 타이밍에 AI 손이 쾅! 공개될 때의 임팩트 효과음
         playTone(880, 0.18, 'square', 0.15, 0);
         playTone(1174, 0.14, 'triangle', 0.12, 0.05);
       },
@@ -424,88 +421,24 @@
       } catch (_) {}
     }
 
-    // "가위! 바위! 보!" 음성이 끝나는("보!") 순간에 정확히 콜백(onDone)을 실행!
-    function speakRpsCall(text = '가위! 바위! 보!', onDone = null) {
-      let called = false;
-      const fireDone = () => {
-        if (called) return;
-        called = true;
-        if (state.revealTimer) { clearTimeout(state.revealTimer); state.revealTimer = null; }
-        if (state.voiceFallbackTimer) { clearTimeout(state.voiceFallbackTimer); state.voiceFallbackTimer = null; }
-        if (typeof onDone === 'function') onDone();
-      };
-
-      if (!state.voiceEnabled || !('speechSynthesis' in window)) {
-        sfx.rpsCall();
-        if (typeof onDone === 'function') {
-          state.revealTimer = setTimeout(fireDone, 440);
-        }
-        return;
-      }
-
+    // 카운트다운 박자에 딱 맞춰 "가위!", "바위!", "보!"를 즉시 발화
+    function speakShortCue(word, rate = 1.25) {
+      if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
       try {
         const synth = window.speechSynthesis;
-        const wasBusy = synth.speaking || synth.pending;
-        if (wasBusy) synth.cancel();
-
-        const startSpeak = () => {
-          const utter = new SpeechSynthesisUtterance(text);
-          state.currentUtterance = utter; // Chrome GC로 인한 onend 누락 방지
-          utter.lang = 'ko-KR';
-          utter.rate = 1.1;
-          utter.pitch = 1.06;
-          if (state.availableVoices.length === 0) loadKoreanVoices();
-          const voice = state.availableVoices.find((v) => v.name === state.selectedVoiceName) || state.availableVoices[0];
-          if (voice) utter.voice = voice;
-
-          if (typeof onDone === 'function') {
-            // 음성이 시작되면 발화가 끝날 때(onend)까지 기다렸다가 딱 맞춰 공개 (무한 대기 방지 상한 4.5초)
-            utter.onstart = () => {
-              if (state.voiceFallbackTimer) { clearTimeout(state.voiceFallbackTimer); state.voiceFallbackTimer = null; }
-              state.revealTimer = setTimeout(() => {
-                state.currentUtterance = null;
-                fireDone();
-              }, 4500);
-            };
-            utter.onend = () => {
-              state.currentUtterance = null;
-              fireDone();
-            };
-            utter.onerror = (ev) => {
-              state.currentUtterance = null;
-              // 수동 취소(리셋/페이지 이동)로 발생한 에러는 무시
-              if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
-              sfx.rpsCall();
-              state.revealTimer = setTimeout(fireDone, 420);
-            };
-            // 브라우저 정책 등으로 음성 시작 자체가 막힐 경우에만 안전 폴백 (뒤늦은 음성 겹침 방지 위해 cancel)
-            state.voiceFallbackTimer = setTimeout(() => {
-              try {
-                if (state.currentUtterance) {
-                  state.currentUtterance.onstart = null;
-                  state.currentUtterance.onend = null;
-                  state.currentUtterance.onerror = null;
-                }
-                synth.cancel();
-              } catch (_) {}
-              state.currentUtterance = null;
-              sfx.rpsCall();
-              state.revealTimer = setTimeout(fireDone, 420);
-            }, 3200);
-          }
-
-          synth.speak(utter);
-        };
-
-        if (wasBusy) setTimeout(startSpeak, 50);
-        else startSpeak();
-      } catch (_) {
-        state.currentUtterance = null;
-        sfx.rpsCall();
-        if (typeof onDone === 'function') {
-          state.revealTimer = setTimeout(fireDone, 440);
-        }
-      }
+        if (synth.speaking || synth.pending) synth.cancel();
+        const utter = new SpeechSynthesisUtterance(word);
+        state.currentUtterance = utter;
+        utter.lang = 'ko-KR';
+        utter.rate = rate;
+        utter.pitch = 1.08;
+        if (state.availableVoices.length === 0) loadKoreanVoices();
+        const voice = state.availableVoices.find((v) => v.name === state.selectedVoiceName) || state.availableVoices[0];
+        if (voice) utter.voice = voice;
+        utter.onend = () => { if (state.currentUtterance === utter) state.currentUtterance = null; };
+        utter.onerror = () => { if (state.currentUtterance === utter) state.currentUtterance = null; };
+        synth.speak(utter);
+      } catch (_) {}
     }
 
     let confettiPieces = [];
@@ -641,24 +574,23 @@
       return `${'❤️'.repeat(full)}${'🖤'.repeat(empty)}`;
     }
 
-    function clearAllTimers() {
+    function clearAllTimers(keepSpeech = false) {
       if (state.shuffleTimer) { clearInterval(state.shuffleTimer); state.shuffleTimer = null; }
       if (state.timerRafId) { cancelAnimationFrame(state.timerRafId); state.timerRafId = null; }
-      if (state.revealTimer) { clearTimeout(state.revealTimer); state.revealTimer = null; }
-      if (state.voiceFallbackTimer) { clearTimeout(state.voiceFallbackTimer); state.voiceFallbackTimer = null; }
       if (state.autoNextTimer) { clearTimeout(state.autoNextTimer); state.autoNextTimer = null; }
       if (state.botTimers.length > 0) {
         state.botTimers.forEach((tid) => clearTimeout(tid));
         state.botTimers = [];
       }
-      if (state.currentUtterance) {
-        state.currentUtterance.onstart = null;
-        state.currentUtterance.onend = null;
-        state.currentUtterance.onerror = null;
-        state.currentUtterance = null;
-      }
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (_) {}
+      if (!keepSpeech) {
+        if (state.currentUtterance) {
+          state.currentUtterance.onend = null;
+          state.currentUtterance.onerror = null;
+          state.currentUtterance = null;
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
       }
     }
 
@@ -667,13 +599,13 @@
       const lbl = document.getElementById('ai-hand-label');
       const m = HAND_META[state.aiShuffleHand] || HAND_META.scissors;
       if (wrap) wrap.innerHTML = renderHandSvg(state.aiShuffleHand, 'w-36 h-36 sm:w-44 sm:h-44');
-      if (lbl && state.phase === 'choosing') {
+      if (lbl && state.phase === 'choosing' && state.voiceCueStage === 0) {
         lbl.textContent = `${m.emoji} ${m.label}...?`;
       }
     }
 
     // =========================================================================
-    // 6. Core AI Rock-Paper-Scissors Survival Engine (Voice-Synced Reveal!)
+    // 6. Core AI Rock-Paper-Scissors Survival Engine (Countdown-Synced Voice!)
     // =========================================================================
     function scheduleBotPicks(roundId) {
       if (!state.botAutoPlay) return;
@@ -695,13 +627,14 @@
         return;
       }
 
-      clearAllTimers();
+      clearAllTimers(false);
       state.roundNumber += 1;
       state.roundId = `rps_${state.roundNumber}_${Date.now()}`;
       state.phase = 'choosing';
       state.aiFinalHand = '';
       state.roundVoidMessage = '';
       state.lastTickSec = -1;
+      state.voiceCueStage = 0;
       state.pickRemainingMs = state.pickDurationSec * 1000;
       state.pickEndAt = Date.now() + state.pickRemainingMs;
 
@@ -715,7 +648,6 @@
 
       sfx.pop();
       renderFull();
-      // 네트워크 지연 시에도 로컬 타이머와 셔플이 멈추지 않도록 비동기 동기화
       resetRemotePicksForRound().catch(() => {});
       syncSessionToFirestore().catch(() => {});
       scheduleBotPicks(state.roundId);
@@ -733,6 +665,7 @@
         updateShuffleHandDom();
       }, 115);
 
+      // 선택 시간 카운트다운 막바지에 맞춰 "가위! → 바위! → 보!" 음성 출력 후 0.0초에 AI 손 동시 공개!
       const curRoundId = state.roundId;
       const tickLoop = () => {
         if (state.phase !== 'choosing' || state.roundId !== curRoundId) {
@@ -743,9 +676,37 @@
         state.pickRemainingMs = rem;
 
         const secCeil = Math.ceil(rem / 1000);
-        if (secCeil > 0 && secCeil <= 3 && secCeil !== state.lastTickSec) {
+        if (secCeil > 2 && secCeil !== state.lastTickSec) {
           state.lastTickSec = secCeil;
           sfx.tick();
+        }
+
+        const lblEl = document.getElementById('ai-hand-label');
+        const callEl = document.getElementById('rps-call-headline');
+
+        // 남은 1.75초: "가위!"
+        if (rem <= 1750 && state.voiceCueStage < 1) {
+          state.voiceCueStage = 1;
+          if (state.voiceEnabled) speakShortCue('가위!', 1.22);
+          else sfx.cueBeat(1);
+          if (lblEl) lblEl.textContent = '🔊 가위!';
+          if (callEl) callEl.textContent = '✌️ 가위...!';
+        }
+        // 남은 1.00초: "바위!"
+        if (rem <= 1000 && state.voiceCueStage < 2) {
+          state.voiceCueStage = 2;
+          if (state.voiceEnabled) speakShortCue('바위!', 1.22);
+          else sfx.cueBeat(2);
+          if (lblEl) lblEl.textContent = '🔊 바위!';
+          if (callEl) callEl.textContent = '✊ 바위...!';
+        }
+        // 남은 0.25초: "보!" (0.0초 AI 손 공개와 완벽 동시 타이밍!)
+        if (rem <= 250 && state.voiceCueStage < 3) {
+          state.voiceCueStage = 3;
+          if (state.voiceEnabled) speakShortCue('보!', 1.28);
+          else sfx.cueBeat(3);
+          if (lblEl) lblEl.textContent = '🔊 보!!';
+          if (callEl) callEl.textContent = '✋ 보!!';
         }
 
         const txtEl = document.getElementById('rps-timer-txt');
@@ -758,7 +719,7 @@
 
         if (rem <= 0) {
           state.timerRafId = null;
-          resolveCurrentRpsRound();
+          resolveCurrentRpsRound(true);
           return;
         }
         state.timerRafId = requestAnimationFrame(tickLoop);
@@ -787,116 +748,95 @@
       }
     }
 
-    async function resolveCurrentRpsRound() {
+    async function resolveCurrentRpsRound(fromTimer = false) {
       if (state.phase !== 'choosing') return;
-      clearAllTimers();
+      // 타이머 종료로 넘어온 경우 방금 시작한 "보!" 음성이 끊기지 않도록 keepSpeech = true
+      clearAllTimers(fromTimer);
 
-      // AI의 최종 손은 내부적으로만 먼저 정해두고, "가위! 바위! 보!" 음성이 끝나는 순간 공개!
-      const aiHand = HANDS[Math.floor(Math.random() * HANDS.length)];
       const curRoundId = state.roundId;
-      state.aiFinalHand = '';
+      const aiHand = HANDS[Math.floor(Math.random() * HANDS.length)];
+      state.aiFinalHand = aiHand;
+      state.aiShuffleHand = aiHand;
       state.pickRemainingMs = 0;
-      state.phase = 'revealing';
 
-      renderFull();
-      syncSessionToFirestore().catch(() => {});
+      if (!fromTimer && state.voiceEnabled) {
+        speakShortCue('보!', 1.28);
+      }
+      sfx.rpsSlam();
 
-      // "가위! 바위!" 음성이 나오는 동안 AI 손은 계속 빠르게 셔플 유지!
-      let shIdx = Math.max(0, HANDS.indexOf(state.aiShuffleHand));
-      state.shuffleTimer = setInterval(() => {
-        if (state.phase !== 'revealing') {
-          clearInterval(state.shuffleTimer);
-          state.shuffleTimer = null;
-          return;
-        }
-        shIdx = (shIdx + 1) % HANDS.length;
-        state.aiShuffleHand = HANDS[shIdx];
-        updateShuffleHandDom();
-      }, 90);
+      try {
+        const alive = getAlivePlayers();
+        const roundOutcomes = alive.map((p) => ({
+          player: p,
+          result: judgeRps(p.choice, aiHand),
+        }));
 
-      // "가위! 바위! 보!" 음성 완료 타이밍에 딱 맞춰 AI 손 공개 + 전원 승패 판정!
-      speakRpsCall('가위! 바위! 보!', async () => {
-        try {
-          if (state.phase !== 'revealing' || state.roundId !== curRoundId) return;
-          if (state.shuffleTimer) { clearInterval(state.shuffleTimer); state.shuffleTimer = null; }
+        // 극적 예외 방지: 마지막 남은 생존자 전원이 이번 판 패배로 동시에 라이프 0이 되면 무효 재대결!
+        const losers = roundOutcomes.filter((o) => o.result === 'lose');
+        const wouldAllDie = alive.length >= 2 && losers.length === alive.length && losers.every((o) => o.player.lives <= 1);
 
-          state.aiFinalHand = aiHand;
-          state.aiShuffleHand = aiHand;
-          sfx.rpsSlam();
+        let anyoneLostLife = false;
+        let newlyEliminatedNames = [];
 
-          const alive = getAlivePlayers();
-          const roundOutcomes = alive.map((p) => ({
-            player: p,
-            result: judgeRps(p.choice, aiHand),
-          }));
-
-          // 극적 예외 방지: 마지막 남은 생존자 전원이 이번 판 패배로 동시에 라이프 0이 되면 무효 재대결!
-          const losers = roundOutcomes.filter((o) => o.result === 'lose');
-          const wouldAllDie = alive.length >= 2 && losers.length === alive.length && losers.every((o) => o.player.lives <= 1);
-
-          let anyoneLostLife = false;
-          let newlyEliminatedNames = [];
-
-          if (wouldAllDie) {
-            state.roundVoidMessage = '⚡ 생존자 전원 동시 탈락 위기! 무효 처리되어 라이프 유지 후 다시 대결합니다!';
-            roundOutcomes.forEach(({ player, result }) => {
-              player.lastResult = result;
-              player.lostLifeThisRound = false;
-            });
-          } else {
-            roundOutcomes.forEach(({ player, result }) => {
-              player.lastResult = result;
-              if (result === 'lose') {
-                anyoneLostLife = true;
-                player.lostLifeThisRound = true;
-                player.lives = Math.max(0, player.lives - 1);
-                if (player.lives <= 0) {
-                  player.eliminated = true;
-                  state.elimCounter += 1;
-                  player.eliminatedOrder = state.elimCounter;
-                  newlyEliminatedNames.push(player.name);
-                }
-              } else {
-                player.lostLifeThisRound = false;
+        if (wouldAllDie) {
+          state.roundVoidMessage = '⚡ 생존자 전원 동시 탈락 위기! 무효 처리되어 라이프 유지 후 다시 대결합니다!';
+          roundOutcomes.forEach(({ player, result }) => {
+            player.lastResult = result;
+            player.lostLifeThisRound = false;
+          });
+        } else {
+          roundOutcomes.forEach(({ player, result }) => {
+            player.lastResult = result;
+            if (result === 'lose') {
+              anyoneLostLife = true;
+              player.lostLifeThisRound = true;
+              player.lives = Math.max(0, player.lives - 1);
+              if (player.lives <= 0) {
+                player.eliminated = true;
+                state.elimCounter += 1;
+                player.eliminatedOrder = state.elimCounter;
+                newlyEliminatedNames.push(player.name);
               }
-            });
-          }
-
-          state.phase = 'round_result';
-          setTimeout(() => {
-            if (state.roundId !== curRoundId) return;
-            if (anyoneLostLife) sfx.lose();
-            else sfx.survive();
-          }, 220);
-
-          if (newlyEliminatedNames.length > 0) {
-            showToast(`💀 라이프 0! ${newlyEliminatedNames.join(', ')}님 탈락!!`, 'error');
-          }
-
-          renderFull();
-          await syncSessionToFirestore();
-
-          // 최후의 1인 이하만 남으면 자동으로 최종 시상식 진입
-          if (getAlivePlayers().length <= 1) {
-            state.autoNextTimer = setTimeout(() => {
-              state.autoNextTimer = null;
-              if (state.phase === 'round_result') finalizeGameOver();
-            }, 2200);
-          } else if (state.autoNextRound) {
-            state.autoNextTimer = setTimeout(() => {
-              state.autoNextTimer = null;
-              if (state.phase === 'round_result') startNextRpsRound();
-            }, 3000);
-          }
-        } catch (err) {
-          console.error('가위바위보 결과 판정 오류:', err);
-          renderFull();
+            } else {
+              player.lostLifeThisRound = false;
+            }
+          });
         }
-      });
+
+        state.phase = 'round_result';
+        setTimeout(() => {
+          if (state.roundId !== curRoundId) return;
+          if (anyoneLostLife) sfx.lose();
+          else sfx.survive();
+        }, 260);
+
+        if (newlyEliminatedNames.length > 0) {
+          showToast(`💀 라이프 0! ${newlyEliminatedNames.join(', ')}님 탈락!!`, 'error');
+        }
+
+        renderFull();
+        await syncSessionToFirestore();
+
+        // 최후의 1인 이하만 남으면 자동으로 최종 시상식 진입
+        if (getAlivePlayers().length <= 1) {
+          state.autoNextTimer = setTimeout(() => {
+            state.autoNextTimer = null;
+            if (state.phase === 'round_result') finalizeGameOver();
+          }, 2200);
+        } else if (state.autoNextRound) {
+          state.autoNextTimer = setTimeout(() => {
+            state.autoNextTimer = null;
+            if (state.phase === 'round_result') startNextRpsRound();
+          }, 3000);
+        }
+      } catch (err) {
+        console.error('가위바위보 결과 판정 오류:', err);
+        renderFull();
+      }
     }
 
     async function finalizeGameOver() {
-      clearAllTimers();
+      clearAllTimers(false);
       const aliveSorted = state.players
         .filter((p) => !p.eliminated)
         .sort((a, b) => b.lives - a.lives);
@@ -916,7 +856,7 @@
     }
 
     async function resetFullGame() {
-      clearAllTimers();
+      clearAllTimers(false);
       state.elimCounter = 0;
       state.finalRankings = [];
       state.roundNumber = 0;
@@ -924,6 +864,7 @@
       state.aiFinalHand = '';
       state.aiShuffleHand = 'scissors';
       state.roundVoidMessage = '';
+      state.voiceCueStage = 0;
       state.pickRemainingMs = state.pickDurationSec * 1000;
       state.phase = 'lobby';
       state.players.forEach((p) => {
@@ -1204,7 +1145,7 @@
     // 8. Navigation Helpers
     // =========================================================================
     async function goBackToBoard() {
-      clearAllTimers();
+      clearAllTimers(false);
       await clearBridgeOnExit('board');
       await broadcastRoomBuzzerSignal(true, '');
       if (window.location.protocol === 'blob:') {
@@ -1218,7 +1159,7 @@
     }
 
     async function goBackOrigin() {
-      clearAllTimers();
+      clearAllTimers(false);
       await clearBridgeOnExit('hub');
       await broadcastRoomBuzzerSignal(false, '');
       if (window.location.protocol === 'blob:') {
@@ -1309,7 +1250,6 @@
       const alive = getAlivePlayers();
       const isLobby = state.phase === 'lobby';
       const isChoosing = state.phase === 'choosing';
-      const isRevealing = state.phase === 'revealing';
       const isResult = state.phase === 'round_result';
 
       const aiShownKey = (isResult && state.aiFinalHand) ? state.aiFinalHand : state.aiShuffleHand;
@@ -1341,7 +1281,7 @@
               <div class="inline-flex items-center gap-1 bg-slate-900/90 px-2 py-1 rounded-xl border border-white/10">
                 <span class="text-[11px] font-bold text-slate-400">시간:</span>
                 ${[3, 5, 7].map((s) => `
-                  <button onclick="window.__rps.setPickSec(${s})" ${isChoosing || isRevealing ? 'disabled' : ''} class="px-2 py-0.5 rounded-lg text-[11px] font-black ${state.pickDurationSec === s ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${s}초</button>
+                  <button onclick="window.__rps.setPickSec(${s})" ${isChoosing ? 'disabled' : ''} class="px-2 py-0.5 rounded-lg text-[11px] font-black ${state.pickDurationSec === s ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${s}초</button>
                 `).join('')}
               </div>
               <button onclick="window.__rps.toggleVoice()" class="px-2.5 py-1 rounded-xl border font-black text-[11px] transition ${state.voiceEnabled ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
@@ -1358,14 +1298,14 @@
           </div>
 
           <!-- 중앙 AI 스테이지 -->
-          <div class="shrink-0 neon-card rounded-3xl px-5 py-4 border-2 ${isRevealing ? 'border-gold glow-gold' : (isResult ? 'border-sideA glow-a' : 'border-white/15')} grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
+          <div class="shrink-0 neon-card rounded-3xl px-5 py-4 border-2 ${isResult ? 'border-sideA glow-a' : 'border-white/15'} grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
             <!-- 좌측: 라운드 안내 & 타이머 -->
             <div class="lg:col-span-4 space-y-2 text-center lg:text-left">
               <div class="text-xs font-black text-sideB">
-                ${isLobby ? 'READY · AI와 실시간 가위바위보 대결!' : (isChoosing ? `⚡ ${state.pickDurationSec}초 안에 스마트폰에서 선택하세요!` : (isRevealing ? '🎙️ 가위! 바위! 보!! 음성에 맞춰 공개!' : `ROUND ${state.roundNumber} 결과 공개 완료!`))}
+                ${isLobby ? 'READY · AI와 실시간 가위바위보 대결!' : (isChoosing ? `⚡ ${state.pickDurationSec}초 종료와 동시에 AI가 손을 냅니다!` : `ROUND ${state.roundNumber} 결과 공개 완료!`)}
               </div>
-              <div class="text-2xl sm:text-3xl font-black text-white break-keep">
-                ${isLobby ? '최후의 1인이 남을 때까지 살아남으세요!' : (isChoosing ? '무엇을 낼지 빠르게 고르세요!' : (isRevealing ? '가위! 바위! 보!!' : (state.roundVoidMessage || `AI는 [${aiMeta.emoji} ${aiMeta.label}]를 냈습니다!`)))}
+              <div id="rps-call-headline" class="text-2xl sm:text-3xl font-black text-white break-keep">
+                ${isLobby ? '최후의 1인이 남을 때까지 살아남으세요!' : (isChoosing ? '무엇을 낼지 빠르게 고르세요!' : (state.roundVoidMessage || `AI는 [${aiMeta.emoji} ${aiMeta.label}]를 냈습니다!`))}
               </div>
               ${isChoosing ? `
                 <div class="space-y-1 pt-1">
@@ -1380,13 +1320,13 @@
               ` : ''}
             </div>
 
-            <!-- 중앙: AI 대형 손 ("가위! 바위! 보!" 음성에 맞춰 쾅! 멈춤!) -->
+            <!-- 중앙: AI 대형 손 (0.0초 "보!" 타이밍에 딱 맞춰 공개!) -->
             <div class="lg:col-span-4 flex flex-col items-center justify-center gap-2">
-              <div id="ai-hand-svg-wrap" class="${(isChoosing || isRevealing) ? 'hand-shuffling' : (isResult ? 'animate-slam' : '')}">
+              <div id="ai-hand-svg-wrap" class="${isChoosing ? 'hand-shuffling' : (isResult ? 'animate-slam' : '')}">
                 ${renderHandSvg(aiShownKey, 'w-36 h-36 sm:w-44 sm:h-44')}
               </div>
-              <div id="ai-hand-label" class="px-4 py-1 rounded-full border text-sm sm:text-base font-black ${(isChoosing || isRevealing) ? 'bg-slate-900/90 border-gold text-gold' : aiMeta.badgeCls}">
-                ${isLobby ? '🤖 AI 대기 중' : (isChoosing ? `${aiMeta.emoji} ${aiMeta.label}...?` : (isRevealing ? '🔊 가위! 바위! 보!!' : `🤖 AI 확정: ${aiMeta.emoji} ${aiMeta.label}`))}
+              <div id="ai-hand-label" class="px-4 py-1 rounded-full border text-sm sm:text-base font-black ${isChoosing ? 'bg-slate-900/90 border-gold text-gold' : aiMeta.badgeCls}">
+                ${isLobby ? '🤖 AI 대기 중' : (isChoosing ? `${aiMeta.emoji} ${aiMeta.label}...?` : `🤖 AI 확정: ${aiMeta.emoji} ${aiMeta.label}`)}
               </div>
             </div>
 
@@ -1400,7 +1340,7 @@
                 <button onclick="window.__rps.forceReveal()" class="px-6 py-3.5 rounded-2xl bg-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm shadow-xl transition">
                   ⚡ 즉시 가위바위보 공개!
                 </button>
-              ` : (isResult ? (alive.length > 1 ? `
+              ` : (alive.length > 1 ? `
                 <button onclick="window.__rps.startRound()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-emerald transition">
                   ⏭️ 다음 라운드 시작! (생존 ${alive.length}명)
                 </button>
@@ -1408,8 +1348,6 @@
                 <button onclick="window.__rps.finishNow()" class="px-8 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
                   🏆 최종 우승자 시상식 →
                 </button>
-              `) : `
-                <span class="px-5 py-3 rounded-2xl bg-gold/20 border border-gold text-gold font-black text-sm animate-pulse">🎙️ 가위! 바위! 보!!</span>
               `))}
             </div>
           </div>
@@ -1456,7 +1394,7 @@
                           <div class="text-4xl">⏰</div>
                           <div class="text-xs font-black text-sideA">미제출 패배!</div>
                         </div>
-                      ` : (isChoosing || isRevealing ? `
+                      ` : (isChoosing ? `
                         <div class="text-center space-y-1">
                           <div class="text-4xl sm:text-5xl">${p.choice ? '🔒' : '🤔'}</div>
                           <div class="text-xs font-black ${p.choice ? 'text-emerald' : 'text-slate-400'}">${p.choice ? '비밀 선택 완료!' : '고민 중...'}</div>
@@ -1617,14 +1555,6 @@
                 `;
               }).join('')}
             </div>
-          ` : (phase === 'revealing' ? `
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="neon-card rounded-3xl p-8 w-full border-2 border-gold glow-gold space-y-3">
-                <div class="text-6xl hand-shuffling">✊✌️✋</div>
-                <div class="text-2xl font-black text-gold">가위! 바위! 보!!</div>
-                <p class="text-xs text-slate-300">빔프로젝터를 주목하세요!</p>
-              </div>
-            </div>
           ` : (phase === 'round_result' ? `
             <div class="flex-1 flex flex-col items-center justify-center text-center">
               <div class="animate-pop neon-card rounded-3xl p-6 w-full border-4 ${me?.lastResult === 'win' ? 'border-emerald glow-emerald' : (me?.lastResult === 'draw' ? 'border-gold glow-gold' : 'border-sideA glow-a')} space-y-3">
@@ -1645,7 +1575,7 @@
                 <p class="text-xs text-slate-300 leading-relaxed">방장이 라운드를 시작하면<br/>가위 · 바위 · 보 버튼이 바로 열립니다!</p>
               </div>
             </div>
-          `))))}
+          `)))}
         </div>
       `;
     }
@@ -1804,7 +1734,7 @@
         } catch (_) {}
       },
       testVoice: () => {
-        speakRpsCall('가위! 바위! 보!');
+        speakShortCue('가위! 바위! 보!', 1.15);
         showToast('🔊 "가위! 바위! 보!" 사운드 테스트!', 'info');
       },
       setPickSec: (s) => {
@@ -1830,7 +1760,7 @@
         showToast(state.botAutoPlay ? '🤖 AI 테스트 ON! (2번 이후 참가자가 자동 선택합니다)' : '🤖 AI 테스트 OFF', 'info');
       },
       startRound: startNextRpsRound,
-      forceReveal: resolveCurrentRpsRound,
+      forceReveal: () => resolveCurrentRpsRound(false),
       finishNow: finalizeGameOver,
       resetAll: () => { sfx.pop(); resetFullGame(); },
       localPick: (pid, hk) => { sfx.pick(); applyPlayerHandPick(pid, hk, state.roundId); },
@@ -1969,7 +1899,6 @@
         state.roomCode = qRoom || fallbackRoom;
         state.sessionCode = state.roomCode || genShortCode();
 
-        // 비동기 로딩 전 화면을 즉시 렌더링해 빈 화면 방지
         renderFull();
 
         const roomPool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
