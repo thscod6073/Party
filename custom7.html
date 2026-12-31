@@ -202,6 +202,27 @@
       },
     };
 
+    const VOICE_STYLE_META = {
+      exciting: {
+        label: '🔥 박진감',
+        rates: [1.18, 1.24, 1.34],
+        pitches: [1.12, 1.26, 1.44],
+        preferRe: /injoon|sunhi|natural|google/i,
+      },
+      deep: {
+        label: '🦁 카리스마',
+        rates: [1.06, 1.12, 1.22],
+        pitches: [0.76, 0.84, 0.98],
+        preferRe: /injoon|hyunsu|male|google/i,
+      },
+      hype: {
+        label: '⚡ 하이텐션',
+        rates: [1.28, 1.35, 1.46],
+        pitches: [1.28, 1.42, 1.60],
+        preferRe: /sunhi|yuna|heami|google/i,
+      },
+    };
+
     function safeLSGet(key, fallback = '') {
       try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
     }
@@ -282,7 +303,7 @@
       return 'lose';
     }
 
-    // 깔끔한 가위/바위/보 원형 배지 SVG
+    // 깔끔한 가위/바위/보 원형 배지
     function renderHandSvg(handKey, sizeCls = 'w-28 h-28') {
       const m = HAND_META[handKey] || HAND_META.scissors;
       return `
@@ -308,16 +329,19 @@
       maxLives: 3,            // 기본 3라이프 (모달에서 2/3/5 변경 가능)
       pickDurationSec: 5,     // 기본 5초 선택 시간 (3/5/7초 변경 가능)
       voiceEnabled: true,
+      voiceStyle: 'exciting', // 'exciting' (박진감) | 'deep' (카리스마) | 'hype' (하이텐션)
       autoNextRound: false,   // 기본 수동 진행 (방장이 다음 라운드 시작 버튼 클릭 시 진행)
       botAutoPlay: false,
       availableVoices: [],
       selectedVoiceName: '',
+      currentUtterance: null,
 
+      // Players
       roomPlayersPool: [],
       players: [
-        { id: 'p1', name: '민수', color: PLAYER_COLORS[0], avatar: '', lives: 3, eliminated: false, eliminatedOrder: 0, choice: '', lastResult: '', lostLifeThisRound: false },
-        { id: 'p2', name: '지수', color: PLAYER_COLORS[1], avatar: '', lives: 3, eliminated: false, eliminatedOrder: 0, choice: '', lastResult: '', lostLifeThisRound: false },
-        { id: 'p3', name: '채영', color: PLAYER_COLORS[2], avatar: '', lives: 3, eliminated: false, eliminatedOrder: 0, choice: '', lastResult: '', lostLifeThisRound: false },
+        { id: 'p1', name: '민수', color: PLAYER_COLORS[0], avatar: '', lives: 3, eliminated: false, eliminatedOrder: 0, chosenHand: '', lastOutcome: '' },
+        { id: 'p2', name: '지수', color: PLAYER_COLORS[1], avatar: '', lives: 3, eliminated: false, eliminatedOrder: 0, chosenHand: '', lastOutcome: '' },
+        { id: 'p3', name: '채영', color: PLAYER_COLORS[2], avatar: '', lives: 3, eliminated: false, eliminatedOrder: 0, chosenHand: '', lastOutcome: '' },
       ],
       elimCounter: 0,
       finalRankings: [],
@@ -326,12 +350,14 @@
       phase: 'lobby',
       roundNumber: 0,
       roundId: '',
-      pickEndAt: 0,
-      pickRemainingMs: 5000,
       aiShuffleHand: 'scissors',
       aiFinalHand: '',
-      roundVoidMessage: '',
-      voiceCueStage: 0, // 0: 대기, 1: 가위!, 2: 바위!, 3: 보!
+      pickEndAt: 0,
+      pickTotalMs: 5000,
+      pickRemainingMs: 5000,
+      voiceCueStage: 0,       // 0: 대기 | 1: "가위!" | 2: "바위!" | 3: "보!!"
+      roundSummaryText: '',
+      roundVoidAllDead: false,
 
       // Timers & Subscriptions
       connectedPhones: {},
@@ -340,8 +366,6 @@
       timerRafId: null,
       autoNextTimer: null,
       botTimers: [],
-      lastTickSec: -1,
-      currentUtterance: null,
 
       // Phone Mode State
       phoneMyId: '',
@@ -356,7 +380,7 @@
     };
 
     // =========================================================================
-    // 4. Web Audio SFX, Korean TTS & Confetti Engine
+    // 4. Web Audio SFX (박진감 드럼·브라스 임팩트 포함) & Confetti Engine
     // =========================================================================
     let audioCtx = null;
 
@@ -394,52 +418,73 @@
       pop: () => playTone(560, 0.08, 'triangle', 0.11),
       tick: () => playTone(740, 0.06, 'sine', 0.09),
       pick: () => { playTone(520, 0.06, 'triangle', 0.1, 0); playTone(760, 0.08, 'triangle', 0.11, 0.04); },
+      // 묵직한 타격 드럼 + 긴장감 상승 신스 임팩트 ("가위!" / "바위!" / "보!!")
       cueBeat: (step) => {
-        if (step === 1) playTone(440, 0.11, 'triangle', 0.13, 0);
-        else if (step === 2) playTone(554, 0.11, 'triangle', 0.13, 0);
-        else playTone(880, 0.2, 'square', 0.14, 0);
+        try {
+          const ctx = getAudioCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          // 1) 묵직한 북/킥 드럼 타격음
+          const kickOsc = ctx.createOscillator();
+          const kickGain = ctx.createGain();
+          kickOsc.type = 'sine';
+          kickOsc.frequency.setValueAtTime(step === 3 ? 190 : 145, now);
+          kickOsc.frequency.exponentialRampToValueAtTime(42, now + (step === 3 ? 0.24 : 0.16));
+          kickGain.gain.setValueAtTime(step === 3 ? 0.36 : 0.24, now);
+          kickGain.gain.exponentialRampToValueAtTime(0.001, now + (step === 3 ? 0.28 : 0.18));
+          kickOsc.connect(kickGain);
+          kickGain.connect(ctx.destination);
+          kickOsc.start(now);
+          kickOsc.stop(now + 0.3);
+
+          // 2) 박자마다 음정이 올라가는 긴장감 브라스/신스 히트
+          if (step === 1) {
+            playTone(392, 0.13, 'sawtooth', 0.08, 0);
+            playTone(523, 0.12, 'triangle', 0.11, 0);
+          } else if (step === 2) {
+            playTone(466, 0.13, 'sawtooth', 0.09, 0);
+            playTone(622, 0.12, 'triangle', 0.12, 0);
+          } else {
+            // "보!!" 순간: 강렬한 코드 슬램 + 스네어 노이즈 임팩트
+            playTone(587, 0.24, 'sawtooth', 0.11, 0);
+            playTone(880, 0.24, 'triangle', 0.14, 0);
+            playTone(1174, 0.22, 'square', 0.07, 0.02);
+
+            const bufLen = Math.floor(ctx.sampleRate * 0.14);
+            const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 2.2);
+            }
+            const noise = ctx.createBufferSource();
+            const nGain = ctx.createGain();
+            noise.buffer = buf;
+            nGain.gain.setValueAtTime(0.22, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            noise.connect(nGain);
+            nGain.connect(ctx.destination);
+            noise.start(now);
+          }
+        } catch (_) {}
       },
       rpsSlam: () => {
-        playTone(880, 0.18, 'square', 0.15, 0);
+        playTone(880, 0.18, 'square', 0.13, 0);
         playTone(1174, 0.14, 'triangle', 0.12, 0.05);
       },
-      survive: () => { playTone(523, 0.1, 'triangle', 0.12, 0); playTone(659, 0.1, 'triangle', 0.12, 0.08); playTone(784, 0.2, 'triangle', 0.14, 0.16); },
-      lose: () => { playTone(260, 0.16, 'sawtooth', 0.13, 0); playTone(180, 0.28, 'square', 0.14, 0.12); },
-      fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08)); },
+      survive: () => {
+        playTone(523, 0.1, 'triangle', 0.12, 0);
+        playTone(659, 0.1, 'triangle', 0.12, 0.08);
+        playTone(784, 0.2, 'triangle', 0.14, 0.16);
+      },
+      lose: () => {
+        playTone(260, 0.16, 'sawtooth', 0.13, 0);
+        playTone(180, 0.28, 'square', 0.14, 0.12);
+      },
+      fanfare: () => {
+        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08));
+      },
     };
-
-    function loadKoreanVoices() {
-      if (!('speechSynthesis' in window)) return;
-      try {
-        const all = window.speechSynthesis.getVoices() || [];
-        const ko = all.filter((v) => String(v.lang || '').toLowerCase().startsWith('ko'));
-        state.availableVoices = ko;
-        if (ko.length > 0) {
-          const best = ko.find((v) => /natural|google|sunhi|heami|yuna/i.test(v.name)) || ko[0];
-          state.selectedVoiceName = best.name;
-        }
-      } catch (_) {}
-    }
-
-    // 카운트다운 박자에 딱 맞춰 "가위!", "바위!", "보!"를 즉시 발화
-    function speakShortCue(word, rate = 1.25) {
-      if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
-      try {
-        const synth = window.speechSynthesis;
-        if (synth.speaking || synth.pending) synth.cancel();
-        const utter = new SpeechSynthesisUtterance(word);
-        state.currentUtterance = utter;
-        utter.lang = 'ko-KR';
-        utter.rate = rate;
-        utter.pitch = 1.08;
-        if (state.availableVoices.length === 0) loadKoreanVoices();
-        const voice = state.availableVoices.find((v) => v.name === state.selectedVoiceName) || state.availableVoices[0];
-        if (voice) utter.voice = voice;
-        utter.onend = () => { if (state.currentUtterance === utter) state.currentUtterance = null; };
-        utter.onerror = () => { if (state.currentUtterance === utter) state.currentUtterance = null; };
-        synth.speak(utter);
-      } catch (_) {}
-    }
 
     let confettiPieces = [];
     let confettiRaf = null;
@@ -489,7 +534,7 @@
     }
 
     // =========================================================================
-    // 5. General Helpers
+    // 5. General Helpers & Countdown-Synced Korean Voice Engine
     // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
@@ -574,6 +619,48 @@
       return `${'❤️'.repeat(full)}${'🖤'.repeat(empty)}`;
     }
 
+    function loadKoreanVoices() {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        const all = window.speechSynthesis.getVoices() || [];
+        const ko = all.filter((v) => String(v.lang || '').toLowerCase().startsWith('ko'));
+        state.availableVoices = ko;
+        if (ko.length > 0) {
+          const styleMeta = VOICE_STYLE_META[state.voiceStyle] || VOICE_STYLE_META.exciting;
+          const best = ko.find((v) => styleMeta.preferRe.test(v.name))
+            || ko.find((v) => /natural|google|sunhi|injoon|heami|yuna/i.test(v.name))
+            || ko[0];
+          state.selectedVoiceName = best.name;
+        }
+      } catch (_) {}
+    }
+
+    // 카운트다운 박자에 딱 맞춰 "가위!" → "바위!" → "보!!"를 단계별 고조 톤 + 드럼 임팩트와 함께 발화
+    function speakShortCue(word, step = 1) {
+      const idx = Math.max(0, Math.min(2, Number(step || 1) - 1));
+      sfx.cueBeat(idx + 1);
+      if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+      try {
+        const synth = window.speechSynthesis;
+        if (synth.speaking || synth.pending) synth.cancel();
+        const styleMeta = VOICE_STYLE_META[state.voiceStyle] || VOICE_STYLE_META.exciting;
+        const utter = new SpeechSynthesisUtterance(word);
+        state.currentUtterance = utter;
+        utter.lang = 'ko-KR';
+        utter.rate = styleMeta.rates[idx] || 1.24;
+        utter.pitch = styleMeta.pitches[idx] || 1.2;
+        utter.volume = 1.0;
+        if (state.availableVoices.length === 0) loadKoreanVoices();
+        const voice = state.availableVoices.find((v) => styleMeta.preferRe.test(v.name))
+          || state.availableVoices.find((v) => v.name === state.selectedVoiceName)
+          || state.availableVoices[0];
+        if (voice) utter.voice = voice;
+        utter.onend = () => { if (state.currentUtterance === utter) state.currentUtterance = null; };
+        utter.onerror = () => { if (state.currentUtterance === utter) state.currentUtterance = null; };
+        synth.speak(utter);
+      } catch (_) {}
+    }
+
     function clearAllTimers(keepSpeech = false) {
       if (state.shuffleTimer) { clearInterval(state.shuffleTimer); state.shuffleTimer = null; }
       if (state.timerRafId) { cancelAnimationFrame(state.timerRafId); state.timerRafId = null; }
@@ -594,6 +681,11 @@
       }
     }
 
+    // =========================================================================
+    // 6. Core AI Rock-Paper-Scissors Survival Engine
+    //    - 선택 시간(3/5/7초) 마지막 박자에 맞춰 "가위!" -> "바위!" -> "보!!" 음성 출력
+    //    - 0.0초가 되는 순간 "보!!"와 동시에 AI 손 공개 & 승패 즉시 판정!
+    // =========================================================================
     function updateShuffleHandDom() {
       const wrap = document.getElementById('ai-hand-svg-wrap');
       const lbl = document.getElementById('ai-hand-label');
@@ -604,14 +696,11 @@
       }
     }
 
-    // =========================================================================
-    // 6. Core AI Rock-Paper-Scissors Survival Engine (Countdown-Synced Voice!)
-    // =========================================================================
-    function scheduleBotPicks(roundId) {
+    function scheduleBotChoices(roundId) {
       if (!state.botAutoPlay) return;
       const bots = getAlivePlayers().slice(1);
       bots.forEach((bot) => {
-        const delay = Math.round(500 + Math.random() * Math.max(600, (state.pickDurationSec - 1.5) * 1000));
+        const delay = Math.round(500 + Math.random() * Math.max(800, state.pickTotalMs - 1400));
         const tid = setTimeout(() => {
           if (state.phase !== 'choosing' || state.roundId !== roundId || bot.eliminated) return;
           const hand = HANDS[Math.floor(Math.random() * HANDS.length)];
@@ -622,27 +711,28 @@
     }
 
     async function startNextRpsRound() {
-      if (getAlivePlayers().length <= 1) {
+      const alive = getAlivePlayers();
+      if (alive.length < 2) {
         await finalizeGameOver();
         return;
       }
 
-      clearAllTimers(false);
+      clearAllTimers();
       state.roundNumber += 1;
       state.roundId = `rps_${state.roundNumber}_${Date.now()}`;
       state.phase = 'choosing';
       state.aiFinalHand = '';
-      state.roundVoidMessage = '';
-      state.lastTickSec = -1;
+      state.roundSummaryText = '';
+      state.roundVoidAllDead = false;
       state.voiceCueStage = 0;
-      state.pickRemainingMs = state.pickDurationSec * 1000;
-      state.pickEndAt = Date.now() + state.pickRemainingMs;
+      state.pickTotalMs = state.pickDurationSec * 1000;
+      state.pickRemainingMs = state.pickTotalMs;
+      state.pickEndAt = Date.now() + state.pickTotalMs;
 
       state.players.forEach((p) => {
         if (!p.eliminated) {
-          p.choice = '';
-          p.lastResult = '';
-          p.lostLifeThisRound = false;
+          p.chosenHand = '';
+          p.lastOutcome = '';
         }
       });
 
@@ -650,9 +740,8 @@
       renderFull();
       resetRemotePicksForRound().catch(() => {});
       syncSessionToFirestore().catch(() => {});
-      scheduleBotPicks(state.roundId);
 
-      // 선택 시간 동안 AI 손 빠르게 셔플
+      // AI 손 셔플 애니메이션
       let shIdx = 0;
       state.shuffleTimer = setInterval(() => {
         if (state.phase !== 'choosing') {
@@ -663,11 +752,13 @@
         shIdx = (shIdx + 1) % HANDS.length;
         state.aiShuffleHand = HANDS[shIdx];
         updateShuffleHandDom();
-      }, 115);
+      }, 105);
 
-      // 선택 시간 카운트다운 막바지에 맞춰 "가위! → 바위! → 보!" 음성 출력 후 0.0초에 AI 손 동시 공개!
+      scheduleBotChoices(state.roundId);
+
+      // 선택 시간 카운트다운 + 마지막 박자("가위!" -> "바위!" -> "보!!") 음성 싱크
       const curRoundId = state.roundId;
-      const tickLoop = () => {
+      const tick = () => {
         if (state.phase !== 'choosing' || state.roundId !== curRoundId) {
           state.timerRafId = null;
           return;
@@ -675,46 +766,37 @@
         const rem = Math.max(0, state.pickEndAt - Date.now());
         state.pickRemainingMs = rem;
 
-        const secCeil = Math.ceil(rem / 1000);
-        if (secCeil > 2 && secCeil !== state.lastTickSec) {
-          state.lastTickSec = secCeil;
-          sfx.tick();
-        }
-
+        const txtEl = document.getElementById('rps-timer-txt');
+        const barEl = document.getElementById('rps-timer-bar');
         const lblEl = document.getElementById('ai-hand-label');
-        const callEl = document.getElementById('rps-call-headline');
+        const callEl = document.getElementById('rps-call-banner');
+
+        if (txtEl) txtEl.textContent = `${(rem / 1000).toFixed(1)}초`;
+        if (barEl) {
+          const pct = Math.max(0, Math.min(100, (rem / Math.max(1, state.pickTotalMs)) * 100));
+          barEl.style.width = `${pct.toFixed(1)}%`;
+        }
 
         // 남은 1.75초: "가위!"
         if (rem <= 1750 && state.voiceCueStage < 1) {
           state.voiceCueStage = 1;
-          if (state.voiceEnabled) speakShortCue('가위!', 1.22);
-          else sfx.cueBeat(1);
+          speakShortCue('가위!', 1);
           if (lblEl) lblEl.textContent = '🔊 가위!';
           if (callEl) callEl.textContent = '✌️ 가위...!';
         }
         // 남은 1.00초: "바위!"
         if (rem <= 1000 && state.voiceCueStage < 2) {
           state.voiceCueStage = 2;
-          if (state.voiceEnabled) speakShortCue('바위!', 1.22);
-          else sfx.cueBeat(2);
+          speakShortCue('바위!', 2);
           if (lblEl) lblEl.textContent = '🔊 바위!';
           if (callEl) callEl.textContent = '✊ 바위...!';
         }
-        // 남은 0.25초: "보!" (0.0초 AI 손 공개와 완벽 동시 타이밍!)
+        // 남은 0.25초: "보!!" (0.0초 AI 손 공개와 완벽 동시 타이밍!)
         if (rem <= 250 && state.voiceCueStage < 3) {
           state.voiceCueStage = 3;
-          if (state.voiceEnabled) speakShortCue('보!', 1.28);
-          else sfx.cueBeat(3);
+          speakShortCue('보!!', 3);
           if (lblEl) lblEl.textContent = '🔊 보!!';
           if (callEl) callEl.textContent = '✋ 보!!';
-        }
-
-        const txtEl = document.getElementById('rps-timer-txt');
-        const barEl = document.getElementById('rps-timer-bar');
-        if (txtEl) txtEl.textContent = `${(rem / 1000).toFixed(1)}초`;
-        if (barEl) {
-          const pct = Math.max(0, Math.min(100, (rem / Math.max(1, state.pickDurationSec * 1000)) * 100));
-          barEl.style.width = `${pct.toFixed(1)}%`;
         }
 
         if (rem <= 0) {
@@ -722,9 +804,9 @@
           resolveCurrentRpsRound(true);
           return;
         }
-        state.timerRafId = requestAnimationFrame(tickLoop);
+        state.timerRafId = requestAnimationFrame(tick);
       };
-      state.timerRafId = requestAnimationFrame(tickLoop);
+      state.timerRafId = requestAnimationFrame(tick);
     }
 
     function applyPlayerHandPick(playerId, handKey, roundId) {
@@ -733,110 +815,97 @@
       if (!HANDS.includes(handKey)) return;
       const p = state.players.find((x) => x.id === playerId);
       if (!p || p.eliminated) return;
-      if (p.choice === handKey) return;
+      if (p.chosenHand === handKey) return;
 
-      p.choice = handKey;
-      const badgeEl = document.getElementById(`rps-status-badge-${p.id}`);
-      if (badgeEl) {
-        badgeEl.textContent = '🔒 선택 완료!';
-        badgeEl.className = 'px-3 py-1 rounded-xl bg-emerald/25 border border-emerald text-emerald text-xs font-black';
+      p.chosenHand = handKey;
+      const badge = document.getElementById(`player-status-${p.id}`);
+      const card = document.getElementById(`player-card-${p.id}`);
+      if (badge) {
+        badge.textContent = '🔒 선택 완료!';
+        badge.className = 'px-3 py-1 rounded-xl bg-emerald/25 border border-emerald text-emerald text-xs font-black';
       }
-      const boxEl = document.getElementById(`rps-player-box-${p.id}`);
-      if (boxEl) {
-        boxEl.classList.remove('border-white/15');
-        boxEl.classList.add('border-emerald', 'glow-emerald');
+      if (card) {
+        card.classList.add('border-emerald', 'glow-emerald');
       }
     }
 
-    async function resolveCurrentRpsRound(fromTimer = false) {
+    async function resolveCurrentRpsRound(fromTimer = true) {
       if (state.phase !== 'choosing') return;
-      // 타이머 종료로 넘어온 경우 방금 시작한 "보!" 음성이 끊기지 않도록 keepSpeech = true
+      // 타이머 0.0초 도달 시 방금 나온 "보!!" 음성이 끊기지 않도록 keepSpeech=true 유지
       clearAllTimers(fromTimer);
 
-      const curRoundId = state.roundId;
       const aiHand = HANDS[Math.floor(Math.random() * HANDS.length)];
       state.aiFinalHand = aiHand;
-      state.aiShuffleHand = aiHand;
       state.pickRemainingMs = 0;
 
-      if (!fromTimer && state.voiceEnabled) {
-        speakShortCue('보!', 1.28);
+      if (!fromTimer) {
+        speakShortCue('보!!', 3);
       }
       sfx.rpsSlam();
 
-      try {
-        const alive = getAlivePlayers();
-        const roundOutcomes = alive.map((p) => ({
-          player: p,
-          result: judgeRps(p.choice, aiHand),
-        }));
+      const alive = getAlivePlayers();
+      const losers = [];
+      const survivors = [];
 
-        // 극적 예외 방지: 마지막 남은 생존자 전원이 이번 판 패배로 동시에 라이프 0이 되면 무효 재대결!
-        const losers = roundOutcomes.filter((o) => o.result === 'lose');
-        const wouldAllDie = alive.length >= 2 && losers.length === alive.length && losers.every((o) => o.player.lives <= 1);
+      alive.forEach((p) => {
+        const outcome = judgeRps(p.chosenHand, aiHand);
+        p.lastOutcome = outcome;
+        if (outcome === 'lose') losers.push(p);
+        else survivors.push(p);
+      });
 
-        let anyoneLostLife = false;
-        let newlyEliminatedNames = [];
+      // 전원 동시 탈락 방지: 이번 판 패배로 생존자가 0명이 되면 무효 처리 (라이프 보호!)
+      const wouldAllDie = alive.length >= 2 && alive.every((p) => p.lastOutcome === 'lose' && p.lives <= 1);
+      if (wouldAllDie) {
+        state.roundVoidAllDead = true;
+        state.roundSummaryText = '⚡ 전원 동시 탈락 위기! 무효 처리 (라이프 보호) · 다시 승부합니다!';
+        sfx.survive();
+      } else {
+        state.roundVoidAllDead = false;
+        const newlyElim = [];
+        losers.forEach((p) => {
+          p.lives = Math.max(0, p.lives - 1);
+          if (p.lives <= 0) {
+            p.eliminated = true;
+            state.elimCounter += 1;
+            p.eliminatedOrder = state.elimCounter;
+            newlyElim.push(p.name);
+          }
+        });
 
-        if (wouldAllDie) {
-          state.roundVoidMessage = '⚡ 생존자 전원 동시 탈락 위기! 무효 처리되어 라이프 유지 후 다시 대결합니다!';
-          roundOutcomes.forEach(({ player, result }) => {
-            player.lastResult = result;
-            player.lostLifeThisRound = false;
-          });
+        const aiMeta = HAND_META[aiHand];
+        if (losers.length === 0) {
+          state.roundSummaryText = `🎉 AI [${aiMeta.emoji} ${aiMeta.label}] — 전원 생존!! (탈락 없음)`;
+          sfx.survive();
+        } else if (newlyElim.length > 0) {
+          state.roundSummaryText = `💥 AI [${aiMeta.emoji} ${aiMeta.label}] — 💀 완전 탈락: ${newlyElim.join(', ')}!`;
+          sfx.lose();
         } else {
-          roundOutcomes.forEach(({ player, result }) => {
-            player.lastResult = result;
-            if (result === 'lose') {
-              anyoneLostLife = true;
-              player.lostLifeThisRound = true;
-              player.lives = Math.max(0, player.lives - 1);
-              if (player.lives <= 0) {
-                player.eliminated = true;
-                state.elimCounter += 1;
-                player.eliminatedOrder = state.elimCounter;
-                newlyEliminatedNames.push(player.name);
-              }
-            } else {
-              player.lostLifeThisRound = false;
-            }
-          });
+          state.roundSummaryText = `🔥 AI [${aiMeta.emoji} ${aiMeta.label}] — 라이프 -1: ${losers.map((l) => l.name).join(', ')}`;
+          sfx.lose();
         }
+      }
 
-        state.phase = 'round_result';
-        setTimeout(() => {
-          if (state.roundId !== curRoundId) return;
-          if (anyoneLostLife) sfx.lose();
-          else sfx.survive();
-        }, 260);
+      state.phase = 'round_result';
+      renderFull();
+      syncSessionToFirestore().catch(() => {});
 
-        if (newlyEliminatedNames.length > 0) {
-          showToast(`💀 라이프 0! ${newlyEliminatedNames.join(', ')}님 탈락!!`, 'error');
-        }
-
-        renderFull();
-        await syncSessionToFirestore();
-
-        // 최후의 1인 이하만 남으면 자동으로 최종 시상식 진입
-        if (getAlivePlayers().length <= 1) {
-          state.autoNextTimer = setTimeout(() => {
-            state.autoNextTimer = null;
-            if (state.phase === 'round_result') finalizeGameOver();
-          }, 2200);
-        } else if (state.autoNextRound) {
-          state.autoNextTimer = setTimeout(() => {
-            state.autoNextTimer = null;
-            if (state.phase === 'round_result') startNextRpsRound();
-          }, 3000);
-        }
-      } catch (err) {
-        console.error('가위바위보 결과 판정 오류:', err);
-        renderFull();
+      const remainingAlive = getAlivePlayers();
+      if (remainingAlive.length <= 1) {
+        state.autoNextTimer = setTimeout(() => {
+          state.autoNextTimer = null;
+          if (state.phase === 'round_result') finalizeGameOver();
+        }, 2000);
+      } else if (state.autoNextRound) {
+        state.autoNextTimer = setTimeout(() => {
+          state.autoNextTimer = null;
+          if (state.phase === 'round_result') startNextRpsRound();
+        }, 2600);
       }
     }
 
     async function finalizeGameOver() {
-      clearAllTimers(false);
+      clearAllTimers();
       const aliveSorted = state.players
         .filter((p) => !p.eliminated)
         .sort((a, b) => b.lives - a.lives);
@@ -852,28 +921,26 @@
       sfx.fanfare();
       launchConfetti(170);
       renderFull();
-      await syncSessionToFirestore();
+      syncSessionToFirestore().catch(() => {});
     }
 
     async function resetFullGame() {
-      clearAllTimers(false);
+      clearAllTimers();
       state.elimCounter = 0;
       state.finalRankings = [];
       state.roundNumber = 0;
       state.roundId = '';
       state.aiFinalHand = '';
-      state.aiShuffleHand = 'scissors';
-      state.roundVoidMessage = '';
       state.voiceCueStage = 0;
-      state.pickRemainingMs = state.pickDurationSec * 1000;
+      state.roundSummaryText = '';
+      state.roundVoidAllDead = false;
       state.phase = 'lobby';
       state.players.forEach((p) => {
         p.lives = state.maxLives;
         p.eliminated = false;
         p.eliminatedOrder = 0;
-        p.choice = '';
-        p.lastResult = '';
-        p.lostLifeThisRound = false;
+        p.chosenHand = '';
+        p.lastOutcome = '';
       });
       await resetRemotePicksForRound();
       await syncSessionToFirestore();
@@ -890,7 +957,7 @@
           customBuzzer: {
             active: !!active,
             buzzerCode: state.sessionCode || state.roomCode,
-            activeGame: active ? (targetPage ? 'rps_game' : 'board') : 'board',
+            activeGame: active ? (targetPage ? 'rps_ai' : 'board') : 'board',
             targetPage: active ? (targetPage || '') : '',
             at: Date.now(),
           },
@@ -933,18 +1000,16 @@
         roundId: state.roundId,
         maxLives: state.maxLives,
         pickDurationSec: state.pickDurationSec,
-        pickEndAt: state.pickEndAt,
-        aiFinalHand: state.phase === 'round_result' ? state.aiFinalHand : '',
-        roundVoidMessage: state.roundVoidMessage || '',
+        aiFinalHand: state.aiFinalHand,
+        roundSummaryText: state.roundSummaryText,
         players: state.players.map((p) => ({
           id: p.id,
           name: p.name,
           color: p.color,
           lives: p.lives,
           eliminated: p.eliminated,
-          choice: state.phase === 'round_result' ? (p.choice || '') : '',
-          lastResult: p.lastResult || '',
-          lostLifeThisRound: !!p.lostLifeThisRound,
+          chosenHand: state.phase === 'round_result' || state.phase === 'game_over' ? (p.chosenHand || '') : '',
+          lastOutcome: p.lastOutcome || '',
         })),
         finalRankings: state.finalRankings.map((r) => ({ rank: r.rank, id: r.player.id, name: r.player.name })),
         updatedAt: Date.now(),
@@ -953,7 +1018,7 @@
         await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
           buzzerCode: state.sessionCode,
           hubRoomCode: state.roomCode || '',
-          activeGame: 'rps_game',
+          activeGame: 'rps_ai',
           targetPage: 'custom7.html',
           exitTo: '',
           rpsState: payload,
@@ -1023,7 +1088,7 @@
 
           const tp = String(docData.targetPage || '');
           const ag = String(docData.activeGame || '');
-          if (tp === 'custom7.html' || ag === 'rps_game') {
+          if (tp === 'custom7.html' || ag === 'rps_ai') {
             state.phoneSawOwnSession = true;
           } else if (state.phoneSawOwnSession && window.location.protocol !== 'blob:') {
             const hubCode = docData.hubRoomCode || state.roomCode || state.sessionCode;
@@ -1074,30 +1139,30 @@
           }
 
           const meObj = allP.find((p) => p.id === state.phoneMyId);
-          if (data.phase === 'round_result' && prevPhase !== 'round_result') {
-            if (meObj?.lastResult === 'lose') {
+          if (data.phase === 'round_result' && prevPhase !== 'round_result' && meObj) {
+            if (meObj.lastOutcome === 'lose') {
               sfx.lose();
-              if (navigator.vibrate) navigator.vibrate([120, 40, 140]);
-            } else if (meObj && !meObj.eliminated) {
+              if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
+            } else if (meObj.lastOutcome === 'win' || meObj.lastOutcome === 'draw') {
               sfx.survive();
               if (navigator.vibrate) navigator.vibrate(60);
             }
           } else if (data.phase === 'game_over' && prevPhase !== 'game_over') {
             sfx.fanfare();
-            if (navigator.vibrate) navigator.vibrate([120, 50, 180]);
+            if (navigator.vibrate) navigator.vibrate(200);
           }
 
           const uiSig = [
             state.phoneMyId,
             state.phoneMyName,
             data.phase,
-            data.roundNumber || 0,
+            data.roundNumber,
             data.roundId || '',
             data.aiFinalHand || '',
             state.phonePickedHand || '',
             meObj?.lives ?? 0,
             meObj?.eliminated ? 1 : 0,
-            meObj?.lastResult || '',
+            meObj?.lastOutcome || '',
             allP.map((p) => p.id).join(','),
           ].join('|');
           if (uiSig === state.phoneUiSig) return;
@@ -1112,13 +1177,13 @@
       const d = state.phoneData;
       if (!d || !state.phoneMyId || d.phase !== 'choosing') return;
       const me = (d.players || []).find((p) => p.id === state.phoneMyId);
-      if (!me || me.eliminated) return;
+      if (me?.eliminated) return;
       if (!HANDS.includes(handKey)) return;
 
       getAudioCtx();
       state.phonePickedHand = handKey;
       sfx.pick();
-      if (navigator.vibrate) navigator.vibrate(25);
+      if (navigator.vibrate) navigator.vibrate(22);
       state.phoneUiSig = '';
       renderFull();
 
@@ -1145,7 +1210,7 @@
     // 8. Navigation Helpers
     // =========================================================================
     async function goBackToBoard() {
-      clearAllTimers(false);
+      clearAllTimers();
       await clearBridgeOnExit('board');
       await broadcastRoomBuzzerSignal(true, '');
       if (window.location.protocol === 'blob:') {
@@ -1159,7 +1224,7 @@
     }
 
     async function goBackOrigin() {
-      clearAllTimers(false);
+      clearAllTimers();
       await clearBridgeOnExit('hub');
       await broadcastRoomBuzzerSignal(false, '');
       if (window.location.protocol === 'blob:') {
@@ -1186,7 +1251,7 @@
           <div class="w-full max-w-[1760px] mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <button onclick="window.__rps.backToBoard()" class="text-sm sm:text-base font-black text-white hover:text-sideA transition">⚔️ 순위 결정전 · GAME #7</button>
-              <span class="px-2 py-0.5 rounded-lg bg-sideA/20 border border-sideA/50 text-pink-200 font-black text-[11px]">ROOM ${escapeHtml(state.sessionCode)}</span>
+              <span class="px-2 py-0.5 rounded-lg bg-sideA/25 border border-sideA/50 text-pink-200 font-black text-[11px]">ROOM ${escapeHtml(state.sessionCode)}</span>
               <span id="host-phone-count-badge" class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${phones.length > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
                 📱 폰 컨트롤러: ${phones.length}명
               </span>
@@ -1213,8 +1278,8 @@
         <div class="flex-1 flex items-center justify-center p-4 overflow-y-auto">
           <div class="animate-pop neon-card rounded-[34px] p-6 sm:p-9 max-w-3xl w-full border-4 border-gold glow-gold text-center space-y-6">
             <div class="space-y-2">
-              <span class="inline-block px-4 py-1 rounded-full bg-gold/20 border border-gold text-gold text-xs font-black">✊✌️✋ AI RPS SURVIVAL FINAL</span>
-              <h1 class="text-3xl sm:text-5xl font-black text-white">🏆 AI 가위바위보 최종 순위 확정!!</h1>
+              <span class="inline-block px-4 py-1 rounded-full bg-gold/20 border border-gold text-gold text-xs font-black">✊✌️✋ AI RPS SURVIVAL</span>
+              <h1 class="text-3xl sm:text-5xl font-black text-white">🏆 AI 가위바위보 최종 순위!!</h1>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
               ${state.finalRankings.map((r, i) => `
@@ -1236,7 +1301,7 @@
               `).join('')}
             </div>
             <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button onclick="window.__rps.resetAll()" class="px-7 py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-lg transition">🔄 라이프 회복 · 새 서바이벌 시작!</button>
+              <button onclick="window.__rps.resetAll()" class="px-7 py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-base shadow-lg transition">🔄 전원 부활 · 새 서바이벌 시작!</button>
               <button onclick="window.__rps.backToBoard()" class="px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">🎴 게임판으로 돌아가기</button>
             </div>
           </div>
@@ -1251,11 +1316,6 @@
       const isLobby = state.phase === 'lobby';
       const isChoosing = state.phase === 'choosing';
       const isResult = state.phase === 'round_result';
-
-      const aiShownKey = (isResult && state.aiFinalHand) ? state.aiFinalHand : state.aiShuffleHand;
-      const aiMeta = HAND_META[aiShownKey] || HAND_META.scissors;
-      const firstAlive = alive[0];
-
       const pCount = state.players.length;
       const gridLayout = pCount <= 2
         ? 'grid-cols-2 grid-rows-1'
@@ -1265,7 +1325,14 @@
                 ? 'grid-cols-2 lg:grid-cols-4 grid-rows-2 lg:grid-rows-1'
                 : (pCount <= 6
                     ? 'grid-cols-2 sm:grid-cols-3 grid-rows-3 sm:grid-rows-2'
-                    : 'grid-cols-2 sm:grid-cols-4 grid-rows-4 sm:grid-rows-2')));
+                    : (pCount <= 8
+                        ? 'grid-cols-2 sm:grid-cols-4 grid-rows-4 sm:grid-rows-2'
+                        : 'grid-cols-2 sm:grid-cols-5 grid-rows-5 sm:grid-rows-2'))));
+
+      const firstAlive = alive[0];
+      const displayAiHand = isResult && state.aiFinalHand ? state.aiFinalHand : state.aiShuffleHand;
+      const aiMeta = HAND_META[displayAiHand] || HAND_META.scissors;
+      const styleMeta = VOICE_STYLE_META[state.voiceStyle] || VOICE_STYLE_META.exciting;
 
       return `
         <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1760px] mx-auto overflow-hidden">
@@ -1279,13 +1346,16 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <div class="inline-flex items-center gap-1 bg-slate-900/90 px-2 py-1 rounded-xl border border-white/10">
-                <span class="text-[11px] font-bold text-slate-400">시간:</span>
+                <span class="text-[10px] font-bold text-slate-400">시간:</span>
                 ${[3, 5, 7].map((s) => `
-                  <button onclick="window.__rps.setPickSec(${s})" ${isChoosing ? 'disabled' : ''} class="px-2 py-0.5 rounded-lg text-[11px] font-black ${state.pickDurationSec === s ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${s}초</button>
+                  <button onclick="window.__rps.setPickSec(${s})" ${isChoosing ? 'disabled' : ''} class="px-2 py-0.5 rounded-lg text-[10px] font-black ${state.pickDurationSec === s ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${s}초</button>
                 `).join('')}
               </div>
               <button onclick="window.__rps.toggleVoice()" class="px-2.5 py-1 rounded-xl border font-black text-[11px] transition ${state.voiceEnabled ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
                 ${state.voiceEnabled ? '🎙️ 음성 ON' : '🔇 음성 OFF'}
+              </button>
+              <button onclick="window.__rps.cycleVoiceStyle()" class="px-2.5 py-1 rounded-xl border font-black text-[11px] transition bg-sideA/20 border-sideA/60 text-pink-100 hover:bg-sideA/35" title="클릭해 박진감 / 카리스마 / 하이텐션 톤 전환">
+                ${escapeHtml(styleMeta.label)}
               </button>
               <button onclick="window.__rps.toggleAutoNext()" class="px-2.5 py-1 rounded-xl border font-black text-[11px] transition ${state.autoNextRound ? 'bg-sideB/20 border-sideB text-sideB' : 'bg-slate-800 border-white/15 text-slate-400'}">
                 ${state.autoNextRound ? '⏭️ 자동진행 ON' : '⏭️ 수동진행'}
@@ -1297,41 +1367,44 @@
             </div>
           </div>
 
-          <!-- 중앙 AI 스테이지 -->
-          <div class="shrink-0 neon-card rounded-3xl px-5 py-4 border-2 ${isResult ? 'border-sideA glow-a' : 'border-white/15'} grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
-            <!-- 좌측: 라운드 안내 & 타이머 -->
-            <div class="lg:col-span-4 space-y-2 text-center lg:text-left">
-              <div class="text-xs font-black text-sideB">
-                ${isLobby ? 'READY · AI와 실시간 가위바위보 대결!' : (isChoosing ? `⚡ ${state.pickDurationSec}초 종료와 동시에 AI가 손을 냅니다!` : `ROUND ${state.roundNumber} 결과 공개 완료!`)}
-              </div>
-              <div id="rps-call-headline" class="text-2xl sm:text-3xl font-black text-white break-keep">
-                ${isLobby ? '최후의 1인이 남을 때까지 살아남으세요!' : (isChoosing ? '무엇을 낼지 빠르게 고르세요!' : (state.roundVoidMessage || `AI는 [${aiMeta.emoji} ${aiMeta.label}]를 냈습니다!`))}
-              </div>
-              ${isChoosing ? `
-                <div class="space-y-1 pt-1">
+          <!-- 중앙 AI 딜러 스테이지 -->
+          <div class="shrink-0 neon-card rounded-3xl px-5 py-4 border-2 ${isResult ? 'border-gold glow-gold' : (isChoosing ? 'border-sideA glow-a' : 'border-white/15')} flex flex-col lg:flex-row items-center justify-between gap-4">
+            <div class="flex-1 min-w-0 space-y-2 text-center lg:text-left">
+              ${isLobby ? `
+                <div class="text-xs font-black text-sideA">🤖 AI 딜러 vs 전원 서바이벌 · 기본 라이프 ${state.maxLives}개</div>
+                <div class="text-2xl sm:text-3xl font-black text-white">선택 시간 막바지에 "가위! 바위! 보!!"와 동시에 AI가 손을 냅니다!</div>
+                <div class="text-xs text-slate-400">제한 시간 내에 스마트폰에서 [가위 · 바위 · 보] 중 하나를 고르세요! (미선택 시 자동 패배)</div>
+              ` : (isChoosing ? `
+                <div class="text-xs font-black text-sideA">⚡ ${state.pickDurationSec}초 안에 스마트폰에서 선택하세요! (종료 직전 "가위! 바위! 보!!" 동시 공개)</div>
+                <div id="rps-call-banner" class="text-2xl sm:text-3xl font-black text-white">무엇을 낼지 빠르게 고르세요!</div>
+                <div class="space-y-1 max-w-xl mx-auto lg:mx-0">
                   <div class="flex items-center justify-between text-xs font-black">
                     <span class="text-slate-300">남은 선택 시간</span>
                     <span id="rps-timer-txt" class="text-2xl text-gold tabular-nums">${(state.pickRemainingMs / 1000).toFixed(1)}초</span>
                   </div>
                   <div class="w-full h-3 rounded-full bg-slate-950 border border-white/15 overflow-hidden">
-                    <div id="rps-timer-bar" class="h-full rounded-full bg-gradient-to-r from-sideA via-gold to-sideB transition-all duration-75" style="width:${Math.max(0, Math.min(100, (state.pickRemainingMs / Math.max(1, state.pickDurationSec * 1000)) * 100)).toFixed(1)}%"></div>
+                    <div id="rps-timer-bar" class="h-full rounded-full bg-gradient-to-r from-sideA via-gold to-sideB transition-all duration-75" style="width:${Math.max(0, Math.min(100, (state.pickRemainingMs / Math.max(1, state.pickTotalMs)) * 100)).toFixed(1)}%"></div>
                   </div>
                 </div>
-              ` : ''}
+              ` : `
+                <div class="text-xs font-black text-gold">ROUND ${state.roundNumber} 판정 완료!</div>
+                <div class="text-xl sm:text-3xl font-black text-white break-keep">${escapeHtml(state.roundSummaryText)}</div>
+                <div class="text-xs text-slate-300">남은 생존자 <b class="text-emerald">${alive.length}명</b> · 방장이 [다음 라운드 시작]을 누르면 다음 판이 시작됩니다!</div>
+              `)}
             </div>
 
-            <!-- 중앙: AI 대형 손 (0.0초 "보!" 타이밍에 딱 맞춰 공개!) -->
-            <div class="lg:col-span-4 flex flex-col items-center justify-center gap-2">
+            <!-- 중앙 AI 손 디스플레이 -->
+            <div class="shrink-0 flex flex-col items-center justify-center gap-2">
               <div id="ai-hand-svg-wrap" class="${isChoosing ? 'hand-shuffling' : (isResult ? 'animate-slam' : '')}">
-                ${renderHandSvg(aiShownKey, 'w-36 h-36 sm:w-44 sm:h-44')}
+                ${renderHandSvg(displayAiHand, 'w-36 h-36 sm:w-44 sm:h-44')}
               </div>
-              <div id="ai-hand-label" class="px-4 py-1 rounded-full border text-sm sm:text-base font-black ${isChoosing ? 'bg-slate-900/90 border-gold text-gold' : aiMeta.badgeCls}">
-                ${isLobby ? '🤖 AI 대기 중' : (isChoosing ? `${aiMeta.emoji} ${aiMeta.label}...?` : `🤖 AI 확정: ${aiMeta.emoji} ${aiMeta.label}`)}
+              <div id="ai-hand-label" class="px-4 py-1 rounded-full border font-black text-sm ${isResult ? aiMeta.badgeCls : 'bg-slate-900 border-gold/40 text-gold'}">
+                ${isLobby ? '🤖 AI 준비 완료' : (isResult ? `🤖 AI: ${aiMeta.emoji} ${aiMeta.label}!!` : `${aiMeta.emoji} ${aiMeta.label}...?`)}
               </div>
             </div>
 
-            <!-- 우측: 메인 액션 버튼 -->
-            <div class="lg:col-span-4 flex flex-col items-center lg:items-end justify-center gap-2">
+            <!-- 우측 액션 버튼 -->
+            <div class="shrink-0 flex flex-col items-center gap-2">
               ${isLobby ? `
                 <button onclick="window.__rps.startRound()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-sideA via-purple-500 to-sideB hover:brightness-110 active:scale-95 text-white font-black text-lg shadow-2xl glow-a transition">
                   ✊✌️✋ 1라운드 시작!!
@@ -1340,9 +1413,9 @@
                 <button onclick="window.__rps.forceReveal()" class="px-6 py-3.5 rounded-2xl bg-gold hover:brightness-110 active:scale-95 text-bgDark font-black text-sm shadow-xl transition">
                   ⚡ 즉시 가위바위보 공개!
                 </button>
-              ` : (alive.length > 1 ? `
-                <button onclick="window.__rps.startRound()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald via-teal-400 to-sideB hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-emerald transition">
-                  ⏭️ 다음 라운드 시작! (생존 ${alive.length}명)
+              ` : (alive.length >= 2 ? `
+                <button onclick="window.__rps.startRound()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald hover:brightness-110 active:scale-95 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
+                  ⏭️ 다음 라운드 시작! (${alive.length}명)
                 </button>
               ` : `
                 <button onclick="window.__rps.finishNow()" class="px-8 py-4 rounded-2xl bg-gold hover:brightness-110 text-bgDark font-black text-lg shadow-2xl glow-gold transition">
@@ -1352,14 +1425,14 @@
             </div>
           </div>
 
-          <!-- 참가자 카드 그리드 -->
+          <!-- 참가자 서바이벌 아레나 그리드 -->
           <div class="flex-1 min-h-0 w-full overflow-hidden">
             <div class="grid ${gridLayout} gap-3 sm:gap-4 h-full w-full">
               ${state.players.map((p) => {
-                const showHand = isResult && p.choice && HAND_META[p.choice];
-                const isLose = isResult && p.lastResult === 'lose';
-                const isWin = isResult && p.lastResult === 'win';
-                const isDraw = isResult && p.lastResult === 'draw';
+                const isLose = isResult && p.lastOutcome === 'lose';
+                const isWin = isResult && p.lastOutcome === 'win';
+                const isDraw = isResult && p.lastOutcome === 'draw';
+                const hm = p.chosenHand ? HAND_META[p.chosenHand] : null;
                 const borderCls = p.eliminated
                   ? 'border-slate-700/60 opacity-45 grayscale'
                   : (isLose
@@ -1368,47 +1441,52 @@
                           ? 'border-emerald glow-emerald'
                           : (isDraw
                               ? 'border-gold glow-gold'
-                              : (isChoosing && p.choice ? 'border-emerald glow-emerald' : 'border-white/15'))));
+                              : (isChoosing && p.chosenHand ? 'border-emerald glow-emerald' : 'border-white/15'))));
 
                 return `
-                  <div id="rps-player-box-${p.id}" class="neon-card rounded-3xl p-4 border-2 transition flex flex-col justify-between gap-2 h-full min-h-0 overflow-hidden ${borderCls}">
-                    <!-- 상단 이름 & 라이프 -->
-                    <div class="shrink-0 flex items-center justify-between gap-1.5">
+                  <div id="player-card-${p.id}" class="neon-card rounded-3xl p-4 border-2 transition flex flex-col justify-between gap-2 h-full min-h-0 overflow-hidden ${borderCls}">
+                    <!-- 상단 이름 & 라이프 하트 -->
+                    <div class="shrink-0 flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2 min-w-0">
                         <span class="w-3 h-3 rounded-full shrink-0" style="background:${p.color}"></span>
                         <span class="text-base sm:text-xl font-black text-white truncate">${escapeHtml(p.name)}</span>
                       </div>
-                      <div class="shrink-0 text-xs sm:text-sm font-black">
-                        ${p.eliminated ? '<span class="px-2.5 py-0.5 rounded-full bg-sideA text-white">💀 탈락</span>' : renderLivesHearts(p.lives, state.maxLives)}
+                      <div class="shrink-0 text-sm sm:text-base font-black">
+                        ${p.eliminated ? `<span class="px-2.5 py-0.5 rounded-full bg-sideA text-white text-xs">💀 탈락</span>` : renderLivesHearts(p.lives, state.maxLives)}
                       </div>
                     </div>
 
                     <!-- 중앙 선택 손 표시 -->
-                    <div class="flex-1 min-h-0 flex items-center justify-center">
-                      ${p.eliminated ? `
+                    <div class="flex-1 min-h-0 flex flex-col items-center justify-center gap-2">
+                      ${p.eliminated && !isResult ? `
                         <div class="text-5xl opacity-50">💀</div>
-                      ` : (showHand ? `
-                        <div class="animate-slam">${renderHandSvg(p.choice, 'w-24 h-24 sm:w-32 sm:h-32')}</div>
-                      ` : (isResult && !p.choice ? `
-                        <div class="text-center space-y-1">
-                          <div class="text-4xl">⏰</div>
-                          <div class="text-xs font-black text-sideA">미제출 패배!</div>
-                        </div>
-                      ` : (isChoosing ? `
-                        <div class="text-center space-y-1">
-                          <div class="text-4xl sm:text-5xl">${p.choice ? '🔒' : '🤔'}</div>
-                          <div class="text-xs font-black ${p.choice ? 'text-emerald' : 'text-slate-400'}">${p.choice ? '비밀 선택 완료!' : '고민 중...'}</div>
-                        </div>
+                        <div class="text-xs font-black text-slate-400">탈락 (관전 중)</div>
+                      ` : (isResult ? (hm ? `
+                        <div class="animate-slam">${renderHandSvg(p.chosenHand, 'w-24 h-24 sm:w-32 sm:h-32')}</div>
+                        <div class="text-base sm:text-lg font-black text-white">${hm.emoji} ${hm.label}</div>
                       ` : `
-                        <div class="text-4xl opacity-60">✊✌️✋</div>
-                      `)))}
+                        <div class="text-5xl">⏰</div>
+                        <div class="text-sm font-black text-sideA">시간 초과 (미선택)</div>
+                      `) : (isChoosing ? `
+                        <div class="text-5xl sm:text-6xl ${p.chosenHand ? 'animate-pop' : 'opacity-65'}">${p.chosenHand ? '🔒' : '🤔'}</div>
+                        <div class="text-xs sm:text-sm font-black ${p.chosenHand ? 'text-emerald' : 'text-slate-400'}">${p.chosenHand ? '비밀 선택 완료!' : '고민 중...'}</div>
+                      ` : `
+                        <div class="text-5xl opacity-75">✊✌️✋</div>
+                        <div class="text-xs font-bold text-slate-400">준비 완료</div>
+                      `))}
                     </div>
 
                     <!-- 하단 결과 배지 -->
-                    <div class="shrink-0 flex items-center justify-center">
-                      <span id="rps-status-badge-${p.id}" class="px-3 py-1 rounded-xl text-xs sm:text-sm font-black border ${isWin ? 'bg-emerald/25 border-emerald text-emerald' : (isDraw ? 'bg-gold/25 border-gold text-gold' : (isLose ? 'bg-sideA/30 border-sideA text-pink-100' : (isChoosing && p.choice ? 'bg-emerald/25 border-emerald text-emerald' : 'bg-slate-800/90 border-white/15 text-slate-300')))}">
-                        ${p.eliminated ? '탈락' : (isWin ? '🎉 승리! (생존)' : (isDraw ? '🤝 무승부 (생존)' : (isLose ? (p.lostLifeThisRound ? '💔 패배! (라이프 -1)' : '⚡ 패배 (무효 생존)') : (isChoosing && p.choice ? '🔒 선택 완료!' : '대기 중'))))}
-                      </span>
+                    <div class="shrink-0 text-center">
+                      ${isResult && p.lastOutcome ? `
+                        <span class="inline-block px-3.5 py-1 rounded-xl text-xs sm:text-sm font-black border ${isWin ? 'bg-emerald/25 border-emerald text-emerald' : (isDraw ? 'bg-gold/25 border-gold text-gold' : 'bg-sideA/30 border-sideA text-pink-100')}">
+                          ${isWin ? '🎉 승리! (생존)' : (isDraw ? '🤝 무승부! (생존)' : (state.roundVoidAllDead ? '⚡ 무효 (라이프 보호)' : (p.eliminated ? '💀 라이프 0 · 완전 탈락!' : '💔 패배! (라이프 -1)')))}
+                        </span>
+                      ` : `
+                        <span id="player-status-${p.id}" class="inline-block px-3 py-1 rounded-xl bg-slate-800/90 border border-white/10 text-slate-300 text-xs font-bold">
+                          ${p.eliminated ? '탈락' : (isChoosing && p.chosenHand ? '🔒 선택 완료!' : '대기 중')}
+                        </span>
+                      `}
                     </div>
                   </div>
                 `;
@@ -1416,14 +1494,14 @@
             </div>
           </div>
 
-          <!-- PC 프리뷰 테스트 컨트롤 바 -->
+          <!-- 하단 PC 테스트 컨트롤 바 -->
           ${isChoosing && firstAlive ? `
             <div class="shrink-0 neon-card rounded-2xl px-4 py-2 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="font-bold text-slate-300">⌨️ PC 테스트 선택 (<b class="text-gold">${escapeHtml(firstAlive.name)}</b>):</span>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button onclick="window.__rps.localPick('${firstAlive.id}', 'scissors')" class="px-4 py-1.5 rounded-xl bg-sideA hover:brightness-110 text-white font-black text-xs">[1] ✌️ 가위</button>
-                <button onclick="window.__rps.localPick('${firstAlive.id}', 'rock')" class="px-4 py-1.5 rounded-xl bg-gold hover:brightness-110 text-bgDark font-black text-xs">[2] ✊ 바위</button>
-                <button onclick="window.__rps.localPick('${firstAlive.id}', 'paper')" class="px-4 py-1.5 rounded-xl bg-sideB hover:brightness-110 text-bgDark font-black text-xs">[3] ✋ 보</button>
+                <button onclick="window.__rps.localPick('${firstAlive.id}', 'scissors')" class="px-3.5 py-1.5 rounded-xl bg-sideA hover:brightness-110 text-white font-black text-xs">[1] ✌️ 가위</button>
+                <button onclick="window.__rps.localPick('${firstAlive.id}', 'rock')" class="px-3.5 py-1.5 rounded-xl bg-gold hover:brightness-110 text-bgDark font-black text-xs">[2] ✊ 바위</button>
+                <button onclick="window.__rps.localPick('${firstAlive.id}', 'paper')" class="px-3.5 py-1.5 rounded-xl bg-sideB hover:brightness-110 text-bgDark font-black text-xs">[3] ✋ 보</button>
               </div>
             </div>
           ` : ''}
@@ -1464,7 +1542,7 @@
                 <div class="text-6xl">👀</div>
                 <div class="text-xl font-black text-pink-200">출전 명단 연결 대기 중!</div>
                 <p class="text-xs text-slate-300 leading-relaxed">
-                  방장이 <b class="text-white">${escapeHtml(state.phoneMyName || '회원')}</b>님을 참가자로 추가하면<br/>
+                  방장이 <b class="text-white">${escapeHtml(state.phoneMyName || '회원')}</b>님을 순위결정전 참가자로 추가하면<br/>
                   <b class="text-emerald">별도 이름 선택 없이 즉시 자동 연결</b>됩니다!
                 </p>
               </div>
@@ -1477,9 +1555,9 @@
         return `
           <div class="h-full flex flex-col justify-center p-5 max-w-md w-full mx-auto gap-5 overflow-y-auto">
             <div class="text-center space-y-1.5">
-              <span class="inline-block px-3.5 py-1 rounded-full bg-sideA/20 border border-sideA text-pink-200 text-xs font-black">✊✌️✋ AI 가위바위보 · CODE ${escapeHtml(state.sessionCode)}</span>
+              <span class="inline-block px-3.5 py-1 rounded-full bg-sideA/25 border border-sideA text-pink-200 text-xs font-black">✊✌️✋ AI 가위바위보 · CODE ${escapeHtml(state.sessionCode)}</span>
               <h1 class="text-2xl font-black text-white">본인 이름을 선택하세요!</h1>
-              <p class="text-xs text-slate-300">AI에게 이기거나 비기면 생존! 제한시간 안에 선택하세요!</p>
+              <p class="text-xs text-slate-300">AI에게 이기거나 비기면 생존! 최후의 1인이 우승합니다!</p>
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               ${players.map((p) => `
@@ -1495,12 +1573,15 @@
       const phase = d.phase || 'lobby';
       const isElim = !!me?.eliminated;
       const maxL = d.maxLives || 3;
+      const canPick = !isElim && phase === 'choosing';
+      const aiMeta = d.aiFinalHand && HAND_META[d.aiFinalHand] ? HAND_META[d.aiFinalHand] : null;
+      const myMeta = me?.chosenHand && HAND_META[me.chosenHand] ? HAND_META[me.chosenHand] : null;
 
       return `
         <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-hidden">
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-[10px] font-black text-pink-200 truncate">✊✌️✋ ROUND ${d.roundNumber || 1} · CODE ${escapeHtml(state.sessionCode)}</div>
+              <div class="text-[10px] font-black text-pink-200 truncate">✊✌️✋ AI 가위바위보 · ROUND ${d.roundNumber || 1} · CODE ${escapeHtml(state.sessionCode)}</div>
               <div class="text-base font-black text-white truncate flex items-center gap-2">
                 <span>${escapeHtml(me?.name || state.phoneMyName || '참가자')}</span>
                 <span class="text-xs">${isElim ? '💀 탈락' : renderLivesHearts(me?.lives ?? maxL, maxL)}</span>
@@ -1524,20 +1605,34 @@
                 </div>
               </div>
             </div>
-          ` : (isElim ? `
+          ` : (isElim && phase !== 'round_result' ? `
             <div class="flex-1 flex flex-col items-center justify-center text-center">
               <div class="neon-card rounded-3xl p-7 w-full border-2 border-sideA glow-a space-y-3">
                 <div class="text-6xl">💀</div>
-                <div class="text-2xl font-black text-sideA">라이프 0 · 탈락!</div>
-                <p class="text-xs text-slate-300">남은 생존자들의 가위바위보 대결을 관전해 주세요!</p>
+                <div class="text-2xl font-black text-sideA">라이프 0 · 완전 탈락!</div>
+                <p class="text-xs text-slate-300">남은 생존자들의 치열한 승부를 관전해 주세요!</p>
               </div>
             </div>
-          ` : (phase === 'choosing' ? `
-            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 text-center border-2 ${state.phonePickedHand ? 'border-emerald glow-emerald' : 'border-gold glow-gold'}">
+          ` : (phase === 'round_result' ? `
+            <div class="flex-1 flex flex-col items-center justify-center text-center">
+              <div class="animate-pop neon-card rounded-3xl p-7 w-full border-4 ${me?.lastOutcome === 'win' ? 'border-emerald glow-emerald' : (me?.lastOutcome === 'draw' ? 'border-gold glow-gold' : 'border-sideA glow-a')} space-y-3">
+                <div class="text-6xl">${me?.lastOutcome === 'win' ? '🎉' : (me?.lastOutcome === 'draw' ? '🤝' : (isElim ? '💀' : '💔'))}</div>
+                <div class="text-3xl font-black ${me?.lastOutcome === 'win' ? 'text-emerald' : (me?.lastOutcome === 'draw' ? 'text-gold' : 'text-sideA')}">
+                  ${me?.lastOutcome === 'win' ? '승리! 생존 성공!' : (me?.lastOutcome === 'draw' ? '무승부! 생존 성공!' : (isElim ? '라이프 0 · 탈락!' : '패배! 라이프 -1'))}
+                </div>
+                <div class="text-sm font-bold text-slate-200">
+                  AI: ${aiMeta ? `${aiMeta.emoji} ${aiMeta.label}` : '-'} vs 나: ${myMeta ? `${myMeta.emoji} ${myMeta.label}` : '미선택'}
+                </div>
+                <div class="text-lg pt-1">${renderLivesHearts(me?.lives ?? 0, maxL)}</div>
+              </div>
+            </div>
+          ` : (canPick ? `
+            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 text-center border ${state.phonePickedHand ? 'border-emerald glow-emerald' : 'border-gold glow-gold'}">
               <div class="text-sm font-black ${state.phonePickedHand ? 'text-emerald' : 'text-gold'}">
-                ${state.phonePickedHand && HAND_META[state.phonePickedHand] ? `🔒 [${HAND_META[state.phonePickedHand].emoji} ${HAND_META[state.phonePickedHand].label}] 선택 완료! (마감 전 변경 가능)` : '⚡ 지금 가위 · 바위 · 보 중 하나를 선택하세요!'}
+                ${state.phonePickedHand && HAND_META[state.phonePickedHand] ? `🔒 [${HAND_META[state.phonePickedHand].emoji} ${HAND_META[state.phonePickedHand].label}] 선택 완료! (시간 내 변경 가능)` : '⚡ 빠르게 가위 · 바위 · 보 중 하나를 고르세요!'}
               </div>
             </div>
+
             <div class="flex-1 min-h-0 flex flex-col gap-3 pb-1">
               ${HANDS.map((hk) => {
                 const m = HAND_META[hk];
@@ -1545,34 +1640,24 @@
                 return `
                   <button
                     onpointerdown="event.preventDefault(); window.__rps.phonePick('${hk}');"
-                    class="rps-pad-btn flex-1 rounded-3xl border-4 flex items-center justify-between px-6 shadow-xl bg-gradient-to-r ${m.grad} ${picked ? 'border-white ring-4 ring-emerald scale-[1.02]' : 'border-white/40 opacity-90'}">
+                    class="rps-pad-btn flex-1 rounded-3xl border-4 bg-gradient-to-r ${m.grad} flex items-center justify-between px-7 shadow-2xl ${picked ? 'border-white ring-4 ring-emerald scale-[1.02]' : 'border-white/40 opacity-90'}">
                     <div class="text-left">
-                      <div class="text-3xl font-black ${hk === 'scissors' ? 'text-white' : 'text-bgDark'}">${m.label}</div>
-                      <div class="text-xs font-bold ${hk === 'scissors' ? 'text-pink-100' : 'text-bgDark/80'}">${picked ? '✓ 선택됨!' : '터치해서 선택'}</div>
+                      <div class="text-3xl font-black text-white drop-shadow">${m.label}</div>
+                      <div class="text-xs font-black text-white/85 mt-0.5">${picked ? '✓ 현재 선택됨' : '터치해서 선택'}</div>
                     </div>
-                    <span class="text-5xl drop-shadow">${m.emoji}</span>
+                    <span class="text-6xl drop-shadow">${m.emoji}</span>
                   </button>
                 `;
               }).join('')}
-            </div>
-          ` : (phase === 'round_result' ? `
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="animate-pop neon-card rounded-3xl p-6 w-full border-4 ${me?.lastResult === 'win' ? 'border-emerald glow-emerald' : (me?.lastResult === 'draw' ? 'border-gold glow-gold' : 'border-sideA glow-a')} space-y-3">
-                <div class="text-5xl">${me?.lastResult === 'win' ? '🎉' : (me?.lastResult === 'draw' ? '🤝' : '💔')}</div>
-                <div class="text-2xl font-black ${me?.lastResult === 'win' ? 'text-emerald' : (me?.lastResult === 'draw' ? 'text-gold' : 'text-sideA')}">
-                  ${me?.lastResult === 'win' ? 'AI 격파! 생존!!' : (me?.lastResult === 'draw' ? '무승부! 생존!!' : (me?.lostLifeThisRound ? '패배! 라이프 -1' : '전원 탈락 위기 무효 생존!'))}
-                </div>
-                <div class="text-xs font-bold text-slate-300">
-                  AI: ${d.aiFinalHand && HAND_META[d.aiFinalHand] ? `${HAND_META[d.aiFinalHand].emoji} ${HAND_META[d.aiFinalHand].label}` : '-'} · 나: ${me?.choice && HAND_META[me.choice] ? `${HAND_META[me.choice].emoji} ${HAND_META[me.choice].label}` : '미제출'}
-                </div>
-              </div>
             </div>
           ` : `
             <div class="flex-1 flex flex-col items-center justify-center text-center">
               <div class="neon-card rounded-3xl p-7 w-full border border-sideA/40 space-y-3">
                 <div class="text-6xl">✊✌️✋</div>
-                <div class="text-xl font-black text-pink-200">AI 가위바위보 준비 중!</div>
-                <p class="text-xs text-slate-300 leading-relaxed">방장이 라운드를 시작하면<br/>가위 · 바위 · 보 버튼이 바로 열립니다!</p>
+                <div class="text-xl font-black text-gold">라운드 시작 대기 중!</div>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  방장이 라운드를 시작하면 이 화면에<br/><b>가위 · 바위 · 보</b> 대형 버튼이 열립니다!
+                </p>
               </div>
             </div>
           `)))}
@@ -1581,14 +1666,14 @@
     }
 
     // =========================================================================
-    // 11. Modals (Contestants, Phone QR)
+    // 11. Modals (Contestants & Lives, Phone QR)
     // =========================================================================
     function renderContestantsModalBody() {
       const body = document.getElementById('contestants-modal-body');
       if (!body) return;
       body.innerHTML = `
-        <div class="bg-slate-900/80 rounded-2xl p-3 border border-white/10 flex items-center justify-between">
-          <span class="text-xs font-black text-gold">❤️ 시작 라이프 설정</span>
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-white/10 flex items-center justify-between">
+          <span class="text-xs font-black text-gold">❤️ 기본 라이프 수</span>
           <div class="flex gap-1.5">
             ${[2, 3, 5].map((n) => `
               <button onclick="window.__rps.setMaxLives(${n})" class="px-3 py-1 rounded-xl text-xs font-black ${state.maxLives === n ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${n}개</button>
@@ -1650,8 +1735,8 @@
 
       body.innerHTML = `
         <div class="text-xs text-slate-300 leading-relaxed">
-          참가자들이 스마트폰 카메라로 스캔하면<br/>
-          <b class="text-pink-200">✌️ 가위 · ✊ 바위 · ✋ 보 선택 패드</b>가 바로 열립니다!
+          참가자들이 스마트폰 카메라로 스캔하고 <b>본인 이름</b>을 고르면,<br/>
+          <b class="text-pink-200">가위 · 바위 · 보 선택 버튼</b>이 바로 열립니다!
         </div>
         <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto">
           <div id="phone-qr-canvas" class="w-[184px] h-[184px] flex items-center justify-center"></div>
@@ -1689,7 +1774,7 @@
     }
 
     // =========================================================================
-    // 12. Events, Keyboard Shortcuts, Global API & Init
+    // 12. Events, PC Keyboard Test Controls, Global API & Init
     // =========================================================================
     function bindStaticEvents() {
       const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -1734,12 +1819,26 @@
         } catch (_) {}
       },
       testVoice: () => {
-        speakShortCue('가위! 바위! 보!', 1.15);
-        showToast('🔊 "가위! 바위! 보!" 사운드 테스트!', 'info');
+        const meta = VOICE_STYLE_META[state.voiceStyle] || VOICE_STYLE_META.exciting;
+        speakShortCue('가위!', 1);
+        setTimeout(() => speakShortCue('바위!', 2), 680);
+        setTimeout(() => speakShortCue('보!!', 3), 1360);
+        showToast(`🔊 [${meta.label}] "가위! 바위! 보!!" 박진감 테스트!`, 'info');
+      },
+      cycleVoiceStyle: () => {
+        const order = ['exciting', 'deep', 'hype'];
+        const nextIdx = (order.indexOf(state.voiceStyle) + 1) % order.length;
+        state.voiceStyle = order[nextIdx];
+        loadKoreanVoices();
+        const meta = VOICE_STYLE_META[state.voiceStyle];
+        renderFull();
+        speakShortCue('가위!', 1);
+        setTimeout(() => speakShortCue('바위!', 2), 680);
+        setTimeout(() => speakShortCue('보!!', 3), 1360);
+        showToast(`🎙️ 음성 스타일 변경: ${meta.label}`, 'success');
       },
       setPickSec: (s) => {
-        state.pickDurationSec = Math.max(3, Math.min(10, Number(s) || 5));
-        state.pickRemainingMs = state.pickDurationSec * 1000;
+        state.pickDurationSec = s;
         sfx.pop();
         renderFull();
       },
@@ -1763,12 +1862,15 @@
       forceReveal: () => resolveCurrentRpsRound(false),
       finishNow: finalizeGameOver,
       resetAll: () => { sfx.pop(); resetFullGame(); },
-      localPick: (pid, hk) => { sfx.pick(); applyPlayerHandPick(pid, hk, state.roundId); },
+      localPick: (pid, handKey) => {
+        sfx.pick();
+        applyPlayerHandPick(pid, handKey, state.roundId);
+      },
 
       openContestants: () => { renderContestantsModalBody(); openModal('contestants-modal'); },
       setMaxLives: (n) => {
-        state.maxLives = Math.max(1, Math.min(5, Number(n) || 3));
-        state.players.forEach((p) => { if (!p.eliminated) p.lives = state.maxLives; });
+        state.maxLives = n;
+        state.players.forEach((p) => { p.lives = n; p.eliminated = false; p.eliminatedOrder = 0; });
         sfx.pop();
         syncSessionToFirestore();
         renderContestantsModalBody();
@@ -1783,7 +1885,7 @@
           if (p) {
             state.players.push({
               id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-              lives: state.maxLives, eliminated: false, eliminatedOrder: 0, choice: '', lastResult: '', lostLifeThisRound: false,
+              lives: state.maxLives, eliminated: false, eliminatedOrder: 0, chosenHand: '', lastOutcome: '',
             });
           }
         }
@@ -1807,7 +1909,7 @@
           name: roomMatch ? roomMatch.name : name,
           avatar: roomMatch?.avatar || '',
           color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-          lives: state.maxLives, eliminated: false, eliminatedOrder: 0, choice: '', lastResult: '', lostLifeThisRound: false,
+          lives: state.maxLives, eliminated: false, eliminatedOrder: 0, chosenHand: '', lastOutcome: '',
         });
         if (inp) inp.value = '';
         sfx.pop();
@@ -1911,14 +2013,14 @@
             const matched = roomPool.find((p) => p.id === id || p.name === name);
             return {
               id, name, avatar: matched?.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-              lives: state.maxLives, eliminated: false, eliminatedOrder: 0, choice: '', lastResult: '', lostLifeThisRound: false,
+              lives: state.maxLives, eliminated: false, eliminatedOrder: 0, chosenHand: '', lastOutcome: '',
             };
           });
           if (parsed.length >= 2) state.players = parsed;
         } else if (roomPool.length >= 2) {
           state.players = roomPool.slice(0, 10).map((p, i) => ({
             id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-            lives: state.maxLives, eliminated: false, eliminatedOrder: 0, choice: '', lastResult: '', lostLifeThisRound: false,
+            lives: state.maxLives, eliminated: false, eliminatedOrder: 0, chosenHand: '', lastOutcome: '',
           }));
         }
 
@@ -1927,7 +2029,7 @@
         await syncSessionToFirestore();
         await broadcastRoomBuzzerSignal(true, 'custom7.html');
       } catch (err) {
-        console.warn('가위바위보 초기화 오류:', err);
+        console.warn('AI 가위바위보 초기화 오류:', err);
         renderFull();
       }
     }
