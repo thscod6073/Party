@@ -488,6 +488,11 @@
       flagUp: () => { playTone(520, 0.06, 'triangle', 0.1, 0); playTone(780, 0.08, 'triangle', 0.1, 0.04); },
       flagDown: () => { playTone(460, 0.06, 'triangle', 0.1, 0); playTone(310, 0.08, 'triangle', 0.1, 0.04); },
       stepOk: () => { playTone(587, 0.08, 'triangle', 0.12, 0); playTone(880, 0.14, 'triangle', 0.14, 0.06); },
+      survive: () => {
+        playTone(523, 0.09, 'triangle', 0.13, 0);
+        playTone(659, 0.09, 'triangle', 0.13, 0.07);
+        playTone(784, 0.18, 'triangle', 0.15, 0.14);
+      },
       mistake: () => {
         playTone(230, 0.18, 'sawtooth', 0.15, 0);
         playTone(165, 0.34, 'square', 0.15, 0.12);
@@ -1317,16 +1322,26 @@
             state.phoneWhiteState = 'mid';
           }
 
+          const meObj = allP.find((p) => p.id === state.phoneMyId);
+
           if (data.phase === 'mistake_stop' && prevPhase !== 'mistake_stop') {
-            sfx.mistake();
-            if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
+            const offenders = data.mistakeInfo?.offenders || [];
+            const iMadeMistake = offenders.some((o) => o.id === state.phoneMyId);
+            if (iMadeMistake) {
+              // 본인이 틀린 경우: 실패 효과음 + 강한 진동
+              sfx.mistake();
+              if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
+            } else if (meObj && !meObj.eliminated) {
+              // 본인은 안 틀리고 상대방이 틀린 경우: 성공 효과음 + 짧은 진동
+              sfx.survive();
+              if (navigator.vibrate) navigator.vibrate(60);
+            }
           } else if (data.phase === 'game_over' && prevPhase !== 'game_over') {
             sfx.fanfare();
             if (navigator.vibrate) navigator.vibrate(200);
           }
 
           // 다른 참가자 조작·접속 변경 시 터치 중인 4분할 버튼 DOM 파괴 방지!
-          const meObj = allP.find((p) => p.id === state.phoneMyId);
           const uiSig = [
             state.phoneMyId,
             state.phoneMyName,
@@ -1852,6 +1867,9 @@
       const phase = d.phase || 'lobby';
       const isElim = !!me?.eliminated;
       const canControl = !isElim && (phase === 'speaking' || phase === 'waiting');
+      const mistakeOffenders = d.mistakeInfo?.offenders || [];
+      const myMistakeObj = mistakeOffenders.find((o) => o.id === state.phoneMyId);
+      const iMadeMistake = phase === 'mistake_stop' && !!myMistakeObj;
 
       return `
         <div class="h-full flex flex-col justify-between p-3.5 max-w-md w-full mx-auto gap-3 overflow-hidden">
@@ -1892,13 +1910,19 @@
             </div>
           ` : `
             <!-- 현재 상태 알림 스트립 -->
-            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 text-center border ${phase === 'mistake_stop' ? 'border-sideA glow-a' : (canControl ? 'border-sideB glow-b' : 'border-white/10')}">
+            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 text-center border ${phase === 'mistake_stop' ? (iMadeMistake ? 'border-sideA glow-a' : 'border-emerald glow-emerald') : (canControl ? 'border-sideB glow-b' : 'border-white/10')}">
               ${phase === 'countdown' ? `
                 <div class="text-sm font-black text-gold">양손 엄지 준비!! <span class="text-2xl ml-1">${d.countdownVal}</span></div>
               ` : (phase === 'mistake_stop' ? `
-                <div class="text-sm font-black text-pink-200">
-                  🚨 삐—! ${(d.mistakeInfo?.offenders || []).map((o) => o.name).join(', ')} 실수! 잠시 후 재대결!
-                </div>
+                ${iMadeMistake ? `
+                  <div class="text-sm font-black text-pink-200">
+                    🚨 삐—! 내가 실수했습니다! (${escapeHtml(myMistakeObj.reason || '실수')}) 잠시 후 재대결!
+                  </div>
+                ` : `
+                  <div class="text-sm font-black text-emerald">
+                    ✅ 나는 성공! (${escapeHtml(mistakeOffenders.map((o) => o.name).join(', '))} 실수!) 잠시 후 재대결!
+                  </div>
+                `}
               ` : (canControl ? `
                 <div class="text-xs font-black text-sideB">
                   ${d.currentLevelLabel || '음성을 듣고 바로 누르세요!'} · 현재: 🔵${formatSingleFlagLabel(state.phoneBlueState)} ⚪${formatSingleFlagLabel(state.phoneWhiteState)}
