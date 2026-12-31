@@ -128,6 +128,20 @@
     </div>
   </div>
 
+  <!-- 🎙️ 커스텀 음성 업로드 모달 (MP3 / WAV / M4A 영구 저장) -->
+  <div id="voice-modal" class="hidden fixed inset-0 z-[83] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col border border-purple-400/55 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
+        <div>
+          <h2 class="text-lg font-black text-purple-200">🎙️ 커스텀 "가위! 바위! 보!!" 음성 업로드</h2>
+          <p class="text-xs text-slate-400 mt-0.5">클로바더빙·타입캐스트·직접 녹음한 MP3/WAV/M4A를 올리면 전자음 대신 실제 음성으로 재생됩니다! (브라우저 영구 저장)</p>
+        </div>
+        <button id="close-voice-modal-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="voice-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
   <!-- 메인 앱 루트 -->
   <div id="app" class="h-[100dvh] flex flex-col overflow-hidden"></div>
 
@@ -164,6 +178,100 @@
     } catch (err) {
       console.warn('Firebase 초기화 실패 - 로컬 데모 모드로 동작:', err);
       connectionMode = 'local';
+    }
+
+    // =========================================================================
+    // 1-B. IndexedDB Storage for Custom Voice Clips (MP3 / WAV / M4A)
+    // =========================================================================
+    const VOICE_DB_NAME = 'Party2026RpsVoiceDB_v1';
+    const VOICE_DB_VER = 1;
+    let voiceDbPromise = null;
+
+    function openVoiceDB() {
+      if (voiceDbPromise) return voiceDbPromise;
+      voiceDbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(VOICE_DB_NAME, VOICE_DB_VER);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains('clips')) {
+              d.createObjectStore('clips', { keyPath: 'key' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return voiceDbPromise;
+    }
+
+    async function voiceIdbGetAll() {
+      const d = await openVoiceDB();
+      if (!d) return {};
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('clips', 'readonly');
+          const req = tx.objectStore('clips').getAll();
+          req.onsuccess = () => {
+            const map = {};
+            for (const row of (req.result || [])) {
+              if (row?.key && row?.dataUrl) map[row.key] = row;
+            }
+            resolve(map);
+          };
+          req.onerror = () => resolve({});
+        } catch (_) { resolve({}); }
+      });
+    }
+
+    async function voiceIdbPut(record) {
+      const d = await openVoiceDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('clips', 'readwrite');
+          tx.objectStore('clips').put({ ...record, updatedAt: Date.now() });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) { resolve(); }
+      });
+    }
+
+    async function voiceIdbDelete(key) {
+      const d = await openVoiceDB();
+      if (!d) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = d.transaction('clips', 'readwrite');
+          tx.objectStore('clips').delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) { resolve(); }
+      });
+    }
+
+    function readAudioFileWithDuration(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const dataUrl = e.target.result;
+          const probe = new Audio();
+          let done = false;
+          const finish = (dur) => {
+            if (done) return;
+            done = true;
+            resolve({ dataUrl, durationSec: (isFinite(dur) && dur > 0.1) ? dur : 1.8 });
+          };
+          probe.onloadedmetadata = () => finish(probe.duration);
+          probe.onerror = () => finish(1.8);
+          setTimeout(() => finish(1.8), 2500);
+          probe.src = dataUrl;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
     }
 
     // =========================================================================
@@ -330,6 +438,9 @@
       pickDurationSec: 5,     // 기본 5초 선택 시간 (3/5/7초 변경 가능)
       voiceEnabled: true,
       voiceStyle: 'exciting', // 'exciting' (박진감) | 'deep' (카리스마) | 'hype' (하이텐션)
+      customVoice: {},        // { full?, clip1?, clip2?, clip3? }
+      customVoiceSyncOffsetMs: Number(safeLSGet('party2026_rps_voice_offset', '150')) || 150,
+      customFullVoicePlayed: false,
       autoNextRound: false,   // 기본 수동 진행 (방장이 다음 라운드 시작 버튼 클릭 시 진행)
       botAutoPlay: false,
       availableVoices: [],
@@ -636,8 +747,47 @@
     }
 
     // 카운트다운 박자에 딱 맞춰 "가위!" → "바위!" → "보!!"를 단계별 고조 톤 + 드럼 임팩트와 함께 발화
+    let activeCustomAudio = null;
+
+    function stopCustomVoiceAudio() {
+      if (activeCustomAudio) {
+        try {
+          activeCustomAudio.pause();
+          activeCustomAudio.currentTime = 0;
+        } catch (_) {}
+        activeCustomAudio = null;
+      }
+    }
+
+    function playCustomVoiceSlot(slotKey) {
+      const slot = state.customVoice?.[slotKey];
+      if (!slot || !slot.dataUrl) return false;
+      try {
+        stopCustomVoiceAudio();
+        const a = new Audio(slot.dataUrl);
+        a.volume = 1.0;
+        activeCustomAudio = a;
+        a.onended = () => { if (activeCustomAudio === a) activeCustomAudio = null; };
+        a.play().catch(() => {});
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function hasAnyCustomVoice() {
+      const cv = state.customVoice || {};
+      return !!(cv.full || cv.clip1 || cv.clip2 || cv.clip3);
+    }
+
     function speakShortCue(word, step = 1) {
       const idx = Math.max(0, Math.min(2, Number(step || 1) - 1));
+      const clipKey = `clip${idx + 1}`;
+      // 개별 커스텀 음성이 업로드되어 있으면 전자음 없이 실제 음성만 깔끔하게 재생!
+      if (state.voiceEnabled && state.customVoice?.[clipKey]?.dataUrl) {
+        playCustomVoiceSlot(clipKey);
+        return;
+      }
       sfx.cueBeat(idx + 1);
       if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
       try {
@@ -670,6 +820,7 @@
         state.botTimers = [];
       }
       if (!keepSpeech) {
+        stopCustomVoiceAudio();
         if (state.currentUtterance) {
           state.currentUtterance.onend = null;
           state.currentUtterance.onerror = null;
@@ -725,6 +876,7 @@
       state.roundSummaryText = '';
       state.roundVoidAllDead = false;
       state.voiceCueStage = 0;
+      state.customFullVoicePlayed = false;
       state.pickTotalMs = state.pickDurationSec * 1000;
       state.pickRemainingMs = state.pickTotalMs;
       state.pickEndAt = Date.now() + state.pickTotalMs;
@@ -777,26 +929,40 @@
           barEl.style.width = `${pct.toFixed(1)}%`;
         }
 
-        // 남은 1.75초: "가위!"
-        if (rem <= 1750 && state.voiceCueStage < 1) {
-          state.voiceCueStage = 1;
-          speakShortCue('가위!', 1);
-          if (lblEl) lblEl.textContent = '🔊 가위!';
-          if (callEl) callEl.textContent = '✌️ 가위...!';
-        }
-        // 남은 1.00초: "바위!"
-        if (rem <= 1000 && state.voiceCueStage < 2) {
-          state.voiceCueStage = 2;
-          speakShortCue('바위!', 2);
-          if (lblEl) lblEl.textContent = '🔊 바위!';
-          if (callEl) callEl.textContent = '✊ 바위...!';
-        }
-        // 남은 0.25초: "보!!" (0.0초 AI 손 공개와 완벽 동시 타이밍!)
-        if (rem <= 250 && state.voiceCueStage < 3) {
-          state.voiceCueStage = 3;
-          speakShortCue('보!!', 3);
-          if (lblEl) lblEl.textContent = '🔊 보!!';
-          if (callEl) callEl.textContent = '✋ 보!!';
+        // 통합 커스텀 음성("가위! 바위! 보!!")이 등록된 경우: 음성 끝이 0.0초에 딱 맞도록 자동 시작!
+        const fullVoice = state.voiceEnabled ? state.customVoice?.full : null;
+        if (fullVoice && fullVoice.dataUrl) {
+          const durMs = Math.round((Number(fullVoice.durationSec) || 1.8) * 1000);
+          const triggerAtMs = Math.min(state.pickTotalMs - 80, Math.max(350, durMs - state.customVoiceSyncOffsetMs));
+          if (rem <= triggerAtMs && !state.customFullVoicePlayed) {
+            state.customFullVoicePlayed = true;
+            state.voiceCueStage = 3;
+            playCustomVoiceSlot('full');
+            if (lblEl) lblEl.textContent = '🎙️ 가위! 바위! 보!!';
+            if (callEl) callEl.textContent = '🎙️ 가위! 바위! 보!!';
+          }
+        } else {
+          // 남은 1.75초: "가위!"
+          if (rem <= 1750 && state.voiceCueStage < 1) {
+            state.voiceCueStage = 1;
+            speakShortCue('가위!', 1);
+            if (lblEl) lblEl.textContent = '🔊 가위!';
+            if (callEl) callEl.textContent = '✌️ 가위...!';
+          }
+          // 남은 1.00초: "바위!"
+          if (rem <= 1000 && state.voiceCueStage < 2) {
+            state.voiceCueStage = 2;
+            speakShortCue('바위!', 2);
+            if (lblEl) lblEl.textContent = '🔊 바위!';
+            if (callEl) callEl.textContent = '✊ 바위...!';
+          }
+          // 남은 0.25초: "보!!" (0.0초 AI 손 공개와 완벽 동시 타이밍!)
+          if (rem <= 250 && state.voiceCueStage < 3) {
+            state.voiceCueStage = 3;
+            speakShortCue('보!!', 3);
+            if (lblEl) lblEl.textContent = '🔊 보!!';
+            if (callEl) callEl.textContent = '✋ 보!!';
+          }
         }
 
         if (rem <= 0) {
@@ -839,7 +1005,9 @@
       state.pickRemainingMs = 0;
 
       if (!fromTimer) {
-        speakShortCue('보!!', 3);
+        if (state.voiceEnabled && state.customVoice?.clip3?.dataUrl) playCustomVoiceSlot('clip3');
+        else if (state.voiceEnabled && state.customVoice?.full?.dataUrl) playCustomVoiceSlot('full');
+        else speakShortCue('보!!', 3);
       }
       sfx.rpsSlam();
 
@@ -1257,6 +1425,7 @@
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__rps.openVoiceModal()" class="px-3 py-1.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400 text-xs font-black text-purple-100 transition">🎙️ 내 음성 넣기 ${hasAnyCustomVoice() ? '(적용됨✓)' : '(MP3)'}</button>
               <button onclick="window.__rps.testVoice()" class="px-3 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/35 border border-gold/50 text-xs font-black text-gold transition">🔊 음성 테스트</button>
               <button onclick="window.__rps.openPhoneQr()" class="px-3 py-1.5 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-xs font-black text-cyan-100 transition">📱 폰 컨트롤러 QR</button>
               <button onclick="window.__rps.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
@@ -1510,164 +1679,97 @@
     }
 
     // =========================================================================
-    // 10. Participant Smartphone Controller View (?mode=phone)
+    // 11. Modals (Custom Voice Upload, Contestants & Lives, Phone QR)
     // =========================================================================
-    function renderPhoneView() {
-      const d = state.phoneData;
-      if (!d) {
-        return `
-          <div class="h-full flex flex-col items-center justify-center p-6 text-center gap-3">
-            <div class="w-12 h-12 rounded-full border-4 border-sideA/30 border-t-sideA animate-spin"></div>
-            <div class="text-base font-black text-pink-200">AI 가위바위보 방(${escapeHtml(state.sessionCode)}) 연결 중...</div>
+    function renderVoiceModalBody() {
+      const body = document.getElementById('voice-modal-body');
+      if (!body) return;
+      const cv = state.customVoice || {};
+      const fullSlot = cv.full || null;
+      const clipDefs = [
+        { key: 'clip1', badge: '1박자 · 1.75초 전', label: '✌️ "가위!" 파일' },
+        { key: 'clip2', badge: '2박자 · 1.00초 전', label: '✊ "바위!" 파일' },
+        { key: 'clip3', badge: '3박자 · 0.25초 전', label: '✋ "보!!" 파일' },
+      ];
+
+      body.innerHTML = `
+        <div class="rounded-2xl p-3.5 bg-slate-900/90 border border-gold/35 text-xs text-slate-200 leading-relaxed space-y-1">
+          <div>💡 <b class="text-gold">추천 음성 제작 방법:</b> <b>클로바더빙</b> · <b>타입캐스트</b> · <b>ElevenLabs</b>에서 에너지 넘치는 성우로 <b>"가위! 바위! 보!!"</b>를 만들거나, 스마트폰 녹음기로 직접 녹음한 파일(MP3/WAV/M4A)을 올려주세요!</div>
+          <div class="text-slate-400">업로드한 음성은 이 브라우저에 영구 저장되며, 전자음/기계음 대신 실제 음성이 바로 재생됩니다.</div>
+        </div>
+
+        <!-- 방법 1: 통합 1개 파일 (가장 추천!) -->
+        <div class="rounded-2xl p-4 bg-slate-900/85 border-2 ${fullSlot ? 'border-emerald/70' : 'border-purple-400/50'} space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-lg bg-purple-500/25 text-purple-200 text-[11px] font-black">⭐ 가장 추천 · 통합 1개 파일</span>
+              <div class="text-sm font-black text-white mt-1">"가위! 바위! 보!!" 한 번에 녹음된 파일 업로드</div>
+            </div>
+            ${fullSlot ? `<span class="text-xs font-black text-emerald shrink-0">✓ 적용됨 (${Number(fullSlot.durationSec || 0).toFixed(2)}초)</span>` : `<span class="text-xs text-slate-500 shrink-0">미등록</span>`}
           </div>
-        `;
-      }
 
-      const players = d.players || [];
-      const me = players.find((p) => p.id === state.phoneMyId);
-      const hasKnownIdentity = !!(state.phonePid || normPlayerName(state.phoneMyName));
-
-      if (!me && hasKnownIdentity) {
-        return `
-          <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-hidden">
-            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-[10px] font-black text-pink-200 truncate">✊✌️✋ AI 가위바위보 · CODE ${escapeHtml(state.sessionCode)}</div>
-                <div class="text-base font-black text-white truncate">${escapeHtml(state.phoneMyName || '방 참가자')}</div>
+          ${fullSlot ? `
+            <div class="rounded-xl bg-slate-950/90 border border-white/10 p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-slate-200 truncate">🎵 ${escapeHtml(fullSlot.name || '커스텀 통합 음성')}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="window.__rps.previewVoiceSlot('full')" class="px-3 py-1 rounded-lg bg-emerald text-bgDark font-black text-xs">▶️ 들어보기</button>
+                  <button onclick="window.__rps.removeVoiceSlot('full')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-sideA text-slate-300 hover:text-white font-black text-xs">삭제</button>
+                </div>
               </div>
-              <button onclick="window.__rps.phoneChangeSelf()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">이름변경</button>
-            </div>
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="neon-card rounded-3xl p-7 w-full border border-sideA/35 space-y-3">
-                <div class="text-6xl">👀</div>
-                <div class="text-xl font-black text-pink-200">출전 명단 연결 대기 중!</div>
-                <p class="text-xs text-slate-300 leading-relaxed">
-                  방장이 <b class="text-white">${escapeHtml(state.phoneMyName || '회원')}</b>님을 순위결정전 참가자로 추가하면<br/>
-                  <b class="text-emerald">별도 이름 선택 없이 즉시 자동 연결</b>됩니다!
-                </p>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
-      if (!me && players.length > 0) {
-        return `
-          <div class="h-full flex flex-col justify-center p-5 max-w-md w-full mx-auto gap-5 overflow-y-auto">
-            <div class="text-center space-y-1.5">
-              <span class="inline-block px-3.5 py-1 rounded-full bg-sideA/25 border border-sideA text-pink-200 text-xs font-black">✊✌️✋ AI 가위바위보 · CODE ${escapeHtml(state.sessionCode)}</span>
-              <h1 class="text-2xl font-black text-white">본인 이름을 선택하세요!</h1>
-              <p class="text-xs text-slate-300">AI에게 이기거나 비기면 생존! 최후의 1인이 우승합니다!</p>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5">
-              ${players.map((p) => `
-                <button onclick="window.__rps.phoneSelectSelf('${p.id}')" class="p-4 rounded-2xl bg-slate-900/90 border-2 border-white/15 hover:border-sideA text-base font-black text-white active:scale-95 transition">
-                  ${escapeHtml(p.name)}
-                </button>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }
-
-      const phase = d.phase || 'lobby';
-      const isElim = !!me?.eliminated;
-      const maxL = d.maxLives || 3;
-      const canPick = !isElim && phase === 'choosing';
-      const aiMeta = d.aiFinalHand && HAND_META[d.aiFinalHand] ? HAND_META[d.aiFinalHand] : null;
-      const myMeta = me?.chosenHand && HAND_META[me.chosenHand] ? HAND_META[me.chosenHand] : null;
-
-      return `
-        <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-hidden">
-          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[10px] font-black text-pink-200 truncate">✊✌️✋ AI 가위바위보 · ROUND ${d.roundNumber || 1} · CODE ${escapeHtml(state.sessionCode)}</div>
-              <div class="text-base font-black text-white truncate flex items-center gap-2">
-                <span>${escapeHtml(me?.name || state.phoneMyName || '참가자')}</span>
-                <span class="text-xs">${isElim ? '💀 탈락' : renderLivesHearts(me?.lives ?? maxL, maxL)}</span>
-              </div>
-            </div>
-            <button onclick="window.__rps.phoneChangeSelf()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">이름변경</button>
-          </div>
-
-          ${phase === 'game_over' ? `
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="animate-pop neon-card rounded-3xl p-6 w-full border-2 border-gold glow-gold space-y-3">
-                <div class="text-5xl">🏆</div>
-                <div class="text-2xl font-black text-gold">AI 가위바위보 최종 종료!</div>
-                <div class="space-y-1.5 text-left">
-                  ${(d.finalRankings || []).map((r) => `
-                    <div class="px-3 py-2 rounded-xl ${r.id === state.phoneMyId ? 'bg-gold/20 border border-gold text-gold' : 'bg-slate-900 text-white'} font-black text-sm flex justify-between">
-                      <span>${r.rank}위 · ${escapeHtml(r.name)}</span>
-                      <span>${r.rank === 1 ? '🥇' : (r.rank === 2 ? '🥈' : (r.rank === 3 ? '🥉' : ''))}</span>
-                    </div>
-                  `).join('')}
+              <div class="space-y-1 pt-1 border-t border-white/10">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-gold">⏱️ AI 공개 싱크 미세 조절 ("보!!" 타이밍 맞추기)</span>
+                  <span id="voice-offset-val" class="font-black text-sideB tabular-nums">${state.customVoiceSyncOffsetMs >= 0 ? '+' : ''}${(state.customVoiceSyncOffsetMs / 1000).toFixed(2)}초</span>
+                </div>
+                <input type="range" min="-500" max="800" step="50" value="${state.customVoiceSyncOffsetMs}"
+                  oninput="window.__rps.setVoiceSyncOffset(this.value)"
+                  class="w-full accent-emerald cursor-pointer" />
+                <div class="flex justify-between text-[10px] text-slate-400">
+                  <span>← 음성을 더 일찍 시작</span>
+                  <span>음성을 더 늦게 시작 →</span>
                 </div>
               </div>
             </div>
-          ` : (isElim && phase !== 'round_result' ? `
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="neon-card rounded-3xl p-7 w-full border-2 border-sideA glow-a space-y-3">
-                <div class="text-6xl">💀</div>
-                <div class="text-2xl font-black text-sideA">라이프 0 · 완전 탈락!</div>
-                <p class="text-xs text-slate-300">남은 생존자들의 치열한 승부를 관전해 주세요!</p>
-              </div>
-            </div>
-          ` : (phase === 'round_result' ? `
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="animate-pop neon-card rounded-3xl p-7 w-full border-4 ${me?.lastOutcome === 'win' ? 'border-emerald glow-emerald' : (me?.lastOutcome === 'draw' ? 'border-gold glow-gold' : 'border-sideA glow-a')} space-y-3">
-                <div class="text-6xl">${me?.lastOutcome === 'win' ? '🎉' : (me?.lastOutcome === 'draw' ? '🤝' : (isElim ? '💀' : '💔'))}</div>
-                <div class="text-3xl font-black ${me?.lastOutcome === 'win' ? 'text-emerald' : (me?.lastOutcome === 'draw' ? 'text-gold' : 'text-sideA')}">
-                  ${me?.lastOutcome === 'win' ? '승리! 생존 성공!' : (me?.lastOutcome === 'draw' ? '무승부! 생존 성공!' : (isElim ? '라이프 0 · 탈락!' : '패배! 라이프 -1'))}
-                </div>
-                <div class="text-sm font-bold text-slate-200">
-                  AI: ${aiMeta ? `${aiMeta.emoji} ${aiMeta.label}` : '-'} vs 나: ${myMeta ? `${myMeta.emoji} ${myMeta.label}` : '미선택'}
-                </div>
-                <div class="text-lg pt-1">${renderLivesHearts(me?.lives ?? 0, maxL)}</div>
-              </div>
-            </div>
-          ` : (canPick ? `
-            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 text-center border ${state.phonePickedHand ? 'border-emerald glow-emerald' : 'border-gold glow-gold'}">
-              <div class="text-sm font-black ${state.phonePickedHand ? 'text-emerald' : 'text-gold'}">
-                ${state.phonePickedHand && HAND_META[state.phonePickedHand] ? `🔒 [${HAND_META[state.phonePickedHand].emoji} ${HAND_META[state.phonePickedHand].label}] 선택 완료! (시간 내 변경 가능)` : '⚡ 빠르게 가위 · 바위 · 보 중 하나를 고르세요!'}
-              </div>
-            </div>
+          ` : ''}
 
-            <div class="flex-1 min-h-0 flex flex-col gap-3 pb-1">
-              ${HANDS.map((hk) => {
-                const m = HAND_META[hk];
-                const picked = state.phonePickedHand === hk;
-                return `
-                  <button
-                    onpointerdown="event.preventDefault(); window.__rps.phonePick('${hk}');"
-                    class="rps-pad-btn flex-1 rounded-3xl border-4 bg-gradient-to-r ${m.grad} flex items-center justify-between px-7 shadow-2xl ${picked ? 'border-white ring-4 ring-emerald scale-[1.02]' : 'border-white/40 opacity-90'}">
-                    <div class="text-left">
-                      <div class="text-3xl font-black text-white drop-shadow">${m.label}</div>
-                      <div class="text-xs font-black text-white/85 mt-0.5">${picked ? '✓ 현재 선택됨' : '터치해서 선택'}</div>
-                    </div>
-                    <span class="text-6xl drop-shadow">${m.emoji}</span>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          ` : `
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="neon-card rounded-3xl p-7 w-full border border-sideA/40 space-y-3">
-                <div class="text-6xl">✊✌️✋</div>
-                <div class="text-xl font-black text-gold">라운드 시작 대기 중!</div>
-                <p class="text-xs text-slate-300 leading-relaxed">
-                  방장이 라운드를 시작하면 이 화면에<br/><b>가위 · 바위 · 보</b> 대형 버튼이 열립니다!
-                </p>
-              </div>
-            </div>
-          `)))}
+          <label class="block w-full py-3 rounded-xl bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400 text-purple-100 font-black text-xs text-center cursor-pointer transition">
+            📁 통합 음성 파일 선택 (MP3 / WAV / M4A)
+            <input type="file" accept="audio/*" class="hidden" onchange="window.__rps.uploadVoiceSlot(event, 'full')" />
+          </label>
+        </div>
+
+        <!-- 방법 2: 개별 3개 파일 -->
+        <div class="rounded-2xl p-4 bg-slate-900/80 border border-white/10 space-y-2.5">
+          <div class="text-xs font-black text-slate-300">🎬 (선택) 개별 3개 파일로 따로 넣기 — 통합 파일이 없을 때 사용됩니다</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            ${clipDefs.map((cd) => {
+              const s = cv[cd.key];
+              return `
+                <div class="rounded-xl p-3 bg-slate-950/90 border ${s ? 'border-emerald/60' : 'border-white/10'} flex flex-col justify-between gap-2">
+                  <div>
+                    <div class="text-[10px] font-bold text-slate-400">${cd.badge}</div>
+                    <div class="text-xs font-black text-white mt-0.5">${cd.label}</div>
+                    ${s ? `<div class="text-[10px] text-emerald truncate mt-0.5">✓ ${escapeHtml(s.name || '등록됨')}</div>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <label class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-black text-[11px] text-center cursor-pointer">
+                      📁 업로드
+                      <input type="file" accept="audio/*" class="hidden" onchange="window.__rps.uploadVoiceSlot(event, '${cd.key}')" />
+                    </label>
+                    ${s ? `
+                      <button onclick="window.__rps.previewVoiceSlot('${cd.key}')" class="px-2 py-1.5 rounded-lg bg-emerald text-bgDark font-black text-[11px]">▶️</button>
+                      <button onclick="window.__rps.removeVoiceSlot('${cd.key}')" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-sideA text-slate-300 hover:text-white font-black text-[11px]">✕</button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       `;
     }
 
-    // =========================================================================
-    // 11. Modals (Contestants & Lives, Phone QR)
-    // =========================================================================
     function renderContestantsModalBody() {
       const body = document.getElementById('contestants-modal-body');
       if (!body) return;
@@ -1780,7 +1882,7 @@
       const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
       bindClick('close-contestants-btn', () => closeModal('contestants-modal'));
       bindClick('close-phone-qr-btn', () => closeModal('phone-qr-modal'));
-
+      bindClick('close-voice-modal-btn', () => closeModal('voice-modal'));
       window.addEventListener('keydown', (e) => {
         if (state.mode !== 'host' || state.phase !== 'choosing' || e.repeat) return;
         const tag = String(e.target?.tagName || '').toLowerCase();
@@ -1819,11 +1921,59 @@
         } catch (_) {}
       },
       testVoice: () => {
+        if (state.customVoice?.full?.dataUrl) {
+          playCustomVoiceSlot('full');
+          showToast('🔊 업로드된 통합 음성("가위! 바위! 보!!") 재생 중!', 'success');
+          return;
+        }
+        if (state.customVoice?.clip1 || state.customVoice?.clip2 || state.customVoice?.clip3) {
+          speakShortCue('가위!', 1);
+          setTimeout(() => speakShortCue('바위!', 2), 680);
+          setTimeout(() => speakShortCue('보!!', 3), 1360);
+          showToast('🔊 업로드된 개별 음성 테스트 재생 중!', 'success');
+          return;
+        }
         const meta = VOICE_STYLE_META[state.voiceStyle] || VOICE_STYLE_META.exciting;
         speakShortCue('가위!', 1);
         setTimeout(() => speakShortCue('바위!', 2), 680);
         setTimeout(() => speakShortCue('보!!', 3), 1360);
         showToast(`🔊 [${meta.label}] "가위! 바위! 보!!" 박진감 테스트!`, 'info');
+      },
+      openVoiceModal: () => { renderVoiceModalBody(); openModal('voice-modal'); },
+      uploadVoiceSlot: async (ev, key) => {
+        const file = ev.target?.files?.[0];
+        if (!file) return;
+        try {
+          const { dataUrl, durationSec } = await readAudioFileWithDuration(file);
+          const rec = { key, name: file.name, dataUrl, durationSec };
+          state.customVoice[key] = rec;
+          await voiceIdbPut(rec);
+          renderVoiceModalBody();
+          renderFull();
+          playCustomVoiceSlot(key);
+          showToast(`🎙️ [${file.name}] 음성이 저장되었습니다! (${durationSec.toFixed(2)}초)`, 'success');
+        } catch (err) {
+          console.warn('음성 업로드 오류:', err);
+          showToast('음성 파일을 불러오지 못했습니다.', 'error');
+        }
+        ev.target.value = '';
+      },
+      previewVoiceSlot: (key) => {
+        if (!playCustomVoiceSlot(key)) showToast('등록된 음성이 없습니다.', 'warn');
+      },
+      removeVoiceSlot: async (key) => {
+        stopCustomVoiceAudio();
+        delete state.customVoice[key];
+        await voiceIdbDelete(key);
+        renderVoiceModalBody();
+        renderFull();
+        showToast('커스텀 음성을 삭제했습니다.', 'info');
+      },
+      setVoiceSyncOffset: (val) => {
+        state.customVoiceSyncOffsetMs = Number(val) || 0;
+        safeLSSet('party2026_rps_voice_offset', String(state.customVoiceSyncOffsetMs));
+        const lbl = document.getElementById('voice-offset-val');
+        if (lbl) lbl.textContent = `${state.customVoiceSyncOffsetMs >= 0 ? '+' : ''}${(state.customVoiceSyncOffsetMs / 1000).toFixed(2)}초`;
       },
       cycleVoiceStyle: () => {
         const order = ['exciting', 'deep', 'hype'];
@@ -2003,6 +2153,7 @@
 
         renderFull();
 
+        state.customVoice = await voiceIdbGetAll();
         const roomPool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
 
         if (qContestants) {
