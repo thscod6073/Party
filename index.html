@@ -1816,7 +1816,7 @@
             // [순위결정전 부저·5·6번 게임 자동 연동]
       if (state.role === 'player' && newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
         const myName = state.players[state.playerId]?.name || '';
-        const tp = ['custom5.html', 'custom6.html', 'custom7.html', 'custom8.html', 'custom9.html', 'custom10.html'].includes(newRoom.customBuzzer.targetPage) ? newRoom.customBuzzer.targetPage : 'custom.html';
+        const tp = ['custom5.html', 'custom6.html', 'custom7.html', 'custom8.html', 'custom9.html', 'custom10.html', 'naming.html', 'extra.html', 'talkbox.html', 'timecapsule.html'].includes(newRoom.customBuzzer.targetPage) ? newRoom.customBuzzer.targetPage : 'custom.html';
         const modeParam = tp === 'custom.html' ? 'buzzer' : 'phone';
         window.location.href = `${tp}?mode=${modeParam}&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${encodeURIComponent(state.playerId || '')}&name=${encodeURIComponent(myName)}`;
         return;
@@ -8238,7 +8238,7 @@
       }
     }, 250);
   </script>
-    <!-- [통합 패치 ①] 좌측 스페셜 메뉴 6종 분리 · 메인게임 글씨 확대 · 1~3번 한 화면 맞춤 · 어워즈 우측 2단 · 3번 제시어·시간 나란히 · 1번 인원수 비례 문구 -->
+     <!-- [통합 패치 ①] 좌측 스페셜 메뉴 6종 분리 · 메인게임 글씨 확대 · 1~3번 한 화면 맞춤 · 어워즈 우측 2단 · 3번 제시어·시간 나란히 · 1번 인원수 비례 문구 -->
   <style>
     body.hub-fit-on { height: 100dvh !important; overflow: hidden !important; }
     body.hub-fit-on #app { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; }
@@ -8352,7 +8352,7 @@
           bg: 'linear-gradient(135deg, rgba(168,85,247,0.16), rgba(15,23,42,0.92))',
           badgeBg: 'rgba(168, 85, 247, 0.22)',
           badgeCol: '#d8b4fe',
-          badgeTxt: '준비중'
+          badgeTxt: '열기 ↗'
         },
         {
           id: 'talkbox',
@@ -8720,7 +8720,7 @@
       document.addEventListener('fullscreenchange', scheduleFit);
       scheduleFit();
     })();
-
+  
   </script>
 </body>
 </html>
