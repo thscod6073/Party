@@ -1675,6 +1675,15 @@
               state.phoneMyId = matched.id;
               state.phoneMyName = matched.name;
               savePhoneIdentityLocal();
+            } else if (state.phonePid && state.phoneMyName && !state.phoneHandledJoin && data.phase === 'collecting') {
+              // 메인 허브에서 넘어온 참가자가 명단에 아직 없으면 자동으로 즉시 합류!
+              state.phoneHandledJoin = true;
+              state.phoneMyId = state.phonePid;
+              setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+                namingJoinRequests: {
+                  [state.phonePid]: { id: state.phonePid, name: state.phoneMyName, at: Date.now() },
+                },
+              }, { merge: true }).catch(() => {});
             }
           }
 
@@ -1866,6 +1875,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button onclick="window.__naming.openQr()" class="px-3 py-1.5 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-xs font-black text-cyan-100 transition">📱 참여 QR</button>
+              <button onclick="window.__naming.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
               <button onclick="window.__naming.openParticipants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/35 border border-emerald/50 text-xs font-black text-emerald transition">👥 참가자 (${state.players.length}명)</button>
               <button onclick="window.__naming.toggleSound()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-black ${state.soundEnabled ? 'text-gold' : 'text-slate-500'} transition">${state.soundEnabled ? '🔊' : '🔇'}</button>
               <button onclick="window.__naming.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
@@ -2955,6 +2965,12 @@
     window.__naming = {
       goHub: goBackToHub,
       openQr: openQrModal,
+      resendPhones: async () => {
+        await syncSessionToFirestore();
+        await broadcastHubBuzzerSignal(true);
+        sfx.pop();
+        showToast('📡 메인 허브에 접속한 참가자 폰을 작명소로 다시 호출했습니다!', 'success');
+      },
       copyUrl: copyTextFallback,
       toggleSound: () => {
         state.soundEnabled = !state.soundEnabled;
@@ -3197,7 +3213,7 @@
         renderFull();
 
         const pool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
-        if (pool.length >= 2) {
+        if (pool.length >= 1) {
           state.players = pool.map((p, i) => ({
             id: p.id,
             name: p.name,
