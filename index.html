@@ -1815,7 +1815,7 @@
             // [순위결정전 부저·5·6번 게임 자동 연동]
       if (state.role === 'player' && newRoom.customBuzzer?.active && newRoom.customBuzzer?.buzzerCode) {
         const myName = state.players[state.playerId]?.name || '';
-        const tp = ['custom5.html', 'custom6.html', 'custom7.html', 'custom8.html', 'custom9.html'].includes(newRoom.customBuzzer.targetPage) ? newRoom.customBuzzer.targetPage : 'custom.html';
+        const tp = ['custom5.html', 'custom6.html', 'custom7.html', 'custom8.html', 'custom9.html', 'custom10.html'].includes(newRoom.customBuzzer.targetPage) ? newRoom.customBuzzer.targetPage : 'custom.html';
         const modeParam = tp === 'custom.html' ? 'buzzer' : 'phone';
         window.location.href = `${tp}?mode=${modeParam}&from=hub&room=${encodeURIComponent(newRoom.customBuzzer.buzzerCode)}&pid=${encodeURIComponent(state.playerId || '')}&name=${encodeURIComponent(myName)}`;
         return;
