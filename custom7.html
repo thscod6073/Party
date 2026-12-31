@@ -342,6 +342,7 @@
       autoNextTimer: null,
       botTimers: [],
       lastTickSec: -1,
+      currentUtterance: null,
 
       // Phone Mode State
       phoneMyId: '',
@@ -445,6 +446,7 @@
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
+        state.currentUtterance = utter; // Chrome GC로 인한 onend 누락 방지
         utter.lang = 'ko-KR';
         utter.rate = 1.18;
         utter.pitch = 1.08;
@@ -453,18 +455,23 @@
         if (voice) utter.voice = voice;
 
         if (typeof onDone === 'function') {
-          // 음성이 실제로 시작되면 "가위! 바위! 보!" 끝(onend)에 딱 맞춰 공개 (지연 방지 상한 1.05초)
+          // 음성이 실제로 시작되면 "가위! 바위! 보!" 끝(onend)에 딱 맞춰 공개 (지연 방지 상한 1.35초)
           utter.onstart = () => {
             if (state.voiceFallbackTimer) { clearTimeout(state.voiceFallbackTimer); state.voiceFallbackTimer = null; }
-            state.revealTimer = setTimeout(fireDone, 1050);
+            state.revealTimer = setTimeout(fireDone, 1350);
           };
-          utter.onend = fireDone;
+          utter.onend = () => {
+            state.currentUtterance = null;
+            fireDone();
+          };
           utter.onerror = () => {
+            state.currentUtterance = null;
             sfx.rpsCall();
             state.revealTimer = setTimeout(fireDone, 420);
           };
           // 브라우저 정책 등으로 음성 시작이 막힐 경우 안전 폴백
           state.voiceFallbackTimer = setTimeout(() => {
+            state.currentUtterance = null;
             sfx.rpsCall();
             fireDone();
           }, 1500);
@@ -472,6 +479,7 @@
 
         window.speechSynthesis.speak(utter);
       } catch (_) {
+        state.currentUtterance = null;
         sfx.rpsCall();
         if (typeof onDone === 'function') {
           state.revealTimer = setTimeout(fireDone, 440);
@@ -680,8 +688,9 @@
 
       sfx.pop();
       renderFull();
-      await resetRemotePicksForRound();
-      await syncSessionToFirestore();
+      // 네트워크 지연 시에도 로컬 타이머와 셔플이 멈추지 않도록 비동기 동기화
+      resetRemotePicksForRound().catch(() => {});
+      syncSessionToFirestore().catch(() => {});
       scheduleBotPicks(state.roundId);
 
       // 선택 시간 동안 AI 손 빠르게 셔플
@@ -763,7 +772,7 @@
       state.phase = 'revealing';
 
       renderFull();
-      await syncSessionToFirestore();
+      syncSessionToFirestore().catch(() => {});
 
       // "가위! 바위!" 음성이 나오는 동안 AI 손은 계속 빠르게 셔플 유지!
       let shIdx = Math.max(0, HANDS.indexOf(state.aiShuffleHand));
@@ -1457,7 +1466,16 @@
     // =========================================================================
     function renderPhoneView() {
       const d = state.phoneData;
-      const players = d?.players || [];
+      if (!d) {
+        return `
+          <div class="h-full flex flex-col items-center justify-center p-6 text-center gap-3">
+            <div class="w-12 h-12 rounded-full border-4 border-sideA/30 border-t-sideA animate-spin"></div>
+            <div class="text-base font-black text-pink-200">AI 가위바위보 방(${escapeHtml(state.sessionCode)}) 연결 중...</div>
+          </div>
+        `;
+      }
+
+      const players = d.players || [];
       const me = players.find((p) => p.id === state.phoneMyId);
       const hasKnownIdentity = !!(state.phonePid || normPlayerName(state.phoneMyName));
 
@@ -1500,15 +1518,6 @@
                 </button>
               `).join('')}
             </div>
-          </div>
-        `;
-      }
-
-      if (!d) {
-        return `
-          <div class="h-full flex flex-col items-center justify-center p-6 text-center gap-3">
-            <div class="w-12 h-12 rounded-full border-4 border-sideA/30 border-t-sideA animate-spin"></div>
-            <div class="text-base font-black text-pink-200">AI 가위바위보 방(${escapeHtml(state.sessionCode)}) 연결 중...</div>
           </div>
         `;
       }
@@ -1727,6 +1736,8 @@
 
       window.addEventListener('keydown', (e) => {
         if (state.mode !== 'host' || state.phase !== 'choosing' || e.repeat) return;
+        const tag = String(e.target?.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea') return;
         const firstAlive = getAlivePlayers()[0];
         if (!firstAlive) return;
         if (e.key === '1') { sfx.pick(); applyPlayerHandPick(firstAlive.id, 'scissors', state.roundId); }
