@@ -441,6 +441,9 @@
       customVoice: {},        // { full?, clip1?, clip2?, clip3? }
       customVoiceSyncOffsetMs: Number(safeLSGet('party2026_rps_voice_offset', '150')) || 150,
       customFullVoicePlayed: false,
+      ttsGenerating: false,
+      ttsVoiceName: 'Fenrir',
+      ttsPrompt: '예능 게임 MC처럼 아주 박진감 넘치고 힘차고 신나게 리듬을 타며 외쳐줘: 가위! 바위! 보!!',
       autoNextRound: false,   // 기본 수동 진행 (방장이 다음 라운드 시작 버튼 클릭 시 진행)
       botAutoPlay: false,
       availableVoices: [],
@@ -778,6 +781,157 @@
     function hasAnyCustomVoice() {
       const cv = state.customVoice || {};
       return !!(cv.full || cv.clip1 || cv.clip2 || cv.clip3);
+    }
+
+    // Google Gemini TTS 응답(Raw PCM16) -> 브라우저 재생·저장용 WAV DataURL 변환
+    function base64ToUint8Array(base64) {
+      const bin = atob(base64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    function uint8ArrayToBase64(bytes) {
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    function pcmBytesToWavDataUrl(pcmBytes, sampleRate = 24000) {
+      const dataSize = pcmBytes.byteLength;
+      const wavBuf = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(wavBuf);
+      const writeStr = (off, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // Mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+      new Uint8Array(wavBuf, 44).set(pcmBytes);
+
+      const durationSec = Math.max(0.2, dataSize / (sampleRate * 2));
+      const wavB64 = uint8ArrayToBase64(new Uint8Array(wavBuf));
+      return { dataUrl: `data:audio/wav;base64,${wavB64}`, durationSec };
+    }
+
+    // Google Gemini TTS API 호출 (지수 백오프 재시도 포함)
+    async function generateGoogleAiRpsVoice() {
+      if (state.ttsGenerating) return;
+      const promptText = String(state.ttsPrompt || '').trim() || '박진감 넘치고 힘차게 외쳐줘: 가위! 바위! 보!!';
+      const voiceName = state.ttsVoiceName || 'Fenrir';
+
+      state.ttsGenerating = true;
+      renderVoiceModalBody();
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName }
+            }
+          }
+        },
+        model: "gemini-2.5-flash-preview-tts"
+      };
+
+      const delays = [1000, 2000, 4000, 8000];
+      let lastErr = null;
+      let result = null;
+
+      try {
+        for (let attempt = 0; attempt <= delays.length; attempt++) {
+          try {
+            const res = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            if (res.ok) {
+              result = await res.json();
+              break;
+            }
+            if ((res.status === 429 || res.status >= 500) && attempt < delays.length) {
+              await new Promise((r) => setTimeout(r, delays[attempt]));
+              continue;
+            }
+            lastErr = new Error(`HTTP ${res.status}`);
+            break;
+          } catch (err) {
+            lastErr = err;
+            if (attempt < delays.length) {
+              await new Promise((r) => setTimeout(r, delays[attempt]));
+              continue;
+            }
+          }
+        }
+
+        const part = result?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+        const audioData = part?.inlineData?.data;
+        const mimeType = part?.inlineData?.mimeType || '';
+
+        if (!audioData || !mimeType.startsWith('audio/')) {
+          throw lastErr || new Error('음성 데이터가 반환되지 않았습니다.');
+        }
+
+        const rateMatch = mimeType.match(/rate=(\d+)/);
+        const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+        const pcmBytes = base64ToUint8Array(audioData);
+        const { dataUrl, durationSec } = pcmBytesToWavDataUrl(pcmBytes, sampleRate);
+
+        const rec = {
+          key: 'full',
+          name: `Google AI 성우 (${voiceName}).wav`,
+          dataUrl,
+          durationSec,
+        };
+        state.customVoice.full = rec;
+        await voiceIdbPut(rec);
+        playCustomVoiceSlot('full');
+        showToast(`✨ Google AI 성우(${voiceName}) 음성이 생성·적용되었습니다! (${durationSec.toFixed(2)}초)`, 'success');
+      } catch (err) {
+        showToast('Google AI 음성 생성에 실패했습니다. 잠시 후 다시 시도하거나 MP3 파일을 올려주세요.', 'error');
+      } finally {
+        state.ttsGenerating = false;
+        renderVoiceModalBody();
+        renderFull();
+      }
+    }
+
+    function downloadCustomVoiceSlot(key) {
+      const slot = state.customVoice?.[key];
+      if (!slot || !slot.dataUrl) {
+        showToast('다운로드할 음성이 없습니다.', 'warn');
+        return;
+      }
+      try {
+        const a = document.createElement('a');
+        a.href = slot.dataUrl;
+        a.download = slot.name || `rps_voice_${key}.wav`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('💾 음성 파일 다운로드가 시작되었습니다!', 'success');
+      } catch (_) {
+        showToast('파일 다운로드에 실패했습니다.', 'error');
+      }
     }
 
     function speakShortCue(word, step = 1) {
@@ -1693,27 +1847,67 @@
       ];
 
       body.innerHTML = `
-        <div class="rounded-2xl p-3.5 bg-slate-900/90 border border-gold/35 text-xs text-slate-200 leading-relaxed space-y-1">
-          <div>💡 <b class="text-gold">추천 음성 제작 방법:</b> <b>클로바더빙</b> · <b>타입캐스트</b> · <b>ElevenLabs</b>에서 에너지 넘치는 성우로 <b>"가위! 바위! 보!!"</b>를 만들거나, 스마트폰 녹음기로 직접 녹음한 파일(MP3/WAV/M4A)을 올려주세요!</div>
-          <div class="text-slate-400">업로드한 음성은 이 브라우저에 영구 저장되며, 전자음/기계음 대신 실제 음성이 바로 재생됩니다.</div>
+        <!-- ✨ 방법 0: Google Gemini AI 성우로 원클릭 생성 (최우선 추천!) -->
+        <div class="rounded-2xl p-4 bg-gradient-to-br from-indigo-950/90 via-purple-950/80 to-slate-900 border-2 border-sideB/70 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-lg bg-sideB/20 border border-sideB/60 text-sideB text-[11px] font-black">✨ Google AI 성우 연동 · 원클릭 생성</span>
+              <div class="text-sm font-black text-white mt-1">Google Gemini AI 성우로 박진감 있는 음성 바로 만들기!</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-[11px] font-bold text-slate-300">성우 목소리 선택:</div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+              ${[
+                { id: 'Fenrir', label: '🔥 Fenrir', sub: '박진감·에너지' },
+                { id: 'Puck', label: '⚡ Puck', sub: '활기찬 MC' },
+                { id: 'Kore', label: '🦁 Kore', sub: '힘찬 카리스마' },
+                { id: 'Aoede', label: '✨ Aoede', sub: '시원·발랄' },
+                { id: 'Sulafat', label: '🎙️ Sulafat', sub: '자연·따뜻' },
+              ].map((v) => `
+                <button onclick="window.__rps.setTtsVoice('${v.id}')" ${state.ttsGenerating ? 'disabled' : ''}
+                  class="px-2 py-2 rounded-xl border text-center transition ${state.ttsVoiceName === v.id ? 'bg-sideB text-bgDark border-white font-black shadow-lg' : 'bg-slate-900/90 border-white/15 text-slate-200 hover:border-sideB/60'}">
+                  <div class="text-xs font-black">${v.label}</div>
+                  <div class="text-[10px] opacity-80">${v.sub}</div>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="space-y-1">
+              <div class="text-[11px] font-bold text-slate-300">연기 지시 &amp; 대사 (자유롭게 수정 가능):</div>
+              <input id="tts-prompt-input" type="text" value="${escapeHtml(state.ttsPrompt)}"
+                oninput="window.__rps.setTtsPrompt(this.value)"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-sideB" />
+            </div>
+
+            <button onclick="window.__rps.generateAiVoice()" ${state.ttsGenerating ? 'disabled' : ''}
+              class="w-full py-3 rounded-xl bg-gradient-to-r from-sideB via-emerald to-gold hover:brightness-110 active:scale-95 disabled:opacity-60 text-bgDark font-black text-sm shadow-xl transition flex items-center justify-center gap-2">
+              ${state.ttsGenerating
+                ? '<span class="w-4 h-4 rounded-full border-2 border-bgDark/30 border-t-bgDark animate-spin"></span><span>Google AI 성우 녹음 생성 중...</span>'
+                : '✨ Google AI 성우로 "가위! 바위! 보!!" 바로 생성하기'}
+            </button>
+            <div class="text-[10px] text-slate-400">생성 즉시 아래 통합 음성에 자동 적용되며, <b>[💾 WAV 저장]</b>으로 내려받아 GitHub/Vercel 배포 페이지에도 그대로 올려 쓰실 수 있습니다!</div>
+          </div>
         </div>
 
-        <!-- 방법 1: 통합 1개 파일 (가장 추천!) -->
+        <!-- 방법 1: 통합 1개 파일 (적용된 음성 확인 · 싱크 조절 · MP3 직접 업로드) -->
         <div class="rounded-2xl p-4 bg-slate-900/85 border-2 ${fullSlot ? 'border-emerald/70' : 'border-purple-400/50'} space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <span class="px-2.5 py-0.5 rounded-lg bg-purple-500/25 text-purple-200 text-[11px] font-black">⭐ 가장 추천 · 통합 1개 파일</span>
-              <div class="text-sm font-black text-white mt-1">"가위! 바위! 보!!" 한 번에 녹음된 파일 업로드</div>
+              <span class="px-2.5 py-0.5 rounded-lg bg-purple-500/25 text-purple-200 text-[11px] font-black">🎵 현재 적용된 통합 음성 · 파일 직접 업로드</span>
+              <div class="text-sm font-black text-white mt-1">"가위! 바위! 보!!" 통합 음성 파일</div>
             </div>
             ${fullSlot ? `<span class="text-xs font-black text-emerald shrink-0">✓ 적용됨 (${Number(fullSlot.durationSec || 0).toFixed(2)}초)</span>` : `<span class="text-xs text-slate-500 shrink-0">미등록</span>`}
           </div>
 
           ${fullSlot ? `
             <div class="rounded-xl bg-slate-950/90 border border-white/10 p-3 space-y-2.5">
-              <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span class="font-bold text-slate-200 truncate">🎵 ${escapeHtml(fullSlot.name || '커스텀 통합 음성')}</span>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button onclick="window.__rps.previewVoiceSlot('full')" class="px-3 py-1 rounded-lg bg-emerald text-bgDark font-black text-xs">▶️ 들어보기</button>
+                  <button onclick="window.__rps.downloadVoiceSlot('full')" class="px-3 py-1 rounded-lg bg-sideB/25 border border-sideB text-sideB font-black text-xs">💾 WAV 저장</button>
                   <button onclick="window.__rps.removeVoiceSlot('full')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-sideA text-slate-300 hover:text-white font-black text-xs">삭제</button>
                 </div>
               </div>
@@ -1940,6 +2134,15 @@
         showToast(`🔊 [${meta.label}] "가위! 바위! 보!!" 박진감 테스트!`, 'info');
       },
       openVoiceModal: () => { renderVoiceModalBody(); openModal('voice-modal'); },
+      setTtsVoice: (voiceId) => {
+        state.ttsVoiceName = voiceId;
+        renderVoiceModalBody();
+      },
+      setTtsPrompt: (val) => {
+        state.ttsPrompt = val;
+      },
+      generateAiVoice: generateGoogleAiRpsVoice,
+      downloadVoiceSlot: downloadCustomVoiceSlot,
       uploadVoiceSlot: async (ev, key) => {
         const file = ev.target?.files?.[0];
         if (!file) return;
