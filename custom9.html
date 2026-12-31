@@ -278,7 +278,7 @@
         reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
-            const maxW = 900;
+            const maxW = 1080;
             const scale = Math.min(1, maxW / Math.max(1, img.width));
             const w = Math.round(img.width * scale);
             const h = Math.round(img.height * scale);
@@ -287,7 +287,7 @@
             canvas.height = h;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', 0.85));
+            resolve(canvas.toDataURL('image/jpeg', 0.88));
           };
           img.onerror = reject;
           img.src = e.target.result;
@@ -1306,7 +1306,7 @@
       const cheekBlush = isS3 ? '#ef4444' : (isS2 ? '#fb7185' : '#f472b6');
 
       return `
-        <svg viewBox="0 0 360 340" class="w-full h-full max-h-[340px] select-none" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 360 340" class="w-full h-full select-none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="muscatGlowBg" cx="50%" cy="50%" r="54%">
               <stop offset="0%" stop-color="${isBurst || isS3 ? '#4c0519' : (isS2 ? '#422006' : '#14532d')}"/>
@@ -1455,10 +1455,10 @@
           </div>
 
           <!-- 중앙 캐릭터 얼굴 무대 -->
-          <div id="muscat-character-stage" class="relative flex-1 min-h-0 w-full flex items-center justify-center rounded-3xl bg-slate-950/70 border-2 ${meta.ringCls} overflow-hidden p-3">
-            <div class="h-full max-h-[380px] aspect-square flex items-center justify-center ${animCls}">
+          <div id="muscat-character-stage" class="relative flex-1 min-h-0 w-full flex items-center justify-center rounded-3xl bg-slate-950/70 border-2 ${meta.ringCls} overflow-hidden p-1.5 sm:p-2">
+            <div class="w-full h-full flex items-center justify-center ${animCls}">
               ${customUrl
-                ? `<img src="${customUrl}" alt="캐릭터 표정" class="w-full h-full object-contain rounded-2xl shadow-2xl" />`
+                ? `<img src="${customUrl}" alt="캐릭터 표정" class="h-full w-auto max-w-full max-h-full object-contain rounded-2xl shadow-2xl" />`
                 : renderDefaultCharacterSvg(stageKey)}
             </div>
 
@@ -1611,7 +1611,7 @@
           <!-- 와이드 2단 본문: 좌측 7칸(캐릭터 표정 무대) · 우측 5칸(이름순 턴 순서 & 투입 기록) -->
           <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
             <!-- 좌측: 메인 캐릭터 스테이지 -->
-            <div class="lg:col-span-7 h-full min-h-0 neon-card rounded-3xl p-4 sm:p-5 border border-white/15 flex flex-col justify-between gap-3 overflow-hidden">
+            <div class="lg:col-span-7 h-full min-h-0 neon-card rounded-3xl p-3 sm:p-4 border border-white/15 flex flex-col justify-between gap-2.5 overflow-hidden">
               ${renderCharacterFaceStage(visualStageKey)}
               <!-- 하단 상태/액션 바 -->
               <div class="shrink-0">
