@@ -168,6 +168,7 @@
       getFirestore,
       doc,
       collection,
+      getDoc,
       getDocs,
       setDoc,
       onSnapshot
@@ -340,11 +341,75 @@
     // 3. Constants & Global State
     // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_PLAYER_SESSION = 'party2026_player_session';
+    const LS_CUSTOM_PHONE_ID = 'party2026_custom_phone_identity_v1';
     const PLAYER_COLORS = ['#ff2e93', '#00f0ff', '#ffd166', '#10b981', '#a855f7', '#fb923c', '#38bdf8', '#f43f5e'];
     const KO_DIFF_THRESHOLD = 28; // 공격자가 수비자보다 28타 이상 앞서면 다리 완전 개방 KO 승리!
 
     function safeLSGet(key, fallback = '') {
       try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
+    }
+
+    function safeLSSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (_) {}
+    }
+
+    function normPlayerName(s) {
+      return String(s || '').trim().toLowerCase();
+    }
+
+    function savePhoneIdentityLocal() {
+      const rc = state.sessionCode || state.roomCode || '';
+      if (!rc) return;
+      try {
+        safeLSSet(LS_CUSTOM_PHONE_ID, JSON.stringify({
+          roomCode: rc,
+          playerId: state.phonePid || state.phoneMyId || '',
+          playerName: state.phoneMyName || '',
+        }));
+      } catch (_) {}
+    }
+
+    async function hydratePhoneIdentity(qRoom, qPid, qName) {
+      const targetRoom = String(qRoom || state.sessionCode || '').trim().toUpperCase();
+      let pid = String(qPid || '').trim();
+      let pname = String(qName || '').trim();
+
+      try {
+        const rawHub = safeLSGet(LS_PLAYER_SESSION, '');
+        if (rawHub) {
+          const parsed = JSON.parse(rawHub);
+          if (parsed?.playerId && (!targetRoom || String(parsed.roomCode || '').toUpperCase() === targetRoom)) {
+            if (!pid) pid = String(parsed.playerId).trim();
+            if (!pname && parsed.playerName) pname = String(parsed.playerName).trim();
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const rawCustom = safeLSGet(LS_CUSTOM_PHONE_ID, '');
+        if (rawCustom) {
+          const parsed = JSON.parse(rawCustom);
+          if (!targetRoom || String(parsed?.roomCode || '').toUpperCase() === targetRoom) {
+            if (!pid && parsed?.playerId) pid = String(parsed.playerId).trim();
+            if (!pname && parsed?.playerName) pname = String(parsed.playerName).trim();
+          }
+        }
+      } catch (_) {}
+
+      if (pid && !pname && connectionMode === 'live' && db && targetRoom) {
+        try {
+          const pSnap = await getDoc(doc(db, 'rooms', targetRoom, 'players', pid));
+          if (pSnap.exists()) {
+            const pData = pSnap.data();
+            if (pData?.name) pname = String(pData.name).trim();
+          }
+        } catch (_) {}
+      }
+
+      state.phonePid = pid;
+      state.phoneMyName = pname;
+      if (pid || pname) savePhoneIdentityLocal();
     }
 
     const state = {
@@ -1151,14 +1216,23 @@
           if (data.hubRoomCode && !state.roomCode) state.roomCode = data.hubRoomCode;
 
           const allC = Array.isArray(data.contestants) ? data.contestants : [];
-          if (allC.length > 0 && !state.phoneMyId) {
-            const byId = state.phonePid && allC.find((c) => c.id === state.phonePid);
-            const byName = state.phoneMyName && allC.find((c) => c.name === state.phoneMyName);
-            const matched = byId || byName;
+          if (allC.length > 0) {
+            const myNorm = normPlayerName(state.phoneMyName);
+            let matched = null;
+            if (state.phonePid) matched = allC.find((c) => c.id === state.phonePid);
+            if (!matched && state.phoneMyId) matched = allC.find((c) => c.id === state.phoneMyId);
+            if (!matched && myNorm) matched = allC.find((c) => normPlayerName(c.name) === myNorm);
+
             if (matched) {
+              const changed = state.phoneMyId !== matched.id || state.phoneMyName !== matched.name;
               state.phoneMyId = matched.id;
               state.phoneMyName = matched.name;
-              reportPhonePresence();
+              if (changed) {
+                savePhoneIdentityLocal();
+                reportPhonePresence();
+              }
+            } else if (state.phonePid || myNorm) {
+              state.phoneMyId = '';
             }
           }
 
@@ -1181,6 +1255,7 @@
           // 광속 연타 도중(battling) 버튼 DOM 파괴 방지! 핵심 UI 상태 변경 시에만 리렌더!
           const uiSig = [
             state.phoneMyId,
+            state.phoneMyName,
             data.phase,
             data.matchRunId || '',
             data.countdownVal || 0,
@@ -1870,6 +1945,31 @@
       const d = state.phoneData;
       const contestants = d?.contestants || [];
       const me = contestants.find((c) => c.id === state.phoneMyId);
+      const hasKnownIdentity = !!(state.phonePid || normPlayerName(state.phoneMyName));
+
+      if (!me && hasKnownIdentity) {
+        return `
+          <div class="h-full flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3 overflow-hidden">
+            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-black text-gold truncate">🦵 허벅지 씨름 · CODE ${escapeHtml(state.sessionCode)}</div>
+                <div class="text-base font-black text-white truncate">${escapeHtml(state.phoneMyName || '방 참가자')}</div>
+              </div>
+              <button onclick="window.__thigh.phoneChangeSelf()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">이름변경</button>
+            </div>
+            <div class="flex-1 flex flex-col items-center justify-center text-center">
+              <div class="neon-card rounded-3xl p-7 w-full border border-gold/35 space-y-3">
+                <div class="text-6xl">👀</div>
+                <div class="text-xl font-black text-gold">출전 명단 연결 대기 중!</div>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  방장이 <b class="text-white">${escapeHtml(state.phoneMyName || '회원')}</b>님을 허벅지 씨름 참가자로 추가하면<br/>
+                  <b class="text-emerald">별도 이름 선택 없이 즉시 자동 연결</b>됩니다!
+                </p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
 
       if (!me && contestants.length > 0) {
         return `
@@ -2273,6 +2373,7 @@
           }));
         }
         sfx.pop();
+        rebuildBracket(false);
         renderContestantsModalBody();
       },
       toggleRoomPlayer: (pid) => {
@@ -2288,25 +2389,34 @@
           }
         }
         sfx.pop();
+        rebuildBracket(false);
         renderContestantsModalBody();
       },
       addContestant: () => {
         const inp = document.getElementById('new-contestant-name');
         const name = (inp?.value || '').trim();
         if (!name) return;
+        const roomMatch = state.roomPlayersPool.find((x) => normPlayerName(x.name) === normPlayerName(name));
+        if (roomMatch && state.contestants.some((c) => c.id === roomMatch.id)) {
+          showToast(`${roomMatch.name}님은 이미 출전 명단에 있습니다!`, 'info');
+          if (inp) inp.value = '';
+          return;
+        }
         state.contestants.push({
-          id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-          name,
-          avatar: '',
+          id: roomMatch ? roomMatch.id : `c_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: roomMatch ? roomMatch.name : name,
+          avatar: roomMatch?.avatar || '',
           color: PLAYER_COLORS[state.contestants.length % PLAYER_COLORS.length],
         });
         if (inp) inp.value = '';
         sfx.pop();
+        rebuildBracket(false);
         renderContestantsModalBody();
       },
       removeContestant: (id) => {
         state.contestants = state.contestants.filter((c) => c.id !== id);
         sfx.pop();
+        rebuildBracket(false);
         renderContestantsModalBody();
       },
       applyContestantsAndClose: () => {
@@ -2320,16 +2430,20 @@
       phoneSelectSelf: (id) => {
         const c = (state.phoneData?.contestants || []).find((x) => x.id === id);
         state.phoneMyId = id;
+        state.phonePid = id;
         state.phoneMyName = c?.name || '';
         state.phoneUiSig = '';
+        savePhoneIdentityLocal();
         reportPhonePresence();
         sfx.pop();
         renderFull();
       },
       phoneChangeSelf: () => {
         state.phoneMyId = '';
+        state.phonePid = '';
         state.phoneMyName = '';
         state.phoneUiSig = '';
+        try { localStorage.removeItem(LS_CUSTOM_PHONE_ID); } catch (_) {}
         renderFull();
       },
       phoneTap: handlePhoneTapPress,
@@ -2372,8 +2486,7 @@
       if (qMode === 'phone' || qMode === 'buzzer') {
         state.mode = 'phone';
         state.sessionCode = qRoom || safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
-        state.phonePid = qPid;
-        state.phoneMyName = qName;
+        await hydratePhoneIdentity(state.sessionCode, qPid, qName);
         attachPhoneSessionListener();
         renderFull();
         return;
