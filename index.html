@@ -8238,12 +8238,76 @@
       }
     }, 250);
   </script>
-           <!-- [통합 패치 ①] 1~3번 메인 게임 한 화면 맞춤 · 어워즈 우측 2단 · 3번 제시어·시간 나란히 · 1번 인원수 비례 소수파 문구 자동 반영 -->
+    <!-- [통합 패치 ①] 좌측 스페셜 메뉴 6종 분리 · 메인게임 글씨 확대 · 1~3번 한 화면 맞춤 · 어워즈 우측 2단 · 3번 제시어·시간 나란히 · 1번 인원수 비례 문구 -->
   <style>
     body.hub-fit-on { height: 100dvh !important; overflow: hidden !important; }
     body.hub-fit-on #app { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; }
     body.hub-fit-on #app > main { flex: 0 0 auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; transform-origin: top center !important; }
-    #app > main.hub-settle-wide { max-width: min(96vw, 1660px) !important; padding-top: 12px !important; padding-bottom: 12px !important; }
+    #app > main.hub-settle-wide,
+    #app > main.hub-lobby-wide { max-width: min(97vw, 1740px) !important; padding-top: 12px !important; padding-bottom: 12px !important; }
+
+    /* 대기실 4단 와이드 레이아웃 (맨 왼쪽: 스페셜 메뉴 6종 / 2열: QR+메인게임 확대 / 3열: 입장 대기실 / 4열: 누적 순위) */
+    .hub-lobby-4col {
+      display: grid !important;
+      grid-template-columns: 1fr !important;
+      gap: 16px !important;
+      align-items: start !important;
+    }
+    @media (min-width: 1024px) {
+      .hub-lobby-4col {
+        grid-template-columns: minmax(240px, 0.9fr) minmax(350px, 1.25fr) minmax(370px, 1.28fr) minmax(240px, 0.82fr) !important;
+      }
+      .hub-lobby-4col > * {
+        grid-column: auto / span 1 !important;
+      }
+    }
+
+    /* 메인 게임 목록 글씨 확대 & 가독성 강화 */
+    .hub-main-games-card h2,
+    .hub-main-games-card h3 {
+      font-size: 1.15rem !important;
+    }
+    .hub-main-games-card button {
+      padding: 13px 16px !important;
+    }
+    .hub-main-games-card button .text-xs {
+      font-size: 0.82rem !important;
+      line-height: 1.35 !important;
+    }
+    .hub-main-games-card button .text-sm,
+    .hub-main-games-card button .font-black:first-child {
+      font-size: 1.08rem !important;
+      line-height: 1.3 !important;
+    }
+
+    /* 좌측 스페셜 메뉴 6종 카드 스타일 */
+    .hub-special-sidebar {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 10px !important;
+    }
+    .hub-special-menu-btn {
+      width: 100%;
+      text-align: left;
+      padding: 13px 14px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.86);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease, border-color 0.15s ease;
+    }
+    .hub-special-menu-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.12);
+    }
+    .hub-special-menu-btn:active {
+      transform: scale(0.98);
+    }
+
     .hub-settle-split { display: grid !important; grid-template-columns: 1fr; gap: 16px !important; align-items: stretch !important; }
     @media (min-width: 1024px) {
       .hub-settle-split { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) !important; }
@@ -8253,7 +8317,6 @@
     .hub-settle-awards { padding: 18px !important; display: flex !important; flex-direction: column !important; justify-content: center !important; gap: 14px !important; }
     .hub-settle-awards h2 { font-size: 1.25rem !important; line-height: 1.3 !important; }
     .hub-settle-awards .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px !important; }
-    /* 3번 메인 게임 제시어 + 남은 시간 나란히 균형 배치 */
     .hub-g3-pills-row { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: center !important; gap: 8px !important; width: 100% !important; }
     .hub-g3-hero-row { display: flex !important; flex-wrap: nowrap !important; align-items: stretch !important; justify-content: center !important; gap: 16px !important; width: 100% !important; max-width: 780px !important; margin: 4px auto !important; }
     .hub-g3-prompt-card { flex: 1 1 auto !important; margin: 0 !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; padding: 16px 28px !important; min-height: 112px !important; }
@@ -8266,7 +8329,205 @@
       let lastKnownPlayerCount = 0;
       const origTextMap = new WeakMap();
 
-      // [1번 게임] 현재 방 참가자 수를 감지해 "4명 이하 / 6명 이상 / 5:5" 안내 문구를 인원수 비례로 자동 갱신
+      const EXTRA_MENU_ITEMS = [
+        {
+          id: 'extra',
+          icon: '🎮',
+          title: '번외 게임 모드',
+          desc: '새로운 번외 파티 게임 전용관',
+          file: 'extra.html',
+          border: 'rgba(0, 240, 255, 0.45)',
+          bg: 'linear-gradient(135deg, rgba(0,240,255,0.14), rgba(15,23,42,0.92))',
+          badgeBg: 'rgba(0, 240, 255, 0.2)',
+          badgeCol: '#67e8f9',
+          badgeTxt: '준비중'
+        },
+        {
+          id: 'naming',
+          icon: '✍️',
+          title: '작명소',
+          desc: '센스 폭발 별명·팀명 짓기',
+          file: 'naming.html',
+          border: 'rgba(168, 85, 247, 0.5)',
+          bg: 'linear-gradient(135deg, rgba(168,85,247,0.16), rgba(15,23,42,0.92))',
+          badgeBg: 'rgba(168, 85, 247, 0.22)',
+          badgeCol: '#d8b4fe',
+          badgeTxt: '준비중'
+        },
+        {
+          id: 'talkbox',
+          icon: '💬',
+          title: '토크박스',
+          desc: '속마음·꿀잼 토크 주제 뽑기',
+          file: 'talkbox.html',
+          border: 'rgba(16, 185, 129, 0.5)',
+          bg: 'linear-gradient(135deg, rgba(16,185,129,0.15), rgba(15,23,42,0.92))',
+          badgeBg: 'rgba(16, 185, 129, 0.22)',
+          badgeCol: '#6ee7b7',
+          badgeTxt: '준비중'
+        },
+        {
+          id: 'timecapsule',
+          icon: '⏳',
+          title: '타임캡슐',
+          desc: '우리들의 2026 추억 봉인함',
+          file: 'timecapsule.html',
+          border: 'rgba(255, 209, 102, 0.55)',
+          bg: 'linear-gradient(135deg, rgba(255,209,102,0.16), rgba(15,23,42,0.92))',
+          badgeBg: 'rgba(255, 209, 102, 0.22)',
+          badgeCol: '#fde68a',
+          badgeTxt: '준비중'
+        }
+      ];
+
+      function getCurrentHubRoomCode() {
+        const header = document.querySelector('#app > header');
+        if (header) {
+          const m = String(header.textContent || '').match(/CODE:\s*([A-Z0-9]{3,8})/i);
+          if (m && m[1]) return m[1].toUpperCase();
+        }
+        try { return String(localStorage.getItem('party2026_host_room_code') || '').trim().toUpperCase(); } catch (_) { return ''; }
+      }
+
+      function showSpecialMenuModal(item) {
+        let modal = document.getElementById('hub-special-menu-modal');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'hub-special-menu-modal';
+          modal.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,0.78);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
+          modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
+          document.body.appendChild(modal);
+        }
+        modal.innerHTML =
+          '<div style="background:rgba(18,23,46,0.97);border:2px solid ' + item.border + ';border-radius:28px;max-width:420px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.65);">' +
+            '<div style="font-size:3rem;line-height:1;">' + item.icon + '</div>' +
+            '<div style="display:inline-block;margin-top:10px;padding:4px 12px;border-radius:999px;background:' + item.badgeBg + ';color:' + item.badgeCol + ';font-size:11px;font-weight:900;">COMING SOON · 개발 예정</div>' +
+            '<h3 style="margin-top:10px;font-size:1.45rem;font-weight:900;color:#ffffff;">' + item.title + '</h3>' +
+            '<p style="margin-top:8px;font-size:0.85rem;color:#cbd5e1;line-height:1.55;">' + item.desc + '<br/>추후 <code style="color:#ffd166;font-weight:900;">' + item.file + '</code> 파일을 올리면 이 버튼에서 즉시 열립니다!</p>' +
+            '<button id="hub-special-modal-close" style="margin-top:18px;width:100%;padding:12px 16px;border-radius:14px;background:linear-gradient(90deg,#ffd166,#f59e0b);color:#0b0e1d;font-weight:900;font-size:0.9rem;border:none;cursor:pointer;">확인</button>' +
+          '</div>';
+        const closeBtn = document.getElementById('hub-special-modal-close');
+        if (closeBtn) closeBtn.onclick = function () { modal.remove(); };
+      }
+
+      async function launchExtraMenu(item) {
+        const room = getCurrentHubRoomCode();
+        const qs = room ? ('?room=' + encodeURIComponent(room) + '&role=host') : '';
+        const targetUrl = item.file + qs;
+        try {
+          const res = await fetch(item.file, { method: 'HEAD', cache: 'no-store' });
+          if (res && res.ok) {
+            window.open(targetUrl, '_blank');
+            return;
+          }
+        } catch (_) {}
+        showSpecialMenuModal(item);
+      }
+
+      function arrangeLobbySpecialSidebar(main) {
+        if (!main || arranging) return;
+
+        const gamesHeading = Array.from(main.querySelectorAll('h2, h3, div, span')).find(function (el) {
+          return el.children.length === 0 && String(el.textContent || '').trim().indexOf('5개 파티 게임 목록') !== -1;
+        });
+
+        if (!gamesHeading) {
+          main.classList.remove('hub-lobby-wide');
+          return;
+        }
+
+        const gamesCard = gamesHeading.closest('.neon-card') || gamesHeading.parentElement;
+        if (!gamesCard) return;
+
+        let lobbyGrid = gamesCard.parentElement;
+        while (lobbyGrid && lobbyGrid !== main) {
+          if (lobbyGrid.classList && lobbyGrid.classList.contains('grid') && lobbyGrid.children.length >= 3) break;
+          lobbyGrid = lobbyGrid.parentElement;
+        }
+        if (!lobbyGrid || lobbyGrid === main) return;
+
+        main.classList.add('hub-lobby-wide');
+        gamesCard.classList.add('hub-main-games-card');
+
+        if (lobbyGrid.querySelector('#hub-special-sidebar')) {
+          lobbyGrid.classList.add('hub-lobby-4col');
+          return;
+        }
+
+        arranging = true;
+        try {
+          lobbyGrid.classList.add('hub-lobby-4col');
+
+          const allBtns = Array.from(gamesCard.querySelectorAll('button'));
+          const luckBtn = allBtns.find(function (b) { return String(b.textContent || '').indexOf('복불복') !== -1; });
+          const tieBtn = allBtns.find(function (b) { return String(b.textContent || '').indexOf('순위 결정전') !== -1; });
+
+          Array.from(gamesCard.querySelectorAll('div, span, p')).forEach(function (el) {
+            if (el.children.length === 0 && /번외\s*[·•]?\s*추가\s*게임\s*메뉴/.test(String(el.textContent || ''))) {
+              const parentBox = el.parentElement;
+              el.style.display = 'none';
+              if (parentBox && parentBox !== gamesCard && parentBox.className && String(parentBox.className).indexOf('border-t') !== -1) {
+                parentBox.style.display = 'none';
+              }
+            }
+          });
+
+          const sidebar = document.createElement('div');
+          sidebar.id = 'hub-special-sidebar';
+          sidebar.className = 'neon-card rounded-3xl p-4 border border-amber-400/35 hub-special-sidebar';
+
+          const headerDiv = document.createElement('div');
+          headerDiv.innerHTML =
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px;">' +
+              '<span style="font-size:0.95rem;font-weight:900;color:#ffd166;">✨ 스페셜 · 번외 메뉴</span>' +
+              '<span style="font-size:10px;font-weight:900;padding:2px 8px;border-radius:999px;background:rgba(255,209,102,0.18);color:#fde68a;">6종</span>' +
+            '</div>' +
+            '<p style="font-size:11px;color:#94a3b8;line-height:1.35;">복불복·순위결정전 및 추가 콘텐츠</p>';
+          sidebar.appendChild(headerDiv);
+
+          if (luckBtn) {
+            const walker = document.createTreeWalker(luckBtn, NodeFilter.SHOW_TEXT);
+            let tNode;
+            while ((tNode = walker.nextNode())) {
+              if (/복불복/.test(tNode.nodeValue || '')) {
+                tNode.nodeValue = tNode.nodeValue
+                  .replace(/번외\s*[·•]\s*복불복\s*게임\s*모음/g, '복불복 게임 모드')
+                  .replace(/번외\s*복불복\s*게임/g, '복불복 게임 모드');
+              }
+            }
+            luckBtn.style.width = '100%';
+            sidebar.appendChild(luckBtn);
+          }
+
+          if (tieBtn) {
+            tieBtn.style.width = '100%';
+            sidebar.appendChild(tieBtn);
+          }
+
+          EXTRA_MENU_ITEMS.forEach(function (item) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'hub-special-menu-btn';
+            btn.style.borderColor = item.border;
+            btn.style.background = item.bg;
+            btn.innerHTML =
+              '<div style="min-width:0;">' +
+                '<div style="font-size:0.95rem;font-weight:900;color:#ffffff;display:flex;align-items:center;gap:6px;">' +
+                  '<span>' + item.icon + '</span><span>' + item.title + '</span>' +
+                '</div>' +
+                '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;font-weight:600;">' + item.desc + '</div>' +
+              '</div>' +
+              '<span style="flex-shrink:0;padding:4px 9px;border-radius:10px;background:' + item.badgeBg + ';color:' + item.badgeCol + ';font-size:10.5px;font-weight:900;">' + item.badgeTxt + '</span>';
+            btn.onclick = function () { launchExtraMenu(item); };
+            sidebar.appendChild(btn);
+          });
+
+          lobbyGrid.insertBefore(sidebar, lobbyGrid.firstChild);
+        } finally {
+          arranging = false;
+        }
+      }
+
       function detectCurrentPlayerCount() {
         const appEl = document.getElementById('app');
         if (!appEl) return lastKnownPlayerCount;
@@ -8287,9 +8548,7 @@
           }
         }
         const lbRows = document.querySelectorAll('#leaderboard-modal-body tbody tr');
-        if (lbRows.length >= 2) {
-          lastKnownPlayerCount = lbRows.length;
-        }
+        if (lbRows.length >= 2) lastKnownPlayerCount = lbRows.length;
         return lastKnownPlayerCount;
       }
 
@@ -8313,21 +8572,13 @@
             while ((node = walker.nextNode())) {
               const cur = node.nodeValue || '';
               if (!origTextMap.has(node)) {
-                if (/(?:4명\s*이하|6명\s*이상|5\s*:\s*5)/.test(cur)) {
-                  origTextMap.set(node, cur);
-                } else {
-                  continue;
-                }
+                if (/(?:4명\s*이하|6명\s*이상|5\s*:\s*5)/.test(cur)) origTextMap.set(node, cur);
+                else continue;
               }
               const base = origTextMap.get(node);
-              let next = base
-                .replace(/4명\s*이하/g, minLabel)
-                .replace(/6명\s*이상/g, majLabel);
-              if (isEven) {
-                next = next.replace(/5\s*:\s*5/g, tieLabel);
-              } else {
-                next = next.replace(/5\s*:\s*5\s*동률/g, '동률 없음(홀수)').replace(/5\s*:\s*5/g, '동률 없음');
-              }
+              let next = base.replace(/4명\s*이하/g, minLabel).replace(/6명\s*이상/g, majLabel);
+              if (isEven) next = next.replace(/5\s*:\s*5/g, tieLabel);
+              else next = next.replace(/5\s*:\s*5\s*동률/g, '동률 없음(홀수)').replace(/5\s*:\s*5/g, '동률 없음');
               if (node.nodeValue !== next) node.nodeValue = next;
             }
           });
@@ -8360,9 +8611,7 @@
           const tParent = timerEl.parentElement;
           const isPureHeaderRow = pParent && !pParent.querySelector('.grid') && !pParent.querySelector('button');
           if (pParent && pParent === tParent && isPureHeaderRow) {
-            const others = Array.from(pParent.children).filter(function (ch) {
-              return ch !== promptBox && ch !== timerEl;
-            });
+            const others = Array.from(pParent.children).filter(function (ch) { return ch !== promptBox && ch !== timerEl; });
             pParent.style.display = 'flex';
             pParent.style.flexDirection = 'column';
             pParent.style.alignItems = 'center';
@@ -8384,27 +8633,21 @@
           timerEl.classList.add('hub-g3-timer-box');
           heroRow.appendChild(promptBox);
           heroRow.appendChild(timerEl);
-          if (tParent && tParent !== pParent && tParent.children.length === 0) {
-            tParent.style.display = 'none';
-          }
+          if (tParent && tParent !== pParent && tParent.children.length === 0) tParent.style.display = 'none';
         } finally {
           arranging = false;
         }
       }
+
       function arrangeSettlementSideBySide(main) {
         if (!main || arranging) return;
         const awardH2 = Array.from(main.querySelectorAll('h2')).find(function (h) {
           return h.textContent && h.textContent.indexOf('특별 어워드') !== -1;
         });
         const awardCard = awardH2 ? awardH2.closest('.neon-card') : null;
-        if (!awardCard) {
-          main.classList.remove('hub-settle-wide');
-          return;
-        }
+        if (!awardCard) { main.classList.remove('hub-settle-wide'); return; }
         main.classList.add('hub-settle-wide');
-        if (awardCard.parentElement && awardCard.parentElement.classList.contains('hub-settle-split')) {
-          return;
-        }
+        if (awardCard.parentElement && awardCard.parentElement.classList.contains('hub-settle-split')) return;
         const scoreCard = awardCard.previousElementSibling;
         if (!scoreCard || !scoreCard.classList.contains('neon-card')) return;
         arranging = true;
@@ -8420,6 +8663,7 @@
           arranging = false;
         }
       }
+
       function applyHubFit() {
         const header = document.querySelector('#app > header');
         const main = document.querySelector('#app > main');
@@ -8427,6 +8671,7 @@
         bar.style.display = isHost ? 'flex' : 'none';
         syncG1DynamicMinorityLabels();
         if (isHost && main) {
+          arrangeLobbySpecialSidebar(main);
           arrangeG3DrawHeader(main);
           arrangeSettlementSideBySide(main);
         }
@@ -8446,11 +8691,13 @@
           main.style.transform = 'scale(' + s.toFixed(4) + ')';
         }
       }
+
       function scheduleFit() {
         if (arranging) return;
         requestAnimationFrame(applyHubFit);
         setTimeout(applyHubFit, 180);
       }
+
       const bar = document.createElement('div');
       bar.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:60;display:none;gap:6px;';
       bar.innerHTML =
@@ -8473,6 +8720,7 @@
       document.addEventListener('fullscreenchange', scheduleFit);
       scheduleFit();
     })();
+
   </script>
 </body>
 </html>
