@@ -297,7 +297,7 @@
       });
     }
 
-    // 5단계 캐릭터 표정 슬롯 (1.5단계 입 벌리기 포함) & 일관된 화풍의 복붙용 AI 이미지 프롬프트!
+    // 5단계 캐릭터 표정 슬롯 (1.5단계 입 벌리기 포함) & 일관된 화풍의 복붙용 AI 이미지 프롬프트
     const EXPRESSION_SLOTS = [
       {
         key: 'stage1',
@@ -413,7 +413,6 @@
     }
 
     // 현재 들어간 알 수 / 랜덤 한계치 비율에 따른 3단계 + 폭발 상태 계산
-    // 예) 한계 50알 -> 0~10알(<=20%: stage1 여유), 11~30알(<=60%: stage2 조금 어두움), 31~50알(<=100%: stage3 매우 안 좋음), 51알+(burst 폭발!)
     function getExpressionStage(count, maxCap) {
       const cap = Math.max(1, Number(maxCap || 50));
       const cur = Math.max(0, Number(count || 0));
@@ -618,7 +617,7 @@
       if (!confettiRaf) animateCanvasFx();
     }
 
-    // 폭발 시 화면 중앙 캐릭터 입에서 샤인머스켓 알이 사방으로 쏟아지는 이펙트!
+    // 폭발 시 화면 중앙 캐릭터 입에서 샤인머스켓 알이 사방으로 쏟아지는 이펙트
     function launchGrapeExplosion(count = 46) {
       const canvas = document.getElementById('confetti-canvas');
       if (!canvas) return;
@@ -799,10 +798,6 @@
 
     // =========================================================================
     // 6. Core Shine Muscat Turn-Based Survival Logic
-    //    - 매 판 시작 시 30~100 랜덤 한계 결정
-    //    - 이름(가나다)순 턴 진행 · 턴마다 1 / 2 / 3알 투입
-    //    - 1단계(입 다문 상태)에서 알 투입 시 1.5단계(입 벌림)로 열렸다가 닫힘!
-    //    - currentCount > maxCapacity 를 만든 참가자 즉시 패배(탈락)
     // =========================================================================
     function spawnFlyingGrapesFx(count = 1) {
       const stage = document.getElementById('muscat-character-stage');
@@ -943,7 +938,7 @@
         showToast(nextStage === 'stage2' ? '😟 어라?! 캐릭터 표정이 조금 어두워졌습니다!!' : '😰 비상!! 캐릭터 표정이 매우 안 좋아졌습니다!! (한계 임박!)', 'warn');
       }
 
-      // 1단계(입 다문 상태)에서 포도알이 들어갈 때 1.5단계(입 벌림)로 전환했다가 다 들어가면 다시 닫음!
+      // 1단계(입 다문 상태)에서 포도알이 들어갈 때 1.5단계(입 벌림)로 전환했다가 다 들어가면 다시 닫음
       if (state.eatingOpenTimer) {
         clearTimeout(state.eatingOpenTimer);
         state.eatingOpenTimer = null;
@@ -1112,13 +1107,11 @@
             if (!snap.exists()) return;
             const d = snap.data();
 
-            // 1) 현재 턴 참가자의 1~3알 선택 액션 실시간 수신!
             const act = d.muscatAction;
             if (act && state.phase === 'playing' && act.matchId === state.matchId && Number(act.turnSeq) === state.turnSeq && act.playerId && Number(act.addCount) >= 1) {
               processFeedAction(act.playerId, Number(act.addCount), act.matchId, Number(act.turnSeq));
             }
 
-            // 2) 접속 중인 스마트폰 카운트 갱신
             if (d.connectedPhones && typeof d.connectedPhones === 'object') {
               state.connectedPhones = d.connectedPhones;
               const badge = document.getElementById('host-phone-count-badge');
@@ -1161,7 +1154,6 @@
           if (!snap.exists()) { renderFull(); return; }
           const docData = snap.data();
 
-          // 방장이 다른 게임으로 전환하거나 게임판/허브로 복귀 시 폰 자동 이동!
           const tp = String(docData.targetPage || '');
           const ag = String(docData.activeGame || '');
           if (tp === 'custom9.html' || ag === 'muscat_game') {
@@ -1213,13 +1205,11 @@
 
           if (data.turnSeq !== prevSeq) state.phoneSubmitBusy = false;
 
-          // 내 턴이 방금 돌아왔을 때 알림 진동!
           if (data.phase === 'playing' && data.currentTurnPlayerId === state.phoneMyId && (prevTurnId !== state.phoneMyId || prevPhase !== 'playing')) {
             sfx.pop();
             if (navigator.vibrate) navigator.vibrate([70, 35, 70]);
           }
 
-          // 폭발 결과 알림: 패배자는 폭발음, 생존자는 안도 성공음!
           const meObj = allP.find((p) => p.id === state.phoneMyId);
           if (data.phase === 'burst_stop' && prevPhase !== 'burst_stop') {
             if (data.burstLoser?.id === state.phoneMyId) {
@@ -1294,6 +1284,7 @@
     // 8. Expressive Character Face Visual (Custom Uploaded Image OR Dynamic Comic SVG!)
     // =========================================================================
     function renderDefaultCharacterSvg(stageKey) {
+      const uid = String(stageKey || 'stage1').replace(/[^a-z0-9_]/gi, '');
       const isS1 = stageKey === 'stage1';
       const isS1Open = stageKey === 'stage1_open';
       const isS2 = stageKey === 'stage2';
@@ -1308,23 +1299,23 @@
       return `
         <svg viewBox="0 0 360 340" class="w-full h-full select-none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <radialGradient id="muscatGlowBg" cx="50%" cy="50%" r="54%">
+            <radialGradient id="muscatGlowBg-${uid}" cx="50%" cy="50%" r="54%">
               <stop offset="0%" stop-color="${isBurst || isS3 ? '#4c0519' : (isS2 ? '#422006' : '#14532d')}"/>
               <stop offset="100%" stop-color="#0b0e1d"/>
             </radialGradient>
-            <radialGradient id="grapeBall" cx="32%" cy="30%" r="65%">
+            <radialGradient id="grapeBall-${uid}" cx="32%" cy="30%" r="65%">
               <stop offset="0%" stop-color="#ecfccb"/>
               <stop offset="45%" stop-color="#a3e635"/>
               <stop offset="100%" stop-color="#3f6212"/>
             </radialGradient>
-            <linearGradient id="darkShadow" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="darkShadow-${uid}" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#1e1b4b" stop-opacity="${isS3 ? '0.68' : '0.42'}"/>
               <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0"/>
             </linearGradient>
           </defs>
 
           <!-- 배경 원형 스포트라이트 -->
-          <circle cx="180" cy="175" r="154" fill="url(#muscatGlowBg)" stroke="${isBurst || isS3 ? '#ff2e93' : (isS2 ? '#ffd166' : '#a3e635')}" stroke-width="3.5"/>
+          <circle cx="180" cy="175" r="154" fill="url(#muscatGlowBg-${uid})" stroke="${isBurst || isS3 ? '#ff2e93' : (isS2 ? '#ffd166' : '#a3e635')}" stroke-width="3.5"/>
 
           <!-- 3단계 위험 진동선 -->
           ${isS3 ? `
@@ -1349,7 +1340,7 @@
 
           <!-- 2~3단계 어두워지는 이마 그림자 -->
           ${(isS2 || isS3) ? `
-            <path d="M 94 118 Q 180 68 266 118 L 266 172 Q 180 154 94 172 Z" fill="url(#darkShadow)"/>
+            <path d="M 94 118 Q 180 68 266 118 L 266 172 Q 180 154 94 172 Z" fill="url(#darkShadow-${uid})"/>
           ` : ''}
 
           <!-- 볼 빵빵 부풀어 오름 (샤인머스켓 가득!) -->
@@ -1402,32 +1393,31 @@
             <path d="M 158 228 Q 180 218 202 228 Q 180 244 158 228 Z" fill="#fb7185"/>
           ` : (isS2 ? `
             <ellipse cx="180" cy="216" rx="22" ry="12" fill="#881337" stroke="#1e293b" stroke-width="3.5"/>
-            <circle cx="171" cy="216" r="8" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="1.8"/>
-            <circle cx="189" cy="216" r="8" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="1.8"/>
+            <circle cx="171" cy="216" r="8" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="1.8"/>
+            <circle cx="189" cy="216" r="8" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="1.8"/>
           ` : (isS3 ? `
             <ellipse cx="180" cy="218" rx="34" ry="24" fill="#881337" stroke="#1e293b" stroke-width="4"/>
-            <circle cx="164" cy="214" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="196" cy="214" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="180" cy="210" r="12" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="172" cy="228" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="190" cy="228" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="164" cy="214" r="11" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="196" cy="214" r="11" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="180" cy="210" r="12" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="172" cy="228" r="11" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="190" cy="228" r="11" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
           ` : `
             <ellipse cx="180" cy="222" rx="36" ry="30" fill="#881337" stroke="#1e293b" stroke-width="4"/>
-            <circle cx="164" cy="220" r="14" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="194" cy="224" r="15" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="178" cy="240" r="14" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="122" cy="246" r="13" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="242" cy="244" r="13" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="96" cy="204" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="264" cy="200" r="11" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
-            <circle cx="180" cy="276" r="12" fill="url(#grapeBall)" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="164" cy="220" r="14" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="194" cy="224" r="15" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="178" cy="240" r="14" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="122" cy="246" r="13" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="242" cy="244" r="13" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="96" cy="204" r="11" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="264" cy="200" r="11" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="180" cy="276" r="12" fill="url(#grapeBall-${uid})" stroke="#1e293b" stroke-width="2"/>
           `)))}
         </svg>
       `;
     }
 
     function renderCharacterFaceStage(stageKey) {
-      // 1.5단계(입 벌림)가 미업로드 상태인데 1단계 커스텀 이미지가 있다면 깜빡임 방지를 위해 1단계 이미지 유지!
       const customUrl = state.customArt[stageKey]
         || (stageKey === 'stage1_open' ? (state.customArt['stage1'] || '') : '');
       const meta = getStageDisplayMeta(stageKey);
@@ -1454,7 +1444,7 @@
             </div>
           </div>
 
-          <!-- 중앙 캐릭터 얼굴 무대 -->
+          <!-- 중앙 캐릭터 얼굴 무대 (여백 최소화 · 칸 높이 전체 꽉 차게 확대) -->
           <div id="muscat-character-stage" class="relative flex-1 min-h-0 w-full flex items-center justify-center rounded-3xl bg-slate-950/70 border-2 ${meta.ringCls} overflow-hidden p-1.5 sm:p-2">
             <div class="w-full h-full flex items-center justify-center ${animCls}">
               ${customUrl
@@ -2045,7 +2035,6 @@
       bindClick('close-art-btn', () => closeModal('art-modal'));
       bindClick('close-phone-qr-btn', () => closeModal('phone-qr-modal'));
 
-      // PC 프리뷰 테스트 키보드 단축키: [1], [2], [3]으로 현재 턴 참가자 투입!
       window.addEventListener('keydown', (e) => {
         if (state.mode !== 'host' || state.phase !== 'playing' || e.repeat) return;
         const tag = String(e.target?.tagName || '').toLowerCase();
@@ -2234,65 +2223,78 @@
       } catch (_) { return []; }
     }
 
+    let appInitialized = false;
+
     async function init() {
-      bindStaticEvents();
-      const params = new URLSearchParams(window.location.search);
-      const qMode = (params.get('mode') || '').trim().toLowerCase();
-      const qRoom = (params.get('room') || '').trim().toUpperCase();
-      const qFrom = (params.get('from') || '').trim().toLowerCase();
-      const qPid = (params.get('pid') || '').trim();
-      const qName = (params.get('name') || '').trim();
-      const qContestants = (params.get('contestants') || '').trim();
+      if (appInitialized) return;
+      appInitialized = true;
+      try {
+        bindStaticEvents();
+        const params = new URLSearchParams(window.location.search);
+        const qMode = (params.get('mode') || '').trim().toLowerCase();
+        const qRoom = (params.get('room') || '').trim().toUpperCase();
+        const qFrom = (params.get('from') || '').trim().toLowerCase();
+        const qPid = (params.get('pid') || '').trim();
+        const qName = (params.get('name') || '').trim();
+        const qContestants = (params.get('contestants') || '').trim();
 
-      state.fromSource = qFrom;
+        state.fromSource = qFrom;
 
-      if (qMode === 'phone' || qMode === 'buzzer') {
-        state.mode = 'phone';
-        state.sessionCode = qRoom || safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
-        await hydratePhoneIdentity(state.sessionCode, qPid, qName);
-        attachPhoneSessionListener();
+        if (qMode === 'phone' || qMode === 'buzzer') {
+          state.mode = 'phone';
+          state.sessionCode = qRoom || safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+          renderFull();
+          await hydratePhoneIdentity(state.sessionCode, qPid, qName);
+          attachPhoneSessionListener();
+          renderFull();
+          return;
+        }
+
+        const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+        state.roomCode = qRoom || fallbackRoom;
+        state.sessionCode = state.roomCode || genShortCode();
+        sortPlayersByKoreanName();
+        state.turnOrderIds = state.players.map((p) => p.id);
+
+        // 비동기 로딩 전 화면을 먼저 띄워 프리뷰 지연 및 빈 화면 방지
         renderFull();
-        return;
-      }
 
-      // 저장된 커스텀 캐릭터 표정 5장 불러오기
-      state.customArt = await artIdbGetAll();
+        state.customArt = await artIdbGetAll();
+        const roomPool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
 
-      const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
-      state.roomCode = qRoom || fallbackRoom;
-      state.sessionCode = state.roomCode || genShortCode();
-
-      const roomPool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
-
-      if (qContestants) {
-        const parsed = qContestants.split(',').map((s) => s.trim()).filter(Boolean).map((entry, i) => {
-          const parts = entry.split('|');
-          const id = parts.length >= 2 ? parts[0] : `tie_${i}`;
-          const name = parts.length >= 2 ? parts.slice(1).join('|') : parts[0];
-          const matched = roomPool.find((p) => p.id === id || p.name === name);
-          return {
-            id, name, avatar: matched?.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+        if (qContestants) {
+          const parsed = qContestants.split(',').map((s) => s.trim()).filter(Boolean).map((entry, i) => {
+            const parts = entry.split('|');
+            const id = parts.length >= 2 ? parts[0] : `tie_${i}`;
+            const name = parts.length >= 2 ? parts.slice(1).join('|') : parts[0];
+            const matched = roomPool.find((p) => p.id === id || p.name === name);
+            return {
+              id, name, avatar: matched?.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+              eliminated: false, eliminatedOrder: 0, totalFed: 0,
+            };
+          });
+          if (parsed.length >= 2) state.players = parsed;
+        } else if (roomPool.length >= 2) {
+          state.players = roomPool.slice(0, 10).map((p, i) => ({
+            id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
             eliminated: false, eliminatedOrder: 0, totalFed: 0,
-          };
-        });
-        if (parsed.length >= 2) state.players = parsed;
-      } else if (roomPool.length >= 2) {
-        state.players = roomPool.slice(0, 10).map((p, i) => ({
-          id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-          eliminated: false, eliminatedOrder: 0, totalFed: 0,
-        }));
+          }));
+        }
+
+        sortPlayersByKoreanName();
+        state.turnOrderIds = state.players.map((p) => p.id);
+
+        renderFull();
+        attachHostSessionListener();
+        await syncSessionToFirestore();
+        await broadcastRoomBuzzerSignal(true, 'custom9.html');
+      } catch (err) {
+        console.warn('샤인머스켓 초기화 오류:', err);
+        renderFull();
       }
-
-      sortPlayersByKoreanName();
-      state.turnOrderIds = state.players.map((p) => p.id);
-
-      attachHostSessionListener();
-      await syncSessionToFirestore();
-      await broadcastRoomBuzzerSignal(true, 'custom9.html');
-      renderFull();
     }
 
-    if (document.readyState === 'complete') init();
+    if (document.readyState === 'complete' || document.readyState === 'interactive') init();
     else window.addEventListener('load', () => init());
   </script>
 </body>
