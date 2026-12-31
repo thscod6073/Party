@@ -96,7 +96,7 @@
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/80">
         <div>
           <h2 class="text-lg font-black text-gold">👥 카드 심리전 참가자 설정</h2>
-          <p class="text-xs text-slate-400 mt-0.5">각자 1~5 숫자 카드 + ⭐ 별 카드 총 6장을 6라운드에 걸쳐 모두 소진! 6R 종료 후 총점으로 순위 결정!</p>
+          <p class="text-xs text-slate-400 mt-0.5">본 경기와 동점자 재대결 모두 1~5 숫자 + ⭐ 별 카드 총 6장을 6라운드에 걸쳐 소진 후 총점으로 순위 결정!</p>
         </div>
         <button id="close-contestants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
@@ -224,20 +224,23 @@
 
       roomPlayersPool: [],
       players: [
-        { id: 'p1', name: '참가자 1', color: PLAYER_COLORS[0], avatar: '', score: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0 },
-        { id: 'p2', name: '참가자 2', color: PLAYER_COLORS[1], avatar: '', score: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0 },
-        { id: 'p3', name: '참가자 3', color: PLAYER_COLORS[2], avatar: '', score: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0 },
+        { id: 'p1', name: '참가자 1', color: PLAYER_COLORS[0], avatar: '', score: 0, tieScore: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0 },
+        { id: 'p2', name: '참가자 2', color: PLAYER_COLORS[1], avatar: '', score: 0, tieScore: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0 },
+        { id: 'p3', name: '참가자 3', color: PLAYER_COLORS[2], avatar: '', score: 0, tieScore: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0 },
       ],
 
-      // 진행 모드: 'main' (본 경기 1~6라운드) | 'tiebreak' (6R 종료 후 총점 동점자 재대결)
+      // 진행 모드: 'main' (본 경기 1~6라운드) | 'tiebreak' (6R 종료 후 총점 동점자 6라운드 재대결)
       stageMode: 'main',
       mainMaxRounds: 6,
       tiebreakRoundNum: 0,
+      tieRoundNumber: 1,
       currentTieStartRank: 1,
+      currentTieBaseLabel: '',
+      currentTieSetNum: 1,
 
       // 현재 대결 그룹 (본 경기는 전원, 재대결 시에는 동점자 그룹만!)
       activePlayerIds: [],
-      tieQueue: [],             // [{ startRank: 1, ids: ['p1','p2'], label: '...' }, ...] 순위별 자동 재대결 대기열
+      tieQueue: [],             // [{ startRank: 1, ids: ['p1','p2'], baseLabel: '...', setNum: 1 }, ...] 순위별 자동 재대결 대기열
       currentGroupLabel: '본 경기 · 6라운드 풀게임',
       roundNumber: 1,
       roundId: '',
@@ -302,9 +305,9 @@
     const sfx = {
       pop: () => playTone(560, 0.08, 'triangle', 0.11),
       pick: () => { playTone(520, 0.06, 'triangle', 0.1, 0); playTone(740, 0.08, 'triangle', 0.11, 0.04); },
-      flip: () => { playTone(440, 0.09, 'triangle', 0.12, 0); playTone(660, 0.14, 'triangle', 0.14, 0.06); },
-      star: () => { [587, 784, 988, 1175].forEach((f, i) => playTone(f, 0.18, 'triangle', 0.14, i * 0.06)); },
-      draw: () => { playTone(360, 0.14, 'sawtooth', 0.1, 0); playTone(310, 0.2, 'sawtooth', 0.1, 0.11); },
+      flip: () => { playTone(440, 0.07, 'triangle', 0.12, 0); playTone(660, 0.14, 'triangle', 0.14, 0.06); },
+      star: () => { [587, 784, 987, 1174].forEach((f, i) => playTone(f, 0.18, 'triangle', 0.14, i * 0.06)); },
+      draw: () => { playTone(380, 0.12, 'sine', 0.12, 0); playTone(380, 0.16, 'sine', 0.12, 0.14); },
       fanfare: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.08)); },
     };
 
@@ -433,23 +436,23 @@
     }
 
     function getActivePlayers() {
-      const filtered = state.players.filter((p) => state.activePlayerIds.includes(p.id));
-      return filtered.length > 0 ? filtered : state.players;
+      if (!state.activePlayerIds.length) return state.players;
+      return state.players.filter((p) => state.activePlayerIds.includes(p.id));
     }
 
     function clearBotTimers() {
-      if (Array.isArray(state.botTimers) && state.botTimers.length > 0) {
+      if (state.botTimers.length > 0) {
         state.botTimers.forEach((tid) => clearTimeout(tid));
         state.botTimers = [];
       }
     }
 
     // =========================================================================
-    // 6. Core Card Duel (6-Round Full Hand) & Post-6R Tiebreaker Queue Logic
+    // 6. Core Card Duel (6-Round Full Hand) & Post-6R 6-Round Tiebreaker Queue Logic
     //    - 본 경기 1~6라운드: 6장 모두 소진할 때까지 매 라운드 승자 +1점 누적
     //    - 6라운드 종료 후 총점 집계:
-    //      · 1등 확정 & 2·3등 총점 동점 -> 2·3등만 재대결!
-    //      · 1등 여러 명 총점 동점 -> 1등끼리만 재대결 후 다음 동점 그룹 진행!
+    //      · 1등 확정 & 2·3등 총점 동점 -> 2·3등만 카드 6장 리필 후 6라운드 재대결!
+    //      · 1등 여러 명 총점 동점 -> 1등끼리만 6라운드 재대결 후 다음 동점 그룹 진행!
     // =========================================================================
     function buildRankGroupsByCardPower(activePlayers) {
       const sorted = [...activePlayers].sort((a, b) => (CARD_POWER[b.submittedCard] || 0) - (CARD_POWER[a.submittedCard] || 0));
@@ -480,15 +483,51 @@
           cursorRank += 1;
         } else {
           g.members.forEach((m) => { m.finalRank = 0; });
+          const baseLabel = `공동 ${cursorRank}위 재대결 (${g.members.map((m) => m.name).join(' vs ')})`;
           queue.push({
             startRank: cursorRank,
             ids: g.members.map((m) => m.id),
-            label: `공동 ${cursorRank}위 재대결 (${g.members.map((m) => m.name).join(' vs ')})`,
+            baseLabel,
+            label: baseLabel,
+            setNum: 1,
           });
           cursorRank += g.members.length;
         }
       });
       return queue;
+    }
+
+    // 동점자 6라운드 재대결 종료 후 재대결 총점(tieScore)으로 순위 확정 & 남은 동점 그룹 생성
+    function buildTiebreakSubQueue(activePlayers, startRank, nextSetNum) {
+      const sorted = [...activePlayers].sort((a, b) => (b.tieScore || 0) - (a.tieScore || 0));
+      const scoreGroups = [];
+      for (const p of sorted) {
+        const sc = p.tieScore || 0;
+        const last = scoreGroups[scoreGroups.length - 1];
+        if (last && last.score === sc) last.members.push(p);
+        else scoreGroups.push({ score: sc, members: [p] });
+      }
+
+      const subQueue = [];
+      let cursorRank = startRank;
+      scoreGroups.forEach((g) => {
+        if (g.members.length === 1) {
+          g.members[0].finalRank = cursorRank;
+          cursorRank += 1;
+        } else {
+          g.members.forEach((m) => { m.finalRank = 0; });
+          const baseLabel = `공동 ${cursorRank}위 ${nextSetNum}차 재대결 (${g.members.map((m) => m.name).join(' vs ')})`;
+          subQueue.push({
+            startRank: cursorRank,
+            ids: g.members.map((m) => m.id),
+            baseLabel,
+            label: baseLabel,
+            setNum: nextSetNum,
+          });
+          cursorRank += g.members.length;
+        }
+      });
+      return subQueue;
     }
 
     function scheduleBotPicks(roundId) {
@@ -510,8 +549,10 @@
       clearBotTimers();
       state.activePlayerIds = [...targetIds];
       state.currentTieStartRank = startRank || 1;
-      state.currentGroupLabel = label || (state.stageMode === 'main' ? `본 경기 · ROUND ${state.roundNumber} / ${state.mainMaxRounds}` : `공동 ${startRank}위 재대결`);
-      state.roundId = `card_${state.stageMode}_${state.roundNumber}_${state.tiebreakRoundNum}_${Date.now()}`;
+      state.currentGroupLabel = label || (state.stageMode === 'main'
+        ? `본 경기 · ROUND ${state.roundNumber} / ${state.mainMaxRounds}`
+        : `${state.currentTieBaseLabel || `공동 ${startRank}위 재대결`} · ROUND ${state.tieRoundNumber} / ${state.mainMaxRounds}`);
+      state.roundId = `card_${state.stageMode}_${state.roundNumber}_${state.tiebreakRoundNum}_${state.tieRoundNumber}_${Date.now()}`;
       state.phase = 'picking';
       state.lastRoundSummary = '';
       state.winnerIdsThisRound = [];
@@ -569,7 +610,7 @@
       const starCount = active.filter((p) => p.submittedCard === 'star').length;
 
       // ============================================================
-      // A. 본 경기 (1~6라운드): 6장 모두 소진할 때까지 매 라운드 승자 +1점!
+      // A. 본 경기 1~6라운드 (6장을 모두 소진할 때까지 매 라운드 승자 +1점 누적!)
       // ============================================================
       if (state.stageMode === 'main') {
         active.forEach((p) => {
@@ -607,12 +648,12 @@
           }
         }
 
-        // 6라운드 모두 완료 시 총점으로 최종 순위 집계 & 동점자 그룹 자동 생성!
+        // 6라운드를 모두 소진했을 때 총점 기준으로 순위 확정 & 동점자 6라운드 재대결 대기열 생성!
         if (state.roundNumber >= state.mainMaxRounds) {
           state.tieQueue = buildFinalTieQueueByTotalScore();
           if (state.tieQueue.length > 0) {
             const tieDesc = state.tieQueue.map((q) => `공동 ${q.startRank}위(${q.ids.length}명)`).join(', ');
-            state.lastRoundSummary += ` · 6R 총점 동점 발생! (${tieDesc} 재대결)`;
+            state.lastRoundSummary += ` · 6라운드 완료! 총점 동점자(${tieDesc}) 6라운드 재대결 진행!`;
           } else {
             state.lastRoundSummary += ' · 6라운드 완료! 총점으로 최종 순위가 모두 확정되었습니다!';
           }
@@ -624,51 +665,58 @@
       }
 
       // ============================================================
-      // B. 6라운드 종료 후 총점 동점자 재대결 (해당 동점 그룹끼리만 승부!)
+      // B. 6라운드 종료 후 총점 동점자 재대결 (재대결도 동일하게 6장 6라운드 진행!)
       // ============================================================
       active.forEach((p) => {
         p.hand = p.hand.filter((c) => c !== p.submittedCard);
-        if (p.hand.length === 0) p.hand = [...ALL_CARDS];
       });
 
-      const currentRankStart = state.tieQueue.length > 0 ? state.tieQueue[0].startRank : state.currentTieStartRank;
-      const nextQueue = [];
-      let cursorRank = currentRankStart;
+      if (topGroup.members.length === 1) {
+        const winner = topGroup.members[0];
+        winner.tieScore = (winner.tieScore || 0) + 1;
+        active.forEach((p) => {
+          p.lastResult = p.id === winner.id ? 'win' : 'lose';
+        });
+        state.winnerIdsThisRound = [winner.id];
 
-      groups.forEach((g) => {
-        if (g.members.length === 1) {
-          const solo = g.members[0];
-          solo.finalRank = cursorRank;
-          solo.lastResult = cursorRank === currentRankStart ? 'win' : 'lose';
-          cursorRank += 1;
+        if (topGroup.card === 'star') {
+          sfx.star();
+          launchConfetti(90);
+          state.lastRoundSummary = `⭐ ${winner.name}님 별 카드로 재대결 ${state.tieRoundNumber}라운드 절대 승리! (+1점 → 재대결 ${winner.tieScore}점)`;
         } else {
-          g.members.forEach((m) => { m.lastResult = 'draw'; });
-          nextQueue.push({
-            startRank: cursorRank,
-            ids: g.members.map((m) => m.id),
-            label: `공동 ${cursorRank}위 재대결 (${g.members.map((m) => m.name).join(' vs ')})`,
-          });
-          cursorRank += g.members.length;
+          sfx.flip();
+          state.lastRoundSummary = `🏆 ${winner.name}님 [${CARD_META[topGroup.card].label}] 카드로 재대결 ${state.tieRoundNumber}라운드 승리! (+1점 → 재대결 ${winner.tieScore}점)`;
         }
-      });
-
-      const remainingQueue = state.tieQueue.length > 0 ? state.tieQueue.slice(1) : [];
-      state.tieQueue = [...nextQueue, ...remainingQueue];
-      state.winnerIdsThisRound = topGroup.members.length === 1 ? [topGroup.members[0].id] : [];
-
-      if (starCount >= 2 && topGroup.card === 'star') {
-        sfx.draw();
-        state.lastRoundSummary = `⭐ 별 카드 동시 출현!! (${topGroup.members.map((m) => m.name).join(' · ')}) 재대결 무승부!`;
-      } else if (topGroup.card === 'star' && topGroup.members.length === 1) {
-        sfx.star();
-        launchConfetti(100);
-        state.lastRoundSummary = `⭐ ${topGroup.members[0].name}님 별 카드로 재대결 승리! (${topGroup.members[0].finalRank}위 확정)`;
-      } else if (topGroup.members.length === 1) {
-        sfx.flip();
-        state.lastRoundSummary = `🏆 ${topGroup.members[0].name}님 [${CARD_META[topGroup.card].label}] 카드로 재대결 승리! (${topGroup.members[0].finalRank}위 확정)`;
       } else {
+        const tiedIds = new Set(topGroup.members.map((m) => m.id));
+        active.forEach((p) => {
+          p.lastResult = tiedIds.has(p.id) ? 'draw' : 'lose';
+        });
+        state.winnerIdsThisRound = [];
         sfx.draw();
-        state.lastRoundSummary = `🤝 최고 카드 [${CARD_META[topGroup.card].label}] 동률 무승부! 한 번 더 재대결합니다!`;
+
+        if (starCount >= 2 && topGroup.card === 'star') {
+          state.lastRoundSummary = `⭐ 별 카드 동시 출현!! (${topGroup.members.map((m) => m.name).join(' · ')}) 재대결 ${state.tieRoundNumber}라운드 무승부 (0점)`;
+        } else {
+          state.lastRoundSummary = `🤝 최고 카드 [${CARD_META[topGroup.card].label}] 동률! (${topGroup.members.map((m) => m.name).join(' · ')}) 재대결 ${state.tieRoundNumber}라운드 무승부 (0점)`;
+        }
+      }
+
+      // 재대결 6라운드를 모두 소진했을 때 재대결 총점으로 순위 확정 & 추가 동점자 재대결 대기열 생성!
+      if (state.tieRoundNumber >= state.mainMaxRounds) {
+        const currentRankStart = state.tieQueue.length > 0 ? state.tieQueue[0].startRank : state.currentTieStartRank;
+        const nextSubQueue = buildTiebreakSubQueue(active, currentRankStart, (state.currentTieSetNum || 1) + 1);
+        const remainingQueue = state.tieQueue.length > 0 ? state.tieQueue.slice(1) : [];
+        state.tieQueue = [...nextSubQueue, ...remainingQueue];
+
+        if (nextSubQueue.length > 0) {
+          const tieDesc = nextSubQueue.map((q) => `공동 ${q.startRank}위(${q.ids.length}명)`).join(', ');
+          state.lastRoundSummary += ` · 재대결 6R 동점! (${tieDesc} 6라운드 추가 재대결)`;
+        } else if (state.tieQueue.length > 0) {
+          state.lastRoundSummary += ' · 재대결 6R 완료! 순위 확정 → 다음 동점 그룹 재대결로!';
+        } else {
+          state.lastRoundSummary += ' · 재대결 6R 완료! 최종 순위가 모두 확정되었습니다!';
+        }
       }
 
       renderFull();
@@ -676,7 +724,7 @@
     }
 
     async function proceedAfterReveal() {
-      // 본 경기 1~5라운드 종료 -> 다음 라운드 (남은 카드로 계속 진행!)
+      // 1) 본 경기 1~5라운드 종료 -> 남은 카드로 본 경기 다음 라운드 진행
       if (state.stageMode === 'main' && state.roundNumber < state.mainMaxRounds) {
         state.roundNumber += 1;
         await startPickingRound(
@@ -688,18 +736,40 @@
         return;
       }
 
-      // 6라운드 종료 후 또는 재대결 중 동점자 대기열이 남아있는 경우
-      if (state.tieQueue.length > 0) {
-        const nextGrp = state.tieQueue[0];
-        const enteringNewGroup = state.stageMode === 'main' || state.currentTieStartRank !== nextGrp.startRank;
-        state.stageMode = 'tiebreak';
-        state.tiebreakRoundNum += 1;
-        await startPickingRound(nextGrp.ids, nextGrp.startRank, nextGrp.label, enteringNewGroup);
+      // 2) 동점자 재대결 1~5라운드 종료 -> 남은 카드로 재대결 다음 라운드 계속 진행!
+      if (state.stageMode === 'tiebreak' && state.tieRoundNumber < state.mainMaxRounds) {
+        state.tieRoundNumber += 1;
+        await startPickingRound(
+          state.activePlayerIds,
+          state.currentTieStartRank,
+          `${state.currentTieBaseLabel} · ROUND ${state.tieRoundNumber} / ${state.mainMaxRounds}`,
+          false
+        );
         return;
       }
 
-      // 모든 순위 확정 완료 → 최종 시상식!
-      const sortedFinal = [...state.players].sort((a, b) => (a.finalRank || 99) - (b.finalRank || 99) || b.score - a.score);
+      // 3) 6라운드(본 경기 또는 재대결) 종료 후 동점자 대기열이 남아있다면 새 6라운드 재대결 시작!
+      if (state.tieQueue.length > 0) {
+        const nextGrp = state.tieQueue[0];
+        state.stageMode = 'tiebreak';
+        state.tiebreakRoundNum += 1;
+        state.tieRoundNumber = 1;
+        state.currentTieBaseLabel = nextGrp.baseLabel || nextGrp.label;
+        state.currentTieSetNum = nextGrp.setNum || 1;
+        state.players.forEach((p) => {
+          if (nextGrp.ids.includes(p.id)) p.tieScore = 0;
+        });
+        await startPickingRound(
+          nextGrp.ids,
+          nextGrp.startRank,
+          `${state.currentTieBaseLabel} · ROUND 1 / ${state.mainMaxRounds}`,
+          true
+        );
+        return;
+      }
+
+      // 4) 모든 순위 확정 완료 → 최종 시상식!
+      const sortedFinal = [...state.players].sort((a, b) => (a.finalRank || 99) - (b.finalRank || 99) || b.score - a.score || (b.tieScore || 0) - (a.tieScore || 0));
       state.finalRankings = sortedFinal.map((p, idx) => ({
         rank: p.finalRank || idx + 1,
         player: p,
@@ -716,7 +786,10 @@
       state.stageMode = 'main';
       state.roundNumber = 1;
       state.tiebreakRoundNum = 0;
+      state.tieRoundNumber = 1;
       state.currentTieStartRank = 1;
+      state.currentTieBaseLabel = '';
+      state.currentTieSetNum = 1;
       state.roundId = '';
       state.tieQueue = [];
       state.activePlayerIds = state.players.map((p) => p.id);
@@ -727,6 +800,7 @@
       state.finalRankings = [];
       state.players.forEach((p) => {
         p.score = 0;
+        p.tieScore = 0;
         p.hand = [...ALL_CARDS];
         p.submittedCard = '';
         p.lastResult = '';
@@ -790,6 +864,8 @@
         mainMaxRounds: state.mainMaxRounds,
         roundNumber: state.roundNumber,
         tiebreakRoundNum: state.tiebreakRoundNum,
+        tieRoundNumber: state.tieRoundNumber,
+        currentTieBaseLabel: state.currentTieBaseLabel,
         roundId: state.roundId,
         currentGroupLabel: state.currentGroupLabel,
         activePlayerIds: state.activePlayerIds,
@@ -799,6 +875,7 @@
           name: p.name,
           color: p.color,
           score: p.score,
+          tieScore: p.tieScore || 0,
           hand: p.hand,
           finalRank: p.finalRank || 0,
           submittedCard: state.phase === 'revealed' || state.phase === 'game_over' ? (p.submittedCard || '') : '',
@@ -940,9 +1017,11 @@
             data.phase,
             data.stageMode || 'main',
             data.roundNumber || 1,
+            data.tieRoundNumber || 1,
             data.roundId || '',
             state.phonePickedCard || '',
             meObj?.score || 0,
+            meObj?.tieScore || 0,
             meObj?.finalRank || 0,
             (meObj?.hand || []).join(','),
             (data.activePlayerIds || []).join(','),
@@ -1117,11 +1196,17 @@
                     ? 'grid-cols-2 sm:grid-cols-3 grid-rows-3 sm:grid-rows-2'
                     : 'grid-cols-2 sm:grid-cols-4 grid-rows-4 sm:grid-rows-2')));
 
+      const curRoundNum = isMainMode ? state.roundNumber : state.tieRoundNumber;
+      const remainingCardCount = isRevealed ? (state.mainMaxRounds - curRoundNum) : (state.mainMaxRounds - curRoundNum + 1);
+      const isSetFinished = isRevealed && curRoundNum >= state.mainMaxRounds;
+
       const nextRevealBtnLabel = isMainMode && state.roundNumber < state.mainMaxRounds
         ? `🃏 다음 라운드 (ROUND ${state.roundNumber + 1} / ${state.mainMaxRounds}) →`
-        : (state.tieQueue.length > 0
-            ? `🔥 동점자 재대결 시작 (공동 ${state.tieQueue[0].startRank}위 · ${state.tieQueue[0].ids.length}명) →`
-            : '🏆 6라운드 종료 · 최종 순위 확정 시상식 →');
+        : (!isMainMode && state.tieRoundNumber < state.mainMaxRounds
+            ? `🔥 재대결 다음 라운드 (ROUND ${state.tieRoundNumber + 1} / ${state.mainMaxRounds}) →`
+            : (state.tieQueue.length > 0
+                ? `🔥 동점자 6R 재대결 시작 (공동 ${state.tieQueue[0].startRank}위 · ${state.tieQueue[0].ids.length}명) →`
+                : '🏆 최종 순위 확정 시상식 →'));
 
       return `
         <div class="flex-1 min-h-0 flex flex-col gap-2.5 w-full max-w-[1760px] mx-auto overflow-hidden">
@@ -1131,7 +1216,7 @@
               <span class="px-2.5 py-0.5 rounded-lg bg-gold/20 border border-gold/60 text-gold text-[11px] font-black">GAME #8</span>
               <h1 class="text-base sm:text-lg font-black text-white">🃏 카드 심리전 (6장 풀게임)</h1>
               <span class="px-2.5 py-0.5 rounded-full bg-sideA/20 border border-sideA/50 text-pink-200 text-[11px] font-black">${escapeHtml(state.currentGroupLabel)}</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">매 라운드 1장 소진(총 6R) · 큰 숫자/⭐별 승(+1점) · 6R 총점 순위</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-[11px] font-bold">본 경기·재대결 모두 6장 6R 진행 · 큰 숫자/⭐별 승(+1점) · 6R 총점 순위</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button onclick="window.__cardDuel.toggleBotAuto()" class="px-2.5 py-1 rounded-xl border font-black text-[11px] transition ${state.botAutoPlay ? 'bg-purple-500/30 border-purple-400 text-purple-200' : 'bg-slate-800 border-white/15 text-slate-400'}">
@@ -1148,8 +1233,8 @@
                 ${isLobby
                   ? 'READY · 총 6라운드 카드 심리전'
                   : (isMainMode
-                      ? `본 경기 ROUND ${state.roundNumber} / ${state.mainMaxRounds} (남은 카드 ${isRevealed ? state.mainMaxRounds - state.roundNumber : state.mainMaxRounds - state.roundNumber + 1}장)`
-                      : `🔥 총점 동점자 재대결 · ${escapeHtml(state.currentGroupLabel)}`)}
+                      ? `본 경기 ROUND ${state.roundNumber} / ${state.mainMaxRounds} (남은 카드 ${remainingCardCount}장)`
+                      : `🔥 동점자 재대결 ROUND ${state.tieRoundNumber} / ${state.mainMaxRounds} · ${escapeHtml(state.currentTieBaseLabel)} (남은 카드 ${remainingCardCount}장)`)}
               </div>
               <div class="text-xl sm:text-2xl font-black text-white break-keep">
                 ${isLobby
@@ -1204,7 +1289,9 @@
                         </div>
                         <span class="text-base sm:text-xl font-black text-white truncate">${escapeHtml(p.name)}</span>
                       </div>
-                      <span class="px-3 py-1 rounded-full bg-slate-900 border border-gold/50 text-gold text-sm font-black shrink-0 tabular-nums">총 ${p.score}점</span>
+                      <span class="px-3 py-1 rounded-full bg-slate-900 border ${isMainMode ? 'border-gold/50 text-gold' : 'border-sideA/60 text-pink-200'} text-sm font-black shrink-0 tabular-nums">
+                        ${isMainMode ? `총 ${p.score}점` : `재대결 ${p.tieScore || 0}점`}
+                      </span>
                     </div>
 
                     <!-- 중앙 카드 영역 -->
@@ -1223,7 +1310,9 @@
                           <span class="inline-block px-3.5 py-1 rounded-xl text-xs sm:text-sm font-black border ${isWin ? 'bg-gold text-bgDark border-white' : (isDraw ? 'bg-sideB/25 border-sideB text-sideB' : 'bg-slate-800 border-white/15 text-slate-300')}">
                             ${isMainMode
                               ? (isWin ? '🏆 라운드 승리! (+1점)' : (isDraw ? '🤝 동률 무승부 (0점)' : '아쉬운 패배 (0점)'))
-                              : (isWin ? `🏆 재대결 승리! (${p.finalRank}위 확정)` : (isDraw ? '🤝 무승부! 다시 재대결' : `${p.finalRank ? `${p.finalRank}위 확정` : '패배'}`))}
+                              : (isSetFinished
+                                  ? `${isWin ? '🏆 승리(+1)' : (isDraw ? '🤝 무승부' : '패배')} · ${p.finalRank ? `${p.finalRank}위 확정!` : '동점 추가 재대결'}`
+                                  : (isWin ? '🏆 재대결 라운드 승리! (+1점)' : (isDraw ? '🤝 재대결 무승부 (0점)' : '아쉬운 패배 (0점)')))}
                           </span>
                         </div>
                       ` : ''}
@@ -1296,6 +1385,8 @@
 
       const phase = d.phase || 'lobby';
       const isMainMode = (d.stageMode || 'main') === 'main';
+      const curPhoneRound = isMainMode ? (d.roundNumber || 1) : (d.tieRoundNumber || 1);
+      const isPhoneSetDone = curPhoneRound >= (d.mainMaxRounds || 6);
       const isPlayingNow = (d.activePlayerIds || []).includes(state.phoneMyId);
       const myHand = Array.isArray(me?.hand) ? me.hand : [...ALL_CARDS];
 
@@ -1304,7 +1395,7 @@
           <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="text-[10px] font-black text-gold truncate">🃏 ${escapeHtml(d.currentGroupLabel || '카드 심리전')} · CODE ${escapeHtml(state.sessionCode)}</div>
-              <div class="text-base font-black text-white truncate">${escapeHtml(me?.name || state.phoneMyName || '참가자')} · 총 ${me?.score || 0}점</div>
+              <div class="text-base font-black text-white truncate">${escapeHtml(me?.name || state.phoneMyName || '참가자')} · ${isMainMode ? `총 ${me?.score || 0}점` : `재대결 ${me?.tieScore || 0}점 (본선 ${me?.score || 0}점)`}</div>
             </div>
             <button onclick="window.__cardDuel.phoneChangeSelf()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">이름변경</button>
           </div>
@@ -1343,7 +1434,9 @@
                 <div class="text-2xl font-black ${me?.lastResult === 'win' ? 'text-gold' : (me?.lastResult === 'draw' ? 'text-sideB' : 'text-slate-200')}">
                   ${isMainMode
                     ? (me?.lastResult === 'win' ? `🏆 ${d.roundNumber}R 승리! (+1점 → 총 ${me?.score || 0}점)` : (me?.lastResult === 'draw' ? '🤝 동률 무승부! (0점)' : `아쉬운 패배 (현재 총 ${me?.score || 0}점)`))
-                    : (me?.lastResult === 'win' ? `🏆 재대결 승리! (${me?.finalRank || '-'}위 확정)` : (me?.lastResult === 'draw' ? '🤝 무승부! 다시 재대결!' : `순위 확정 (${me?.finalRank || '-'}위)`))}
+                    : (isPhoneSetDone
+                        ? `${me?.lastResult === 'win' ? `🏆 재대결 6R 승리! (총 ${me?.tieScore || 0}점)` : `재대결 6R 종료 (총 ${me?.tieScore || 0}점)`} · ${me?.finalRank ? `${me.finalRank}위 확정!` : '동점 추가 재대결!'}`
+                        : (me?.lastResult === 'win' ? `🏆 재대결 ${curPhoneRound}R 승리! (+1점 → ${me?.tieScore || 0}점)` : (me?.lastResult === 'draw' ? `🤝 재대결 ${curPhoneRound}R 무승부! (0점)` : `아쉬운 패배 (재대결 ${me?.tieScore || 0}점)`)))}
                 </div>
                 <div class="text-xs font-bold text-slate-400">남은 카드: ${myHand.length}장</div>
               </div>
@@ -1523,7 +1616,11 @@
         state.stageMode = 'main';
         state.roundNumber = 1;
         state.tiebreakRoundNum = 0;
+        state.tieRoundNumber = 1;
+        state.currentTieBaseLabel = '';
+        state.currentTieSetNum = 1;
         state.tieQueue = [];
+        state.players.forEach((p) => { p.score = 0; p.tieScore = 0; p.finalRank = 0; });
         startPickingRound(state.players.map((p) => p.id), 1, `본 경기 · ROUND 1 / ${state.mainMaxRounds}`, true);
       },
       revealCards: revealRoundCards,
@@ -1544,7 +1641,7 @@
           if (p) {
             state.players.push({
               id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-              score: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0,
+              score: 0, tieScore: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0,
             });
           }
         }
@@ -1558,7 +1655,7 @@
         state.players.push({
           id: `cd_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
           name, avatar: '', color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-          score: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0,
+          score: 0, tieScore: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0,
         });
         if (inp) inp.value = '';
         sfx.pop();
@@ -1647,14 +1744,14 @@
           const matched = roomPool.find((p) => p.id === id || p.name === name);
           return {
             id, name, avatar: matched?.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-            score: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0,
+            score: 0, tieScore: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0,
           };
         });
         if (parsed.length >= 2) state.players = parsed;
       } else if (roomPool.length >= 2) {
         state.players = roomPool.slice(0, 10).map((p, i) => ({
           id: p.id, name: p.name, avatar: p.avatar || '', color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-          score: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0,
+          score: 0, tieScore: 0, hand: [...ALL_CARDS], submittedCard: '', lastResult: '', finalRank: 0,
         }));
       }
 
