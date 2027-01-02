@@ -60,7 +60,6 @@
     .glow-violet { box-shadow: 0 0 32px rgba(168, 85, 247, 0.46), inset 0 0 16px rgba(168, 85, 247, 0.16); }
     .glow-pink { box-shadow: 0 0 30px rgba(255, 46, 147, 0.44), inset 0 0 16px rgba(255, 46, 147, 0.16); }
 
-    /* 미래형 금속·유리 타임캡슐 챔버 */
     .capsule-chamber {
       background: linear-gradient(180deg, rgba(255, 209, 102, 0.18) 0%, rgba(0, 240, 255, 0.08) 45%, rgba(15, 23, 42, 0.82) 100%);
       border: 3px solid rgba(255, 209, 102, 0.78);
@@ -75,16 +74,13 @@
       box-shadow: 0 6px 24px rgba(255, 209, 102, 0.45);
     }
 
-    /* 캡슐 알약 투입 애니메이션 */
     @keyframes pillDropIn {
       0% { transform: translate(-50%, -170px) scale(1.2) rotate(-18deg); opacity: 0; }
       20% { transform: translate(-50%, -140px) scale(1.1) rotate(8deg); opacity: 1; }
       75% { transform: translate(-50%, -18px) scale(0.75) rotate(-6deg); opacity: 1; }
       100% { transform: translate(-50%, 24px) scale(0.35) rotate(0deg); opacity: 0; }
     }
-    .animate-pill-drop {
-      animation: pillDropIn 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
+    .animate-pill-drop { animation: pillDropIn 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
     @keyframes chamberBounce {
       0% { transform: scale(1, 1); }
@@ -101,7 +97,6 @@
     }
     .mini-pill-land { animation: miniPillLand 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
-    /* 봉인 자물쇠 잠금 카운트다운 */
     @keyframes sealLockPop {
       0% { transform: scale(2.1); opacity: 0; }
       55% { transform: scale(0.92); opacity: 1; }
@@ -109,7 +104,6 @@
     }
     .animate-seal-pop { animation: sealLockPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
-    /* 3D 카드 뒤집기 (예언 개봉 & 타임머신 거울 개봉) */
     @keyframes cardFlipOpen {
       0% { transform: perspective(1000px) rotateY(82deg) scale(0.84); opacity: 0; }
       60% { transform: perspective(1000px) rotateY(-8deg) scale(1.02); opacity: 1; }
@@ -148,13 +142,10 @@
 </head>
 <body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
 
-  <!-- 폭죽 & 스파클 파티클 캔버스 -->
   <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
-
-  <!-- 토스트 알림 (alert 대체) -->
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[95] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
 
-  <!-- 커스텀 확인 모달 (confirm 대체) -->
+  <!-- 커스텀 확인 모달 -->
   <div id="confirm-modal" class="hidden fixed inset-0 z-[92] bg-black/80 backdrop-blur-sm items-center justify-center p-4">
     <div class="neon-card rounded-3xl p-6 w-full max-w-sm text-center border border-gold/45 space-y-5">
       <h3 id="confirm-title" class="text-xl font-black text-gold">확인</h3>
@@ -180,7 +171,7 @@
     </div>
   </div>
 
-  <!-- 📝 PC에서 직접 작성 / 대리 작성 모달 -->
+  <!-- 📝 PC에서 직접 작성 모달 -->
   <div id="pc-write-modal" class="hidden fixed inset-0 z-[81] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
     <div class="neon-card rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col border border-gold/55 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
@@ -208,7 +199,7 @@
     </div>
   </div>
 
-  <!-- 🔓 저장된 타임캡슐 열기 모달 (코드 + 비밀번호 OR JSON 백업 파일 업로드) -->
+  <!-- 🔓 저장된 타임캡슐 열기 모달 -->
   <div id="unlock-modal" class="hidden fixed inset-0 z-[83] bg-black/85 backdrop-blur-md items-center justify-center p-4">
     <div class="neon-card rounded-3xl w-full max-w-md border-2 border-violetNeon glow-violet overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
@@ -236,15 +227,9 @@
     </div>
   </div>
 
-  <!-- 메인 앱 루트 -->
   <div id="app" class="min-h-[100dvh] flex flex-col"></div>
 
   <script type="module">
-    // =========================================================================
-    // 1. Firebase Modular SDK v11 (기존 파티 허브·작명소·토크박스와 동일 DB 공유!)
-    //    - 영구 봉인된 타임캡슐은 custom_buzzers/TC2027_{code} 문서에 보관하여
-    //      기존 Firestore 보안 규칙과 100% 호환 + 2027년 말 언제든 코드로 복원 가능!
-    // =========================================================================
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import {
       getFirestore,
@@ -276,15 +261,11 @@
       connectionMode = 'local';
     }
 
-    // =========================================================================
-    // 2. Constants, Difficulty Tiers, Mirror Questions & Sample Test Data
-    // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const LS_PLAYER_SESSION = 'party2026_player_session';
     const LS_PHONE_ID = 'party2026_timecapsule_phone_id_v1';
     const PLAYER_COLORS = ['#ffd166', '#00f0ff', '#a855f7', '#10b981', '#ff2e93', '#fb923c', '#38bdf8', '#84cc16', '#f43f5e', '#c084fc'];
 
-    // 3단계 예언 배점 시스템
     const DIFFICULTY_TIERS = [
       { id: 'easy', points: 1, emoji: '🟢', label: '무난 (+1점)', shortLabel: '무난', desc: '확률 높음 · 소소 적중', badgeCls: 'bg-emerald/20 border-emerald text-emerald', activeCls: 'bg-emerald text-bgDark border-white' },
       { id: 'bold', points: 3, emoji: '🟡', label: '대담 (+3점)', shortLabel: '대담', desc: '도전적 · 고배점 승부', badgeCls: 'bg-gold/20 border-gold text-gold', activeCls: 'bg-gold text-bgDark border-white' },
@@ -295,14 +276,12 @@
       return DIFFICULTY_TIERS.find((t) => t.points === Number(pointsOrId) || t.id === pointsOrId) || DIFFICULTY_TIERS[1];
     }
 
-    // 코너 ②: 1년 전의 나 vs 지금의 나 공통 3문항
     const MIRROR_QUESTIONS = [
       { key: 'worry', emoji: '💭', title: '지금 내 머릿속 가장 큰 고민은?', placeholder: '예: 체력 관리, 이사 고민, 업무 스트레스 등 솔직하게!' },
       { key: 'wish', emoji: '🌟', title: '2027년에 꼭 이루고 싶은 소원 1가지는?', placeholder: '예: 가족 해외여행 가기, 5kg 감량, 내 집 마련 등' },
       { key: 'letter', emoji: '💌', title: '2027년 말의 나에게 남기는 한마디!', placeholder: '예: 올 한 해도 진짜 고생 많았다! 약속 지켰지?' },
     ];
 
-    // 테스트 / 미리보기용 센스 있는 예시 예언 & 거울 데이터
     const SAMPLE_PREDICTIONS = [
       { text: '올해 안에 체중 5kg 이상 감량(또는 증량!)에 성공한다', points: 3 },
       { text: '올해 모임 약속에 20분 이상 지각해서 커피를 쏘게 된다', points: 3 },
@@ -323,18 +302,14 @@
       { worry: '주말마다 뭘 하고 놀아야 알차게 보낼지 행복한 고민 중', wish: '우리 친구들 모임 올해도 빠짐없이 완전체로 모이기', letter: '1년 전보다 훨씬 더 여유롭고 행복한 모습으로 이 글을 읽고 있길!' },
     ];
 
-    // =========================================================================
-    // 3. Global State
-    // =========================================================================
     const state = {
-      mode: 'host', // 'host' | 'phone'
+      mode: 'host',
       roomCode: '',
       sessionCode: '',
       soundEnabled: true,
       isFullscreen: false,
+      isExitingToHub: false,
 
-      // 진행 단계:
-      // 'collecting' (봉인 작성 중) | 'sealing' (3,2,1 봉인 연출) | 'sealed' (봉인 완료 증서 + 테스트 체험) | 'opening' (2027 개봉 청문회 & 거울 & 어워드)
       phase: 'collecting',
       runId: '',
       capsuleCode: '',
@@ -344,7 +319,6 @@
       sealedAt: 0,
       isTestPreview: false,
 
-      // 참가자 & 겹치지 않는 1:1 필수 예언 마니또 배정 맵 (authorId -> targetId)
       roomPlayersPool: [],
       players: [
         { id: 'p1', name: '민수', color: PLAYER_COLORS[0] },
@@ -352,47 +326,39 @@
         { id: 'p3', name: '채영', color: PLAYER_COLORS[2] },
         { id: 'p4', name: '태훈', color: PLAYER_COLORS[3] },
       ],
-      manittoMap: {}, // { authorId: mandatoryTargetId }
-
-      // 봉인 제출 데이터 (호스트 메모리 & 영구 저장 대상)
-      // playerId -> { playerId, playerName, runId, submittedAt, pillColorIdx, mandatory: { targetId, text, points }, bonuses: [{ targetId, text, points }], mirror: { worry, wish, letter } }
+      manittoMap: {},
       submissionsMap: {},
 
-      // 챔버 투입 연출 큐
       pillAnimQueue: [],
       isPillAnimating: false,
       settledPillIds: new Set(),
       sealCountdownVal: 3,
 
-      // 개봉식 (2027년 말 · 또는 테스트 미리 체험) 상태
-      openTab: 'predictions', // 'predictions' | 'mirror' | 'awards'
-      openTargetId: '',       // 청문회 현재 무대 위 타겟 친구 ID
-      openMirrorPid: '',      // 거울 코너 현재 주인공 ID
-      predictionsFlat: [],    // [{ id, authorId, authorName, targetId, targetName, isMandatory, text, points, revealed, judgment, earnedPoints }]
-      mirrorRevealMap: {},    // { `${pid}_${qKey}`: true }
+      openTab: 'predictions',
+      openTargetId: '',
+      openMirrorPid: '',
+      predictionsFlat: [],
+      mirrorRevealMap: {},
 
-      // PC 대리 작성 모달 상태
       pcDraftPid: '',
       pcDraftMandatoryText: '',
       pcDraftMandatoryPts: 3,
-      pcDraftBonuses: [], // max 2: [{ targetId, text, points }]
+      pcDraftBonuses: [],
       pcDraftMirror: { worry: '', wish: '', letter: '' },
 
-      // 실시간 동기화
       connectedPhones: {},
       unsubSession: null,
       botFillTimer: null,
       sealTimer: null,
 
-      // 스마트폰 모드 상태
       phoneMyId: '',
       phoneMyName: '',
       phonePid: '',
       phoneData: null,
-      phoneStep: 1, // 1: 상대방 예언 | 2: 1년 전의 나
+      phoneStep: 1,
       phoneMandatoryText: '',
       phoneMandatoryPts: 3,
-      phoneBonuses: [], // max 2: [{ targetId, text, points }]
+      phoneBonuses: [],
       phoneMirror: { worry: '', wish: '', letter: '' },
       phoneHasSubmitted: false,
       phoneEditingAgain: false,
@@ -402,11 +368,7 @@
       phoneUiSig: '',
     };
 
-    // =========================================================================
-    // 4. Web Audio SFX & Confetti / Sparkle FX
-    // =========================================================================
     let audioCtx = null;
-
     function getAudioCtx() {
       try {
         if (!audioCtx) {
@@ -450,27 +412,12 @@
         playTone(523, 0.22, 'triangle', 0.15, 0.2);
         playTone(784, 0.36, 'sine', 0.15, 0.32);
       },
-      unlock: () => {
-        [392, 523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, 'triangle', 0.13, i * 0.07));
-      },
-      flip: () => {
-        playTone(480, 0.08, 'triangle', 0.11, 0);
-        playTone(720, 0.14, 'sine', 0.12, 0.06);
-      },
-      hit: () => {
-        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.18, 'triangle', 0.14, i * 0.06));
-      },
-      half: () => {
-        playTone(440, 0.12, 'triangle', 0.12, 0);
-        playTone(554, 0.16, 'triangle', 0.12, 0.1);
-      },
-      miss: () => {
-        playTone(280, 0.16, 'sawtooth', 0.1, 0);
-        playTone(210, 0.24, 'sawtooth', 0.1, 0.12);
-      },
-      fanfare: () => {
-        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.28, 'triangle', 0.15, i * 0.09));
-      },
+      unlock: () => [392, 523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, 'triangle', 0.13, i * 0.07)),
+      flip: () => { playTone(480, 0.08, 'triangle', 0.11, 0); playTone(720, 0.14, 'sine', 0.12, 0.06); },
+      hit: () => [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.18, 'triangle', 0.14, i * 0.06)),
+      half: () => { playTone(440, 0.12, 'triangle', 0.12, 0); playTone(554, 0.16, 'triangle', 0.12, 0.1); },
+      miss: () => { playTone(280, 0.16, 'sawtooth', 0.1, 0); playTone(210, 0.24, 'sawtooth', 0.1, 0.12); },
+      fanfare: () => [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.28, 'triangle', 0.15, i * 0.09)),
     };
 
     let confetti = [];
@@ -564,9 +511,6 @@
       else fxRaf = null;
     }
 
-    // =========================================================================
-    // 5. General Helpers & Fair 1:1 Manitto Derangement Assignment
-    // =========================================================================
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -584,9 +528,7 @@
       try { localStorage.setItem(k, v); } catch (_) {}
     }
 
-    function normName(s) {
-      return String(s || '').trim().toLowerCase();
-    }
+    function normName(s) { return String(s || '').trim().toLowerCase(); }
 
     function genShortCode(len = 4) {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -675,13 +617,8 @@
       return Object.values(state.connectedPhones || {}).filter((p) => p && now - Number(p.at || 0) < 180000).length;
     }
 
-    function getPlayerName(pid) {
-      return state.players.find((p) => p.id === pid)?.name || '참가자';
-    }
-
-    function getPlayerObj(pid) {
-      return state.players.find((p) => p.id === pid) || { id: pid, name: '참가자', color: '#ffd166' };
-    }
+    function getPlayerName(pid) { return state.players.find((p) => p.id === pid)?.name || '참가자'; }
+    function getPlayerObj(pid) { return state.players.find((p) => p.id === pid) || { id: pid, name: '참가자', color: '#ffd166' }; }
 
     function getDaysUntilTarget(dateStr = state.openTargetDate) {
       try {
@@ -693,14 +630,9 @@
       }
     }
 
-    // 겹치지 않는 1:1 순환 마니또 배정 (모든 사람이 정확히 1명의 필수 예언을 받고, 본인 배정 0%)
     function generateFairManittoMap(forceFresh = false) {
       const ids = state.players.map((p) => p.id);
-      if (ids.length < 2) {
-        state.manittoMap = {};
-        return;
-      }
-      // 이미 유효한 완전 순환이 있고 forceFresh가 아니면 유지 (중도 이탈/추가만 보정)
+      if (ids.length < 2) { state.manittoMap = {}; return; }
       const validExisting = !forceFresh && ids.every((id) => {
         const t = state.manittoMap[id];
         return t && t !== id && ids.includes(t);
@@ -710,9 +642,7 @@
 
       const shuffled = shuffleArray(ids);
       const map = {};
-      for (let i = 0; i < shuffled.length; i++) {
-        map[shuffled[i]] = shuffled[(i + 1) % shuffled.length];
-      }
+      for (let i = 0; i < shuffled.length; i++) map[shuffled[i]] = shuffled[(i + 1) % shuffled.length];
       state.manittoMap = map;
     }
 
@@ -727,9 +657,6 @@
       return getValidSubmissions().reduce((acc, s) => acc + 1 + (Array.isArray(s.bonuses) ? s.bonuses.length : 0), 0);
     }
 
-    // =========================================================================
-    // 6. 캡슐 알약 투입 연출 큐 (봉인실 챔버)
-    // =========================================================================
     function enqueuePillAnimation(playerId, colorIdx) {
       state.pillAnimQueue.push({ playerId, colorIdx: colorIdx % PLAYER_COLORS.length });
       processPillAnimQueue();
@@ -737,10 +664,7 @@
 
     function processPillAnimQueue() {
       if (state.isPillAnimating || state.pillAnimQueue.length === 0) return;
-      if (state.phase !== 'collecting') {
-        state.pillAnimQueue = [];
-        return;
-      }
+      if (state.phase !== 'collecting') { state.pillAnimQueue = []; return; }
       const item = state.pillAnimQueue.shift();
       state.isPillAnimating = true;
 
@@ -808,9 +732,6 @@
       }).join('');
     }
 
-    // =========================================================================
-    // 7. Submission, Permanent Sealing, Unlocking & 2027 Hearing Evaluation
-    // =========================================================================
     function upsertSubmission(playerId, playerName, payloadObj) {
       if (state.phase !== 'collecting') return false;
       const mandText = String(payloadObj?.mandatory?.text || '').trim().slice(0, 120);
@@ -823,7 +744,7 @@
       const seenBonusTargets = new Set();
       const cleanBonuses = [];
       for (const b of rawBonuses) {
-        if (cleanBonuses.length >= 2) break; // 최대 2명 자유 예언
+        if (cleanBonuses.length >= 2) break;
         const tId = String(b?.targetId || '').trim();
         const txt = String(b?.text || '').trim().slice(0, 120);
         const pts = [1, 3, 5].includes(Number(b?.points)) ? Number(b.points) : 3;
@@ -849,7 +770,6 @@
         playerId,
         playerName: playerName || getPlayerName(playerId),
         runId: state.runId,
-        // 스마트폰 원본 submittedAt을 유지해 무한 수신 루프 방지!
         submittedAt: Number(payloadObj?.submittedAt || Date.now()),
         pillColorIdx,
         mandatory: { targetId: mandTargetId, text: mandText, points: mandPts },
@@ -870,7 +790,6 @@
       return true;
     }
 
-    // 2027년 개봉용 플랫 예언 리스트 구축 (타겟별 묶음 + 랜덤 섞기)
     function buildPredictionsFlatFromSubmissions() {
       const subs = getValidSubmissions();
       const flat = [];
@@ -887,7 +806,7 @@
             text: s.mandatory.text,
             points: Number(s.mandatory.points || 3),
             revealed: false,
-            judgment: '', // '' | 'hit' | 'half' | 'miss'
+            judgment: '',
             earnedPoints: 0,
           });
         }
@@ -912,18 +831,11 @@
       return shuffleArray(flat);
     }
 
-    // 영구 봉인 실행 (3, 2, 1 카운트다운 -> 클라우드 영구 저장 -> 봉인 증서 화면!)
     async function executePermanentSeal(passwordRaw, titleRaw, targetDateRaw) {
       const pw = String(passwordRaw || '').trim();
-      if (!pw || pw.length < 2) {
-        showToast('개봉 비밀번호를 2글자 이상 입력해 주세요!', 'warn');
-        return;
-      }
+      if (!pw || pw.length < 2) { showToast('개봉 비밀번호를 2글자 이상 입력해 주세요!', 'warn'); return; }
       const validSubs = getValidSubmissions();
-      if (validSubs.length < 1) {
-        showToast('최소 1명 이상 작성해야 봉인할 수 있습니다!', 'warn');
-        return;
-      }
+      if (validSubs.length < 1) { showToast('최소 1명 이상 작성해야 봉인할 수 있습니다!', 'warn'); return; }
 
       closeModal('seal-modal');
       state.sealPassword = pw;
@@ -934,7 +846,6 @@
       state.predictionsFlat = buildPredictionsFlatFromSubmissions();
       state.mirrorRevealMap = {};
 
-      // 3, 2, 1 봉인 카운트다운 연출
       state.phase = 'sealing';
       state.sealCountdownVal = 3;
       sfx.countdown();
@@ -998,9 +909,7 @@
       state.isTestPreview = !!isTest;
       state.phase = 'opening';
       state.openTab = 'predictions';
-      if (!state.predictionsFlat.length) {
-        state.predictionsFlat = buildPredictionsFlatFromSubmissions();
-      }
+      if (!state.predictionsFlat.length) state.predictionsFlat = buildPredictionsFlatFromSubmissions();
       state.openTargetId = state.players[0]?.id || '';
       state.openMirrorPid = state.players[0]?.id || '';
       document.body.classList.add('mode-open');
@@ -1025,7 +934,6 @@
       syncLiveSessionToFirestore().catch(() => {});
     }
 
-    // 클라우드 코드 + 비밀번호로 저장된 타임캡슐 열기
     async function unlockCapsuleFromCloud(rawCode, rawPw) {
       let code = String(rawCode || '').trim().toUpperCase();
       const pw = String(rawPw || '').trim();
@@ -1033,12 +941,8 @@
       if (!code.startsWith('TC27-') && code.length === 4) code = `TC27-${code}`;
       if (!pw) { showToast('개봉 비밀번호를 입력해 주세요!', 'warn'); return; }
 
-      // 현재 세션의 캡슐과 일치하면 바로 검증
       if (state.capsuleCode && state.capsuleCode === code) {
-        if (pw !== state.sealPassword) {
-          showToast('❌ 비밀번호가 일치하지 않습니다!', 'error');
-          return;
-        }
+        if (pw !== state.sealPassword) { showToast('❌ 비밀번호가 일치하지 않습니다!', 'error'); return; }
         closeModal('unlock-modal');
         enterOpeningCeremony(false);
         return;
@@ -1057,10 +961,7 @@
           return;
         }
         const arch = snap.data().archive;
-        if (String(arch.sealPassword || '') !== pw) {
-          showToast('❌ 개봉 비밀번호가 일치하지 않습니다!', 'error');
-          return;
-        }
+        if (String(arch.sealPassword || '') !== pw) { showToast('❌ 개봉 비밀번호가 일치하지 않습니다!', 'error'); return; }
         hydrateFromArchiveObject(arch);
         closeModal('unlock-modal');
         enterOpeningCeremony(false);
@@ -1113,7 +1014,6 @@
       reader.readAsText(file);
     }
 
-    // 1부 청문회: 개별 예언 개봉 & 판정 (⭕ 대적중 / 🤝 반타작 / ❌ 실패)
     function revealPredictionCard(predId) {
       const p = state.predictionsFlat.find((x) => x.id === predId);
       if (!p) return;
@@ -1127,7 +1027,7 @@
       const p = state.predictionsFlat.find((x) => x.id === predId);
       if (!p) return;
       p.revealed = true;
-      p.judgment = resultType; // 'hit' | 'half' | 'miss'
+      p.judgment = resultType;
       if (resultType === 'hit') {
         p.earnedPoints = Number(p.points || 1);
         sfx.hit();
@@ -1147,19 +1047,10 @@
       if (!state.isTestPreview) saveSealedArchiveToCloud().catch(() => {});
     }
 
-    // 3부 최종 점수 & 특별 어워드 집계
     function compute2027AwardsSummary() {
       const scoreByPid = {};
       state.players.forEach((p) => {
-        scoreByPid[p.id] = {
-          player: p,
-          totalScore: 0,
-          hitCount: 0,
-          halfCount: 0,
-          missCount: 0,
-          jackpotHits: 0,
-          incomingMisses: 0,
-        };
+        scoreByPid[p.id] = { player: p, totalScore: 0, hitCount: 0, halfCount: 0, missCount: 0, jackpotHits: 0, incomingMisses: 0 };
       });
 
       state.predictionsFlat.forEach((pr) => {
@@ -1170,15 +1061,10 @@
           if (pr.judgment === 'hit') {
             a.hitCount += 1;
             if (pr.points >= 5) a.jackpotHits += 1;
-          } else if (pr.judgment === 'half') {
-            a.halfCount += 1;
-          } else if (pr.judgment === 'miss') {
-            a.missCount += 1;
-          }
+          } else if (pr.judgment === 'half') a.halfCount += 1;
+          else if (pr.judgment === 'miss') a.missCount += 1;
         }
-        if (t && pr.judgment === 'miss') {
-          t.incomingMisses += 1;
-        }
+        if (t && pr.judgment === 'miss') t.incomingMisses += 1;
       });
 
       const ranked = Object.values(scoreByPid).sort(
@@ -1203,13 +1089,9 @@
         { icon: '🎯', title: '신들린 저격수 상', desc: '🔥 +5점 잭팟 예언 최다 적중', winners: pickMax((r) => r.jackpotHits) },
         { icon: '🌪️', title: '예측불가 인간 상', desc: '친구들 예언이 가장 많이 빗나간 주인공', winners: pickMax((r) => r.incomingMisses) },
       ];
-
       return { ranked, awards, judgedCount, totalPreds: state.predictionsFlat.length };
     }
 
-    // =========================================================================
-    // 8. 백업 파일(.json), 봉인 증서(PNG), 최종 결과 포스터(PNG) 저장
-    // =========================================================================
     function downloadBackupJsonFile() {
       try {
         const obj = buildArchiveSnapshotObject();
@@ -1234,7 +1116,6 @@
         canvas.width = 1200;
         canvas.height = 675;
         const ctx = canvas.getContext('2d');
-
         const bg = ctx.createLinearGradient(0, 0, 1200, 675);
         bg.addColorStop(0, '#291b0c');
         bg.addColorStop(0.55, '#0b0e1d');
@@ -1262,7 +1143,6 @@
         ctx.font = 'bold 28px "Noto Sans KR", sans-serif';
         ctx.fillText(`🔒 개봉 예정일: ${state.openTargetDate}  (D-${getDaysUntilTarget()})`, 600, 270);
 
-        // 캡슐 코드 박스
         ctx.fillStyle = 'rgba(255, 209, 102, 0.14)';
         ctx.fillRect(340, 315, 520, 96);
         ctx.strokeStyle = '#ffd166';
@@ -1283,8 +1163,7 @@
 
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '600 20px "Noto Sans KR", sans-serif';
-        const namesLine = state.players.map((p) => p.name).join(' · ');
-        ctx.fillText(`참여자: ${namesLine.slice(0, 56)}`, 600, 535);
+        ctx.fillText(`참여자: ${state.players.map((p) => p.name).join(' · ').slice(0, 56)}`, 600, 535);
 
         ctx.fillStyle = '#94a3b8';
         ctx.font = '600 18px "Noto Sans KR", sans-serif';
@@ -1311,7 +1190,6 @@
         canvas.width = 1200;
         canvas.height = 675;
         const ctx = canvas.getContext('2d');
-
         const bg = ctx.createLinearGradient(0, 0, 1200, 675);
         bg.addColorStop(0, '#2a1242');
         bg.addColorStop(0.55, '#0b0e1d');
@@ -1333,7 +1211,6 @@
         ctx.font = '900 56px "Noto Sans KR", sans-serif';
         ctx.fillText(`🏆 2027 돗자리 예언왕: ${top.player.name} (${top.totalScore}점)`, 600, 188);
 
-        // 순위 TOP 4
         ctx.textAlign = 'left';
         ranked.slice(0, 4).forEach((r, i) => {
           const y = 258 + i * 56;
@@ -1349,7 +1226,6 @@
           ctx.textAlign = 'left';
         });
 
-        // 3대 어워드 요약
         ctx.textAlign = 'center';
         ctx.fillStyle = '#00f0ff';
         ctx.font = 'bold 22px "Noto Sans KR", sans-serif';
@@ -1374,33 +1250,21 @@
 
     function copy2027ResultsText() {
       const { ranked, awards } = compute2027AwardsSummary();
-      const lines = [
-        `⏳ [${state.capsuleTitle}] 2027 개봉 결과!`,
-        '────────────────────',
-      ];
+      const lines = [`⏳ [${state.capsuleTitle}] 2027 개봉 결과!`, '────────────────────'];
       ranked.forEach((r) => {
         const medal = r.rank === 1 ? '🥇' : (r.rank === 2 ? '🥈' : (r.rank === 3 ? '🥉' : `${r.rank}위`));
         lines.push(`${medal} ${r.player.name} — ${r.totalScore}점 (대적중 ${r.hitCount} · 반타작 ${r.halfCount})`);
       });
       lines.push('────────────────────');
-      awards.forEach((a) => {
-        lines.push(`${a.icon} ${a.title}: ${a.winners.length ? a.winners.join(', ') : '해당 없음'}`);
-      });
+      awards.forEach((a) => lines.push(`${a.icon} ${a.title}: ${a.winners.length ? a.winners.join(', ') : '해당 없음'}`));
       copyTextFallback(lines.join('\n'), '📋 카톡 공유용 2027 결과가 복사되었습니다!');
     }
 
-    // AI 테스트 예시 자동 채우기 (봉인 전 테스트용)
     function startAiSampleFill() {
       if (state.phase !== 'collecting') return;
       generateFairManittoMap(false);
-      const missing = state.players.filter((p) => {
-        const s = state.submissionsMap[p.id];
-        return !(s && s.runId === state.runId);
-      });
-      if (!missing.length) {
-        showToast('이미 모든 참가자가 작성을 완료했습니다!', 'info');
-        return;
-      }
+      const missing = state.players.filter((p) => !(state.submissionsMap[p.id] && state.submissionsMap[p.id].runId === state.runId));
+      if (!missing.length) { showToast('이미 모든 참가자가 작성을 완료했습니다!', 'info'); return; }
 
       if (state.botFillTimer) clearInterval(state.botFillTimer);
       const predsShuffled = shuffleArray(SAMPLE_PREDICTIONS);
@@ -1414,15 +1278,12 @@
         const p = missing[cursor];
         const mandTargetId = state.manittoMap[p.id] || state.players.find((x) => x.id !== p.id)?.id || '';
         const mandIdea = predsShuffled[(cursor * 3) % predsShuffled.length];
-
-        // 자유 예언 1~2명 자동 작성
         const others = shuffleArray(state.players.filter((x) => x.id !== p.id && x.id !== mandTargetId));
         const bonusCount = Math.min(others.length, Math.random() < 0.65 ? 2 : 1);
         const bonuses = others.slice(0, bonusCount).map((ot, bi) => {
           const idea = predsShuffled[(cursor * 3 + bi + 1) % predsShuffled.length];
           return { targetId: ot.id, text: idea.text, points: idea.points };
         });
-
         const mirror = SAMPLE_MIRRORS[cursor % SAMPLE_MIRRORS.length];
         upsertSubmission(p.id, p.name, {
           mandatory: { targetId: mandTargetId, text: mandIdea.text, points: mandIdea.points },
@@ -1433,15 +1294,10 @@
       };
 
       fillOne();
-      if (missing.length > 1) {
-        state.botFillTimer = setInterval(fillOne, 1280);
-      }
+      if (missing.length > 1) state.botFillTimer = setInterval(fillOne, 1280);
       showToast(`🤖 미제출 ${missing.length}명의 예시 예언 & 거울 기록을 캡슐에 넣고 있습니다!`, 'info');
     }
 
-    // =========================================================================
-    // 9. Firebase Firestore Real-Time Sync (Host + Participant Phones)
-    // =========================================================================
     async function broadcastHubBuzzerSignal(active) {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
       try {
@@ -1462,8 +1318,6 @@
     async function syncLiveSessionToFirestore() {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
       const validSubs = getValidSubmissions();
-
-      // 개봉 중일 때 현재 공개된 내용만 폰에 공유 (봉인 중에는 내용 100% 비밀!)
       const openMirrorPlayerSub = state.phase === 'opening' && state.openMirrorPid
         ? (state.submissionsMap[state.openMirrorPid] || null)
         : null;
@@ -1481,8 +1335,6 @@
         submittedPlayerIds: validSubs.map((s) => s.playerId),
         submittedCount: validSubs.length,
         totalPredictionsCount: getTotalPredictionsCount(),
-
-        // 개봉식 실시간 동기화
         openTab: state.openTab,
         openTargetId: state.openTargetId,
         openMirrorPid: state.openMirrorPid,
@@ -1497,7 +1349,7 @@
               text: pr.revealed ? pr.text : '',
               judgment: pr.judgment || '',
               earnedPoints: pr.earnedPoints || 0,
-              authorName: pr.judgment ? pr.authorName : '', // 판정 완료 시에만 예언가 공개!
+              authorName: pr.judgment ? pr.authorName : '',
             }))
           : [],
         publicMirror: (state.phase === 'opening' && openMirrorPlayerSub)
@@ -1542,7 +1394,6 @@
             if (!snap.exists()) return;
             const d = snap.data();
 
-            // 1) QR로 새로 들어온 친구 자동 등록 + 마니또 배정
             if (d.tcJoinRequests && typeof d.tcJoinRequests === 'object') {
               let joinedAny = false;
               Object.values(d.tcJoinRequests).forEach((req) => {
@@ -1553,15 +1404,11 @@
                     name: String(req.name).trim().slice(0, 12),
                     color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
                   });
-                  // 기존 제출자가 있으면 기존 마니또를 깨지 않고 신규 참가자에게만 타겟 배정
                   const alreadySubmittedCount = getValidSubmissions().length;
-                  if (alreadySubmittedCount === 0) {
-                    generateFairManittoMap(true);
-                  } else {
+                  if (alreadySubmittedCount === 0) generateFairManittoMap(true);
+                  else {
                     const others = state.players.filter((x) => x.id !== req.id);
-                    if (others.length > 0) {
-                      state.manittoMap[req.id] = others[Math.floor(Math.random() * others.length)].id;
-                    }
+                    if (others.length > 0) state.manittoMap[req.id] = others[Math.floor(Math.random() * others.length)].id;
                   }
                   joinedAny = true;
                   showToast(`👋 ${req.name}님이 타임캡슐에 입장했습니다!`, 'info');
@@ -1574,7 +1421,6 @@
               }
             }
 
-            // 2) 참가자 스마트폰 제출 실시간 수신
             if (d.tcSubmissions && typeof d.tcSubmissions === 'object' && state.phase === 'collecting') {
               Object.values(d.tcSubmissions).forEach((sub) => {
                 if (!sub || !sub.playerId || !sub.mandatory?.text) return;
@@ -1593,7 +1439,6 @@
               });
             }
 
-            // 3) 접속 중인 폰 수 배지 갱신
             if (d.connectedPhones && typeof d.connectedPhones === 'object') {
               state.connectedPhones = d.connectedPhones;
               const badge = document.getElementById('host-phone-count-badge');
@@ -1609,7 +1454,6 @@
       } catch (_) {}
     }
 
-    // 스마트폰 신원 복구
     async function hydratePhoneIdentity(qRoom, qPid, qName) {
       const targetRoom = String(qRoom || state.sessionCode || '').trim().toUpperCase();
       let pid = String(qPid || '').trim();
@@ -1734,7 +1578,6 @@
           const subIds = Array.isArray(data.submittedPlayerIds) ? data.submittedPlayerIds : [];
           if (state.phoneMyId && subIds.includes(state.phoneMyId)) state.phoneHasSubmitted = true;
 
-          // 입력 중일 때 다른 사람 제출로 인해 키보드 포커스/한글 IME 조합이 끊기지 않도록 가드!
           const isEditingNow =
             data.phase === 'collecting' && prevPhase === 'collecting' &&
             (!state.phoneHasSubmitted || state.phoneEditingAgain) &&
@@ -1748,16 +1591,9 @@
           }
 
           const uiSig = [
-            state.phoneMyId,
-            state.phoneMyName,
-            data.runId,
-            data.phase,
-            data.submittedCount,
-            state.phoneHasSubmitted ? 1 : 0,
-            state.phoneEditingAgain ? 1 : 0,
-            data.openTab,
-            data.openTargetId,
-            data.openMirrorPid,
+            state.phoneMyId, state.phoneMyName, data.runId, data.phase, data.submittedCount,
+            state.phoneHasSubmitted ? 1 : 0, state.phoneEditingAgain ? 1 : 0,
+            data.openTab, data.openTargetId, data.openMirrorPid,
             JSON.stringify(data.publicPredictions || []),
             JSON.stringify(data.publicMirror || {}),
             JSON.stringify(data.publicRanked || []),
@@ -1828,9 +1664,6 @@
       showToast('⏳ 2027 타임캡슐에 봉인 투입 완료!!', 'success');
     }
 
-    // =========================================================================
-    // 10. Host UI Renderers (Header, Collecting, Sealing, Sealed, Opening 3-Tab)
-    // =========================================================================
     function renderHeader() {
       const phoneCnt = getActiveConnectedPhonesCount();
       return `
@@ -1863,7 +1696,6 @@
       `;
     }
 
-    // 1) 봉인 작성실 화면 (Collecting)
     function renderHostCollectingView() {
       const validSubs = getValidSubmissions();
       const totalP = state.players.length;
@@ -1872,7 +1704,6 @@
 
       return `
         <div class="flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <!-- 좌측 7칸: 타임캡슐 챔버 무대 -->
           <div class="lg:col-span-7 neon-card rounded-3xl p-5 sm:p-7 border border-gold/45 flex flex-col justify-between items-center relative overflow-hidden min-h-[500px]">
             <div class="w-full text-center space-y-1.5 z-10">
               <div class="flex flex-wrap items-center justify-center gap-2">
@@ -1887,38 +1718,25 @@
               </p>
             </div>
 
-            <!-- 캡슐 알약 낙하 애니메이션 레이어 -->
             <div id="pill-anim-layer" class="pointer-events-none absolute inset-0 z-30"></div>
 
-            <!-- 미래형 금속·유리 타임캡슐 챔버 -->
             <div id="capsule-chamber-box" class="relative w-full max-w-[490px] mt-12 mb-3 z-10 flex flex-col items-center">
-              <!-- 상단 캡슐 금속 뚜껑 -->
               <div class="capsule-cap-top w-64 sm:w-72 h-7 rounded-t-3xl flex items-center justify-center">
                 <div class="w-28 h-2 rounded-full bg-bgDark/80"></div>
               </div>
-
-              <!-- 투명 유리 챔버 몸통 -->
               <div class="capsule-chamber w-full h-56 sm:h-64 rounded-[34px] p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden">
                 <div class="pointer-events-none absolute -top-10 -left-10 w-40 h-80 bg-white/10 rotate-12 blur-md"></div>
-
                 <div class="relative z-10 flex items-center justify-between gap-2">
-                  <span class="px-3.5 py-1 rounded-full bg-bgDark/85 border border-gold/60 text-gold font-black text-xs">
-                    ⏳ 2027 봉인 챔버
-                  </span>
+                  <span class="px-3.5 py-1 rounded-full bg-bgDark/85 border border-gold/60 text-gold font-black text-xs">⏳ 2027 봉인 챔버</span>
                   <span id="host-capsule-stats-pill" class="px-3 py-1 rounded-full bg-bgDark/85 border border-sideB/50 text-sideB font-black text-xs tabular-nums">
                     제출 ${validSubs.length}/${totalP}명 · 예언 ${totalPreds}개
                   </span>
                 </div>
-
-                <!-- 안에 쌓이는 빛나는 캡슐 알약들 -->
                 <div id="chamber-pills-pile" class="relative z-10 flex flex-wrap-reverse items-end justify-center gap-2 pt-2 min-h-[115px] content-start"></div>
               </div>
-
-              <!-- 하단 금속 받침 -->
               <div class="capsule-cap-top w-64 sm:w-72 h-5 rounded-b-3xl opacity-85"></div>
             </div>
 
-            <!-- 영구 봉인 버튼 -->
             <div class="w-full flex flex-wrap items-center justify-center gap-2.5 z-10 pt-1">
               <button id="host-seal-btn" onclick="window.__tc.openSealModal()"
                 ${validSubs.length < 1 ? 'disabled' : ''}
@@ -1932,7 +1750,6 @@
             </div>
           </div>
 
-          <!-- 우측 5칸: 실시간 작성 현황 & PC/AI 테스트 버튼 -->
           <div class="lg:col-span-5 neon-card rounded-3xl p-5 border border-white/15 flex flex-col justify-between gap-4">
             <div class="space-y-3">
               <div class="flex items-center justify-between gap-2">
@@ -1944,11 +1761,9 @@
                   🔀 마니또 재배정
                 </button>
               </div>
-
               <div id="host-sub-status-grid" class="grid grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1"></div>
             </div>
 
-            <!-- 방장 / 테스트 편의 메뉴 -->
             <div class="space-y-2.5 pt-3 border-t border-white/10">
               <div class="text-xs font-bold text-slate-400">💡 미리보기 테스트 · PC 대리 작성:</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2017,7 +1832,6 @@
       renderMiniPillsInsideChamber();
     }
 
-    // 2) 3, 2, 1 봉인 카운트다운 연출
     function renderHostSealingView() {
       return `
         <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-6">
@@ -2030,7 +1844,6 @@
       `;
     }
 
-    // 3) 봉인 완료 증서 + 3중 백업 + 즉시 개봉 테스트 체험 화면
     function renderHostSealedView() {
       const validSubs = getValidSubmissions();
       const totalPreds = getTotalPredictionsCount();
@@ -2049,7 +1862,6 @@
               </p>
             </div>
 
-            <!-- 고유 캡슐 코드 & 개봉 예정일 카드 -->
             <div class="rounded-3xl p-5 bg-slate-950/90 border-2 border-gold/60 space-y-2">
               <div class="text-xs font-bold text-slate-400">2027년 말 개봉식용 고유 캡슐 코드 (클라우드 영구 저장됨 ☁️)</div>
               <div class="flex flex-wrap items-center justify-center gap-3">
@@ -2059,7 +1871,6 @@
               <div class="text-xs font-bold text-emerald">개봉 예정일: ${escapeHtml(state.openTargetDate)} · 비밀번호는 방장님만 꼭 기억해 두세요!</div>
             </div>
 
-            <!-- 3중 영구 보존 다운로드 버튼 -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button onclick="window.__tc.downloadBackup()" class="touch-btn py-4 px-5 rounded-2xl bg-sideB/20 hover:bg-sideB/35 border-2 border-sideB text-cyan-100 font-black text-sm sm:text-base transition">
                 💾 백업 파일(.json) 다운로드 (강력 추천!)
@@ -2069,7 +1880,6 @@
               </button>
             </div>
 
-            <!-- 개봉식 미리 체험 (테스트 기능!) -->
             <div class="pt-4 border-t border-white/10 space-y-3">
               <div class="text-xs font-bold text-purple-200">🧪 방장님 전용 테스트 기능 — 2027년 개봉 청문회와 타임머신 거울이 어떻게 진행되는지 미리 체험해 보세요!</div>
               <div class="flex flex-wrap items-center justify-center gap-3">
@@ -2086,7 +1896,6 @@
       `;
     }
 
-    // 4) 2027 개봉식 화면 (3개 탭: 🔮 예언 청문회 / 🪞 1년 전의 나 / 🏆 최종 점수·어워드)
     function renderHostOpeningView() {
       const { judgedCount, totalPreds } = compute2027AwardsSummary();
       let tabContent = '';
@@ -2096,7 +1905,6 @@
 
       return `
         <div class="flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-5 flex flex-col gap-4">
-          <!-- 개봉식 상단 탭 네비게이션 -->
           <div class="neon-card rounded-3xl px-4 py-3 border border-violetNeon/45 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-3 py-1 rounded-full ${state.isTestPreview ? 'bg-sideA text-white' : 'bg-gold text-bgDark'} text-xs font-black">
@@ -2127,7 +1935,6 @@
       `;
     }
 
-    // 개봉식 1부: 타겟별 상대방 예언 청문회 & 적중 판정
     function renderOpenPredictionsTab() {
       const targetId = state.openTargetId || state.players[0]?.id || '';
       const targetPlayer = getPlayerObj(targetId);
@@ -2135,7 +1942,6 @@
 
       return `
         <div class="flex-1 flex flex-col gap-4">
-          <!-- 타겟 친구 선택 바 -->
           <div class="flex flex-wrap items-center justify-center gap-2">
             ${state.players.map((p) => {
               const list = state.predictionsFlat.filter((pr) => pr.targetId === p.id);
@@ -2152,7 +1958,6 @@
             }).join('')}
           </div>
 
-          <!-- 무대 헤더 -->
           <div class="neon-card rounded-3xl p-4 sm:p-5 border border-gold/40 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="text-xs font-black text-gold">🎤 2027 진실 청문회 무대</div>
@@ -2163,7 +1968,6 @@
             <div class="text-xs text-slate-300">카드를 열어 내용을 읽고, 당사자 해명 후 <b>적중/반타작/실패</b>를 판정하면 예언가 정체가 공개됩니다!</div>
           </div>
 
-          <!-- 타겟 예언 카드 그리드 -->
           ${targetPreds.length === 0 ? `
             <div class="neon-card rounded-3xl p-12 text-center text-slate-400 font-bold">이 참가자에게 도착한 예언이 없습니다.</div>
           ` : `
@@ -2210,12 +2014,9 @@
                     </div>
 
                     <div class="py-2 text-center">
-                      <div class="text-xl sm:text-3xl font-black text-white leading-snug break-keep">
-                        "${escapeHtml(pr.text)}"
-                      </div>
+                      <div class="text-xl sm:text-3xl font-black text-white leading-snug break-keep">"${escapeHtml(pr.text)}"</div>
                     </div>
 
-                    <!-- 방장 실시간 판정 버튼 3종 -->
                     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
                       <button onclick="window.__tc.judgePred('${pr.id}', 'hit')"
                         class="touch-btn py-3 rounded-xl font-black text-xs sm:text-sm border-2 transition ${pr.judgment === 'hit' ? 'bg-emerald text-bgDark border-white shadow-lg' : 'bg-emerald/15 hover:bg-emerald/30 border-emerald/60 text-emerald'}">
@@ -2239,7 +2040,6 @@
       `;
     }
 
-    // 개봉식 2부: 🪞 1년 전의 나 vs 지금의 나 (타임머신 거울)
     function renderOpenMirrorTab() {
       const pid = state.openMirrorPid || state.players[0]?.id || '';
       const player = getPlayerObj(pid);
@@ -2248,7 +2048,6 @@
 
       return `
         <div class="flex-1 flex flex-col gap-4">
-          <!-- 주인공 선택 바 -->
           <div class="flex flex-wrap items-center justify-center gap-2">
             ${state.players.map((p) => {
               const isCur = p.id === pid;
@@ -2317,7 +2116,6 @@
       `;
     }
 
-    // 개봉식 3부: 🏆 2027 최종 점수 & 특별 어워드
     function renderOpenAwardsTab() {
       const { ranked, awards, judgedCount, totalPreds } = compute2027AwardsSummary();
       const maxScore = Math.max(1, ranked[0]?.totalScore || 1);
@@ -2330,7 +2128,6 @@
             </div>
           ` : ''}
 
-          <!-- 3대 특별 어워드 -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             ${awards.map((a) => `
               <div class="animate-pop neon-card rounded-3xl p-5 border-2 border-gold/60 glow-gold text-center space-y-2.5">
@@ -2346,7 +2143,6 @@
             `).join('')}
           </div>
 
-          <!-- 예언 적중 점수 최종 순위표 -->
           <div class="neon-card rounded-3xl p-5 sm:p-7 border border-white/15 space-y-3">
             <h2 class="text-xl sm:text-2xl font-black text-white">📊 2027 예언 적중 최종 순위표</h2>
             <div class="space-y-2.5">
@@ -2386,9 +2182,6 @@
       `;
     }
 
-    // =========================================================================
-    // 11. Participant Smartphone View (?mode=phone)
-    // =========================================================================
     function renderPhoneView() {
       const d = state.phoneData;
       if (!d) {
@@ -2403,7 +2196,6 @@
       const players = Array.isArray(d.players) ? d.players : [];
       const me = players.find((p) => p.id === state.phoneMyId);
 
-      // 이름 선택 / 직접 입력
       if (!me) {
         return `
           <div class="flex-1 flex flex-col justify-center p-5 max-w-md w-full mx-auto gap-5">
@@ -2445,7 +2237,6 @@
 
       const phase = d.phase || 'collecting';
 
-      // A. 봉인 작성 단계 (Step 1: 상대방 예언 -> Step 2: 1년 전의 나)
       if (phase === 'collecting') {
         const showDone = state.phoneHasSubmitted && !state.phoneEditingAgain;
         if (showDone) {
@@ -2481,7 +2272,6 @@
           <div class="flex-1 flex flex-col p-4 max-w-md w-full mx-auto gap-3 pb-24">
             ${headerBar}
 
-            <!-- 2단계 스텝 탭 -->
             <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
               <button onclick="window.__tc.phoneSetStep(1)" class="py-2 rounded-xl text-xs font-black transition ${state.phoneStep === 1 ? 'bg-gold text-bgDark' : 'text-slate-400'}">
                 1. 🔮 상대방 예언
@@ -2496,7 +2286,6 @@
             </div>
 
             ${state.phoneStep === 1 ? `
-              <!-- STEP 1: 필수 마니또 예언 1개 + 자유 예언 최대 2명 -->
               <div class="space-y-3.5">
                 <div class="neon-card rounded-3xl p-4 border-2 border-gold/70 space-y-3">
                   <div class="flex items-center justify-between gap-2">
@@ -2518,7 +2307,6 @@
                   </div>
                 </div>
 
-                <!-- 선택: 최대 2명 자유 예언 -->
                 <div class="neon-card rounded-3xl p-4 border border-white/15 space-y-3">
                   <div class="flex items-center justify-between gap-2">
                     <div>
@@ -2570,7 +2358,6 @@
                 </div>
               </div>
             ` : `
-              <!-- STEP 2: 1년 전의 나 vs 지금의 나 3문항 -->
               <div class="space-y-3">
                 <div class="text-center text-xs text-slate-300">
                   2027년 말에 열어보며 <b class="text-sideB">1년 전의 나</b>와 지금을 비교해 볼 기록입니다!
@@ -2599,7 +2386,6 @@
         `;
       }
 
-      // B. 봉인 완료 / 카운트다운 중
       if (phase === 'sealing' || phase === 'sealed') {
         return `
           <div class="flex-1 flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3">
@@ -2619,7 +2405,6 @@
         `;
       }
 
-      // C. 개봉식 실시간 동기화 화면
       const openTab = d.openTab || 'predictions';
       const pubPreds = (d.publicPredictions || []).filter((pr) => pr.targetId === d.openTargetId);
       const targetName = players.find((p) => p.id === d.openTargetId)?.name || '참가자';
@@ -2675,9 +2460,6 @@
       `;
     }
 
-    // =========================================================================
-    // 12. Modals (참가자 관리, PC 직접 작성, 봉인 설정, 캡슐 열기, QR)
-    // =========================================================================
     function renderParticipantsModalBody() {
       const body = document.getElementById('participants-modal-body');
       if (!body) return;
@@ -2724,10 +2506,7 @@
 
     function openPcWriteModal() {
       generateFairManittoMap(false);
-      const missing = state.players.find((p) => {
-        const s = state.submissionsMap[p.id];
-        return !(s && s.runId === state.runId);
-      }) || state.players[0];
+      const missing = state.players.find((p) => !(state.submissionsMap[p.id] && state.submissionsMap[p.id].runId === state.runId)) || state.players[0];
       state.pcDraftPid = missing?.id || '';
       loadPcDraftForPlayer(state.pcDraftPid);
       renderPcWriteModalBody();
@@ -2769,7 +2548,6 @@
           </select>
         </div>
 
-        <!-- 필수 예언 -->
         <div class="rounded-2xl p-4 bg-slate-900/90 border-2 border-gold/60 space-y-2.5">
           <div class="flex items-center justify-between text-xs font-black">
             <span class="text-gold">🎯 필수 예언 (비밀 마니또 자동 배정)</span>
@@ -2789,7 +2567,6 @@
           </div>
         </div>
 
-        <!-- 자유 추가 예언 (최대 2명) -->
         <div class="rounded-2xl p-4 bg-slate-900/80 border border-white/15 space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-black text-sideB">⚡ 자유 추가 예언 (선택 · 최대 2명)</span>
@@ -2822,7 +2599,6 @@
           `).join('')}
         </div>
 
-        <!-- 1년 전의 나 vs 지금의 나 -->
         <div class="rounded-2xl p-4 bg-slate-900/80 border border-sideB/35 space-y-2.5">
           <div class="text-xs font-black text-sideB">🪞 1년 전의 나 vs 지금의 나 (공통 3문항)</div>
           ${MIRROR_QUESTIONS.map((q) => `
@@ -2936,37 +2712,73 @@
       }, 30);
     }
 
-    // =========================================================================
-    // 13. Master Render, Navigation & Events
-    // =========================================================================
     function renderFull() {
       try {
         const app = document.getElementById('app');
         if (!app) return;
-
         if (state.mode === 'phone') {
           app.innerHTML = renderPhoneView();
           return;
         }
-
         let mainHtml = '';
         if (state.phase === 'sealing') mainHtml = renderHostSealingView();
         else if (state.phase === 'sealed') mainHtml = renderHostSealedView();
         else if (state.phase === 'opening') mainHtml = renderHostOpeningView();
         else mainHtml = renderHostCollectingView();
 
-        app.innerHTML = `
-          ${renderHeader()}
-          <main class="flex-1 flex flex-col">${mainHtml}</main>
-        `;
-
+        app.innerHTML = `${renderHeader()}<main class="flex-1 flex flex-col">${mainHtml}</main>`;
         if (state.phase === 'collecting') updateHostCollectingPartial();
       } catch (err) {
         console.error('타임캡슐 렌더링 오류:', err);
       }
     }
 
+    // 탭이 그냥 닫힐 때(pagehide) 백그라운드 keepalive 전송으로 폰 자동 복귀 보장!
+    function sendHubReturnKeepalive() {
+      if (state.mode !== 'host' || connectionMode !== 'live' || state.isExitingToHub) return;
+      const proj = 'https://firestore.googleapis.com/v1/projects/partygame-34f81/databases/(default)/documents';
+      const nowStr = String(Date.now());
+      if (state.roomCode) {
+        fetch(`${proj}/rooms/${encodeURIComponent(state.roomCode)}?updateMask.fieldPaths=customBuzzer`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            fields: {
+              customBuzzer: {
+                mapValue: {
+                  fields: {
+                    active: { booleanValue: false },
+                    buzzerCode: { stringValue: state.sessionCode || state.roomCode },
+                    activeGame: { stringValue: 'board' },
+                    targetPage: { stringValue: '' },
+                    at: { integerValue: nowStr },
+                  },
+                },
+              },
+            },
+          }),
+        }).catch(() => {});
+      }
+      if (state.sessionCode) {
+        fetch(`${proj}/custom_buzzers/${encodeURIComponent(state.sessionCode)}?updateMask.fieldPaths=activeGame&updateMask.fieldPaths=targetPage&updateMask.fieldPaths=exitTo&updateMask.fieldPaths=updatedAt`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            fields: {
+              activeGame: { stringValue: 'board' },
+              targetPage: { stringValue: '' },
+              exitTo: { stringValue: 'hub' },
+              updatedAt: { integerValue: nowStr },
+            },
+          }),
+        }).catch(() => {});
+      }
+    }
+
     async function goBackToHub() {
+      state.isExitingToHub = true;
       if (state.botFillTimer) { clearInterval(state.botFillTimer); state.botFillTimer = null; }
       if (state.sealTimer) { clearInterval(state.sealTimer); state.sealTimer = null; }
       if (state.mode === 'host' && connectionMode === 'live' && db && state.sessionCode) {
@@ -2983,6 +2795,13 @@
         showToast('프리뷰 환경에서는 허브 페이지 이동이 제한됩니다.', 'info');
         return;
       }
+      if (window.opener && !window.opener.closed) {
+        window.close();
+        setTimeout(() => {
+          window.location.href = state.roomCode ? `index.html?room=${encodeURIComponent(state.roomCode)}&role=host` : 'index.html';
+        }, 200);
+        return;
+      }
       window.location.href = state.roomCode ? `index.html?room=${encodeURIComponent(state.roomCode)}&role=host` : 'index.html';
     }
 
@@ -2994,13 +2813,14 @@
       bind('close-unlock-btn', () => closeModal('unlock-modal'));
       bind('close-qr-btn', () => closeModal('qr-modal'));
 
+      window.addEventListener('pagehide', () => sendHubReturnKeepalive());
+
       document.addEventListener('fullscreenchange', () => {
         state.isFullscreen = !!document.fullscreenElement;
         renderFull();
       });
     }
 
-    // 전역 API 브릿지
     window.__tc = {
       goHub: goBackToHub,
       openQr: openQrModal,
@@ -3022,8 +2842,6 @@
           else await document.exitFullscreen();
         } catch (_) {}
       },
-
-      // 참가자 관리 & 마니또 재배정
       openParticipants: () => { renderParticipantsModalBody(); openModal('participants-modal'); },
       toggleRoomPlayer: (pid) => {
         const exists = state.players.some((p) => p.id === pid);
@@ -3066,8 +2884,6 @@
         syncLiveSessionToFirestore().catch(() => {});
         showToast('🔀 겹치지 않는 1:1 비밀 마니또가 새로 랜덤 배정되었습니다!', 'success');
       },
-
-      // PC 대리 작성
       openPcWriteModal,
       setPcDraftPid: (pid) => { state.pcDraftPid = pid; loadPcDraftForPlayer(pid); renderPcWriteModalBody(); },
       pcSetMandText: (val) => { state.pcDraftMandatoryText = val; },
@@ -3090,10 +2906,7 @@
       submitPcDraft: () => {
         const pid = state.pcDraftPid;
         const mandTargetId = state.manittoMap[pid] || state.players.find((x) => x.id !== pid)?.id || '';
-        if (!String(state.pcDraftMandatoryText || '').trim()) {
-          showToast('필수 예언 내용을 입력해 주세요!', 'warn');
-          return;
-        }
+        if (!String(state.pcDraftMandatoryText || '').trim()) { showToast('필수 예언 내용을 입력해 주세요!', 'warn'); return; }
         closeModal('pc-write-modal');
         upsertSubmission(pid, getPlayerName(pid), {
           mandatory: { targetId: mandTargetId, text: state.pcDraftMandatoryText, points: state.pcDraftMandatoryPts },
@@ -3102,8 +2915,6 @@
         });
       },
       aiFillSamples: startAiSampleFill,
-
-      // 봉인 & 백업 & 열기
       openSealModal,
       confirmSeal: () => {
         const title = document.getElementById('seal-title-input')?.value || '';
@@ -3122,10 +2933,7 @@
         const pw = document.getElementById('unlock-pw-input')?.value || '';
         unlockCapsuleFromCloud(code, pw);
       },
-      uploadBackup: (ev) => {
-        handleUploadBackupJson(ev.target?.files?.[0]);
-        ev.target.value = '';
-      },
+      uploadBackup: (ev) => { handleUploadBackupJson(ev.target?.files?.[0]); ev.target.value = ''; },
       resetNewCapsule: async () => {
         const ok = await showConfirm('새 타임캡슐 만들기', '현재 화면을 비우고 새로운 타임캡슐 작성을 시작할까요?\n(이미 봉인한 캡슐은 코드/백업 파일로 언제든 다시 열 수 있습니다.)');
         if (!ok) return;
@@ -3140,8 +2948,6 @@
         renderFull();
         syncLiveSessionToFirestore().catch(() => {});
       },
-
-      // 개봉식 3부 제어
       setOpenTab: (tab) => {
         state.openTab = tab;
         sfx.pop();
@@ -3149,36 +2955,14 @@
         renderFull();
         syncLiveSessionToFirestore().catch(() => {});
       },
-      selectOpenTarget: (pid) => {
-        state.openTargetId = pid;
-        sfx.pop();
-        renderFull();
-        syncLiveSessionToFirestore().catch(() => {});
-      },
+      selectOpenTarget: (pid) => { state.openTargetId = pid; sfx.pop(); renderFull(); syncLiveSessionToFirestore().catch(() => {}); },
       revealPred: revealPredictionCard,
       judgePred: judgePredictionCard,
-      selectOpenMirror: (pid) => {
-        state.openMirrorPid = pid;
-        sfx.pop();
-        renderFull();
-        syncLiveSessionToFirestore().catch(() => {});
-      },
-      revealMirrorCard: (pid, qKey) => {
-        state.mirrorRevealMap[`${pid}_${qKey}`] = true;
-        sfx.flip();
-        renderFull();
-        syncLiveSessionToFirestore().catch(() => {});
-      },
-      revealAllMirrorFor: (pid) => {
-        MIRROR_QUESTIONS.forEach((q) => { state.mirrorRevealMap[`${pid}_${q.key}`] = true; });
-        sfx.unlock();
-        renderFull();
-        syncLiveSessionToFirestore().catch(() => {});
-      },
+      selectOpenMirror: (pid) => { state.openMirrorPid = pid; sfx.pop(); renderFull(); syncLiveSessionToFirestore().catch(() => {}); },
+      revealMirrorCard: (pid, qKey) => { state.mirrorRevealMap[`${pid}_${qKey}`] = true; sfx.flip(); renderFull(); syncLiveSessionToFirestore().catch(() => {}); },
+      revealAllMirrorFor: (pid) => { MIRROR_QUESTIONS.forEach((q) => { state.mirrorRevealMap[`${pid}_${q.key}`] = true; }); sfx.unlock(); renderFull(); syncLiveSessionToFirestore().catch(() => {}); },
       downloadResultsPng: download2027ResultsPosterPng,
       copyResults: copy2027ResultsText,
-
-      // 스마트폰 컨트롤러
       phoneSelectSelf: (id) => {
         const p = (state.phoneData?.players || []).find((x) => x.id === id);
         state.phoneMyId = id;
@@ -3226,8 +3010,7 @@
       phoneAddBonus: () => {
         const players = state.phoneData?.players || [];
         const used = new Set(state.phoneBonuses.map((b) => b.targetId));
-        const pick = players.find((x) => x.id !== state.phoneMyId && !used.has(x.id))
-          || players.find((x) => x.id !== state.phoneMyId);
+        const pick = players.find((x) => x.id !== state.phoneMyId && !used.has(x.id)) || players.find((x) => x.id !== state.phoneMyId);
         if (!pick || state.phoneBonuses.length >= 2) return;
         state.phoneBonuses.push({ targetId: pick.id, text: '', points: 3 });
         state.phoneUiSig = '';
@@ -3237,11 +3020,7 @@
       phoneUpdateBonus: (idx, field, val) => {
         if (!state.phoneBonuses[idx]) return;
         state.phoneBonuses[idx][field] = field === 'points' ? Number(val) : val;
-        if (field === 'points' || field === 'targetId') {
-          state.phoneUiSig = '';
-          sfx.pop();
-          renderFull();
-        }
+        if (field === 'points' || field === 'targetId') { state.phoneUiSig = ''; sfx.pop(); renderFull(); }
       },
       phoneRemoveBonus: (idx) => { state.phoneBonuses.splice(idx, 1); state.phoneUiSig = ''; renderFull(); },
       phoneSetMirror: (key, val) => { state.phoneMirror[key] = val; },
@@ -3293,7 +3072,6 @@
         state.sessionCode = state.roomCode || genShortCode();
         state.runId = `tc_${Date.now()}`;
         generateFairManittoMap(true);
-
         renderFull();
 
         const pool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
