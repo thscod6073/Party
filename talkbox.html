@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>2026 연말 파티 · 토크박스 (5가지 테마 대화 주제 뽑기)</title>
-  <!-- Tailwind CSS & QRCode 라이브러리 -->
+  <!-- Tailwind CSS & QRCode -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,7 +27,6 @@
               gold: '#ffd166',
               emerald: '#10b981',
               violetNeon: '#a855f7',
-              coral: '#fb7185',
             },
           },
         },
@@ -36,132 +35,62 @@
   </script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
-    /* 테마별 배경 무드 전환 */
     body {
-      background: radial-gradient(circle at 20% 12%, #1d2248 0%, #0b0e1d 55%, #060812 100%);
+      background: radial-gradient(circle at 20% 10%, #162244 0%, #0b0e1d 52%, #050711 100%);
       color: #f8fafc;
       min-height: 100dvh;
       overflow-x: hidden;
-      transition: background 0.7s ease;
+      transition: background 0.75s ease;
     }
-    body.mood-funny {
-      background: radial-gradient(circle at 22% 14%, #0f3a4a 0%, #0b1628 52%, #060812 100%);
-    }
-    body.mood-daily {
-      background: radial-gradient(circle at 22% 14%, #0d3a30 0%, #091a1d 52%, #060812 100%);
-    }
-    body.mood-deep {
-      background: radial-gradient(circle at 22% 14%, #2c154a 0%, #100d24 52%, #050610 100%);
-    }
-    body.mood-whatif {
-      background: radial-gradient(circle at 22% 14%, #42290e 0%, #1a1219 52%, #070812 100%);
-    }
-    body.mood-retro {
-      background: radial-gradient(circle at 22% 14%, #45182d 0%, #1b0f22 52%, #070812 100%);
-    }
+    body.mood-funny { background: radial-gradient(circle at 20% 12%, #0e3545 0%, #141936 52%, #050711 100%); }
+    body.mood-daily { background: radial-gradient(circle at 20% 12%, #0e3b2e 0%, #0f1c2e 52%, #050711 100%); }
+    body.mood-deep { background: radial-gradient(circle at 20% 12%, #2b1349 0%, #10122a 52%, #04060e 100%); }
+    body.mood-imagine { background: radial-gradient(circle at 20% 12%, #3f280c 0%, #14152c 52%, #050711 100%); }
+    body.mood-memory { background: radial-gradient(circle at 20% 12%, #3d162e 0%, #16132b 52%, #050711 100%); }
 
     .neon-card {
-      background: rgba(18, 23, 46, 0.9);
+      background: rgba(18, 23, 46, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.11);
       box-shadow: 0 14px 42px rgba(0, 0, 0, 0.54);
       backdrop-filter: blur(14px);
     }
-    .glow-gold { box-shadow: 0 0 34px rgba(255, 209, 102, 0.45), inset 0 0 18px rgba(255, 209, 102, 0.14); }
-    .glow-emerald { box-shadow: 0 0 30px rgba(16, 185, 129, 0.42), inset 0 0 16px rgba(16, 185, 129, 0.14); }
-    .glow-cyan { box-shadow: 0 0 30px rgba(0, 240, 255, 0.4), inset 0 0 16px rgba(0, 240, 255, 0.14); }
-    .glow-violet { box-shadow: 0 0 32px rgba(168, 85, 247, 0.45), inset 0 0 16px rgba(168, 85, 247, 0.16); }
-    .glow-coral { box-shadow: 0 0 32px rgba(251, 113, 133, 0.44), inset 0 0 16px rgba(251, 113, 133, 0.15); }
+    .glow-gold { box-shadow: 0 0 32px rgba(255, 209, 102, 0.48), inset 0 0 16px rgba(255, 209, 102, 0.14); }
+    .glow-cyan { box-shadow: 0 0 28px rgba(0, 240, 255, 0.4), inset 0 0 16px rgba(0, 240, 255, 0.14); }
+    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.42), inset 0 0 16px rgba(16, 185, 129, 0.14); }
 
-    /* 토크박스 카드 호버 & 부유 */
-    .talk-box-card {
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    @keyframes floatCard {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
     }
-    .talk-box-card:hover {
-      transform: translateY(-7px) scale(1.02);
-    }
-    .talk-box-card:hover .box-lid-svg {
-      transform: translateY(-6px) rotate(-3deg);
-    }
-    .box-lid-svg {
-      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-      transform-origin: center bottom;
-    }
+    .animate-float { animation: floatCard 3.1s ease-in-out infinite; }
 
-    /* 1단계 연출: 상자 두근두근 흔들림 -> 뚜껑 펑! 열림 */
-    @keyframes boxShakeExcited {
-      0%, 100% { transform: scale(1) rotate(0deg); }
-      15% { transform: scale(1.05, 0.94) rotate(-5deg); }
-      30% { transform: scale(0.95, 1.06) rotate(5deg); }
-      45% { transform: scale(1.08, 0.92) rotate(-6deg); }
-      60% { transform: scale(0.94, 1.08) rotate(6deg); }
-      75% { transform: scale(1.12, 0.88) rotate(-3deg); }
-      90% { transform: scale(1.15, 0.92) rotate(2deg); }
+    @keyframes boxShakePop {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      15% { transform: rotate(-6deg) scale(1.06); }
+      30% { transform: rotate(6deg) scale(1.08); }
+      45% { transform: rotate(-5deg) scale(1.1); }
+      60% { transform: rotate(5deg) scale(1.12); }
+      80% { transform: rotate(0deg) scale(1.18); }
     }
-    .animate-box-shake {
-      animation: boxShakeExcited 0.72s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
-    }
+    .animate-box-shake { animation: boxShakePop 0.85s ease-in-out forwards; }
 
-    @keyframes lidFlyOpen {
-      0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
-      40% { transform: translateY(-28px) rotate(-14deg) scale(1.08); opacity: 1; }
-      100% { transform: translateY(-75px) rotate(-26deg) scale(0.88); opacity: 0; }
+    @keyframes cardFlipSpotlight {
+      0% { transform: perspective(1100px) rotateY(84deg) translateY(34px) scale(0.8); opacity: 0; }
+      60% { transform: perspective(1100px) rotateY(-8deg) translateY(-4px) scale(1.03); opacity: 1; }
+      100% { transform: perspective(1100px) rotateY(0deg) translateY(0) scale(1); opacity: 1; }
     }
-    .animate-lid-open {
-      animation: lidFlyOpen 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.58s forwards;
-      transform-origin: center bottom;
-    }
-
-    @keyframes lightBeamBurst {
-      0% { transform: scaleY(0.1) scaleX(0.4); opacity: 0; }
-      55% { transform: scaleY(1.1) scaleX(1.15); opacity: 0.9; }
-      100% { transform: scaleY(1.3) scaleX(1.4); opacity: 0; }
-    }
-    .animate-light-beam {
-      transform-origin: center bottom;
-      animation: lightBeamBurst 0.65s ease-out 0.56s forwards;
-    }
-
-    /* 2단계 연출: 질문 카드 3D 뒤집히며 스포트라이트 등장 */
-    @keyframes cardFlipReveal {
-      0% {
-        transform: perspective(1200px) translateY(55px) rotateY(84deg) scale(0.76);
-        opacity: 0;
-      }
-      55% {
-        transform: perspective(1200px) translateY(-8px) rotateY(-10deg) scale(1.03);
-        opacity: 1;
-      }
-      100% {
-        transform: perspective(1200px) translateY(0) rotateY(0deg) scale(1);
-        opacity: 1;
-      }
-    }
-    .animate-card-reveal {
-      animation: cardFlipReveal 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
+    .animate-card-flip { animation: cardFlipSpotlight 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
     @keyframes popIn {
-      0% { transform: scale(0.8); opacity: 0; }
+      0% { transform: scale(0.82); opacity: 0; }
       70% { transform: scale(1.04); opacity: 1; }
       100% { transform: scale(1); opacity: 1; }
     }
-    .animate-pop { animation: popIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .animate-pop { animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
-    @keyframes floatSoft {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-6px); }
-    }
-    .animate-float { animation: floatSoft 2.8s ease-in-out infinite; }
-
-    .touch-btn {
-      touch-action: manipulation;
-      transition: transform 0.08s ease-out, filter 0.1s ease-out;
-    }
-    .touch-btn:active {
-      transform: scale(0.95);
-      filter: brightness(1.12);
-    }
+    .touch-btn { touch-action: manipulation; transition: transform 0.1s ease, filter 0.12s ease; }
+    .touch-btn:hover { transform: translateY(-3px); filter: brightness(1.08); }
+    .touch-btn:active { transform: scale(0.95); }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); }
@@ -170,23 +99,8 @@
 </head>
 <body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
 
-  <!-- 테마 컬러 스파클 파티클 캔버스 -->
   <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
-
-  <!-- 토스트 알림 (alert 대체) -->
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[95] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
-
-  <!-- 커스텀 확인 모달 (confirm 대체) -->
-  <div id="confirm-modal" class="hidden fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm items-center justify-center p-4">
-    <div class="neon-card rounded-3xl p-6 w-full max-w-sm text-center border border-gold/40 space-y-5">
-      <h3 id="confirm-title" class="text-xl font-black text-gold">확인</h3>
-      <p id="confirm-message" class="text-sm text-slate-200 whitespace-pre-line leading-relaxed"></p>
-      <div class="flex gap-2.5">
-        <button id="confirm-cancel-btn" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-200 transition">취소</button>
-        <button id="confirm-ok-btn" class="flex-1 py-3 rounded-2xl bg-gold hover:brightness-110 font-black text-bgDark transition">확인</button>
-      </div>
-    </div>
-  </div>
 
   <!-- 👥 참가자 관리 모달 -->
   <div id="participants-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
@@ -194,7 +108,7 @@
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
         <div>
           <h2 class="text-lg font-black text-emerald">👥 토크박스 참가자 관리</h2>
-          <p class="text-xs text-slate-400 mt-0.5">랜덤 뽑기 주자 지목 시 아래 참가자 중에서 돌아가며 선정됩니다.</p>
+          <p class="text-xs text-slate-400 mt-0.5">랜덤 뽑기 주자 지목 시 이 명단에서 선정됩니다.</p>
         </div>
         <button id="close-participants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
@@ -202,27 +116,27 @@
     </div>
   </div>
 
-  <!-- 📜 뽑았던 주제 기록 모달 -->
+  <!-- 📜 지금까지 나온 주제 보기 모달 -->
   <div id="history-modal" class="hidden fixed inset-0 z-[81] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
-    <div class="neon-card rounded-3xl w-full max-w-xl max-h-[88vh] flex flex-col border border-gold/45 overflow-hidden">
+    <div class="neon-card rounded-3xl w-full max-w-xl max-h-[88vh] flex flex-col border border-gold/50 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
         <div>
-          <h2 class="text-lg font-black text-gold">📜 오늘 나눈 토크 주제 기록</h2>
-          <p class="text-xs text-slate-400 mt-0.5">이미 나온 주제는 자동으로 중복 제외됩니다.</p>
+          <h2 class="text-lg font-black text-gold">📜 지금까지 이야기한 주제</h2>
+          <p class="text-xs text-slate-400 mt-0.5">한 번 뽑힌 주제는 자동으로 중복 제외됩니다.</p>
         </div>
         <button id="close-history-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
-      <div id="history-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3"></div>
+      <div id="history-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-2.5"></div>
     </div>
   </div>
 
   <!-- 📱 스마트폰 참여 & 👑 방장 리모컨 QR 모달 -->
   <div id="qr-modal" class="hidden fixed inset-0 z-[82] bg-black/85 backdrop-blur-md items-center justify-center p-4">
-    <div class="neon-card rounded-3xl w-full max-w-md border border-sideB/50 overflow-hidden">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-sideB/55 overflow-hidden">
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
         <div>
-          <h2 class="text-lg font-black text-sideB">📱 폰 참여 · 👑 방장 리모컨 QR</h2>
-          <p class="text-[11px] text-slate-400 mt-0.5">방장 스마트폰에서도 5개 토크박스를 직접 클릭해 열 수 있습니다!</p>
+          <h2 class="text-lg font-black text-sideB">📱 스마트폰 참여 · 👑 방장 리모컨 QR</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">방장 폰에서도 5개 박스를 직접 눌러 바로 열 수 있습니다!</p>
         </div>
         <button id="close-qr-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
       </div>
@@ -230,13 +144,9 @@
     </div>
   </div>
 
-  <!-- 메인 앱 루트 -->
   <div id="app" class="min-h-[100dvh] flex flex-col"></div>
 
   <script type="module">
-    // =========================================================================
-    // 1. Firebase Modular SDK v11 (기존 파티 허브·작명소와 동일 DB 공유)
-    // =========================================================================
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import {
       getFirestore,
@@ -264,237 +174,205 @@
       db = getFirestore(app);
       connectionMode = 'live';
     } catch (err) {
-      console.warn('Firebase 초기화 실패 - 로컬 모드로 동작:', err);
+      console.warn('Firebase 초기화 실패 - 로컬 모드 동작:', err);
       connectionMode = 'local';
     }
 
-    // =========================================================================
-    // 2. 5가지 토크박스 테마 & 총 110개 엄선 대화 주제 (각 22개)
-    //    - 기혼 친구들 모임에서도 유쾌하고 따뜻하게 대화가 이어지는 주제들!
-    // =========================================================================
     const LS_HOST_ROOM = 'party2026_host_room_code';
     const LS_PLAYER_SESSION = 'party2026_player_session';
-    const LS_PHONE_ID = 'party2026_talkbox_phone_identity_v1';
-    const PLAYER_COLORS = ['#00f0ff', '#10b981', '#a855f7', '#ffd166', '#fb7185', '#38bdf8', '#fb923c', '#84cc16', '#f43f5e', '#c084fc'];
+    const LS_PHONE_ID = 'party2026_talkbox_phone_id_v1';
+    const PLAYER_COLORS = ['#00f0ff', '#10b981', '#a855f7', '#ffd166', '#ff2e93', '#fb923c', '#38bdf8', '#84cc16'];
 
+    // ==================== 5가지 테마 토크박스 (총 100개 엄선 질문) ====================
     const TALK_BOXES = [
       {
         id: 'funny',
-        num: 'BOX 1',
+        num: 1,
         emoji: '🤣',
         title: '꿀잼 · 퍼니 토크',
-        subtitle: '가볍고 유쾌하게 웃음 터지는 에피소드',
+        shortTitle: '꿀잼 퍼니',
+        desc: '가볍고 유쾌하게 빵 터지는 웃음 보장 토크',
         moodClass: 'mood-funny',
-        accentHex: '#00f0ff',
-        accentSecondary: '#ffd166',
-        borderCls: 'border-cyan-400/70',
-        glowCls: 'glow-cyan',
-        badgeCls: 'bg-cyan-400/20 border-cyan-300 text-cyan-200',
-        gradBg: 'from-cyan-500/20 via-slate-900/95 to-amber-500/15',
-        btnGrad: 'from-cyan-400 to-teal-400 text-bgDark',
-        sparkleColors: ['#00f0ff', '#ffd166', '#67e8f9', '#ffffff'],
+        accent: '#00f0ff',
+        grad: 'linear-gradient(135deg, rgba(0,240,255,0.22), rgba(15,23,42,0.94))',
+        sparkCols: ['#00f0ff', '#ffd166', '#ffffff'],
         questions: [
-          '내 인생에서 가장 어이없고 후회되는 소비는?',
-          '살면서 겪었던 일 중 지금 생각해도 제일 황당하고 웃긴 에피소드는?',
-          '내일 아침 눈을 떴는데 투명인간이 되어 있다면 제일 먼저 해보고 싶은 일은?',
-          '지금까지 먹어본 음식 중 "이건 진짜 충격적인 맛이었다" 싶은 최악의 음식은?',
-          '술자리나 모임에서 있었던 내 흑역사 중 지금이라서 웃으며 말할 수 있는 썰은?',
-          '길 가다가 낯선 사람에게 오해받았던 웃픈 경험이 있다면?',
-          '내가 생각해도 "나 진짜 엉뚱하다" 싶은 나만의 습관이나 버릇은?',
-          '내일 당장 유튜브 채널을 개설해야 한다면 어떤 콘셉트로 찍을 것 같아?',
-          '핸드폰 사진첩에서 가장 최근에 찍었거나 저장한 웃긴 짤·사진 이야기는?',
-          '학창 시절이나 회사에서 들었던 가장 어이없는 별명이나 호칭은?',
-          '지금까지 살면서 해본 가장 쓸데없는 고집이나 내기가 있다면?',
-          '드라마나 영화 속 클리셰 중 "현실에선 절대 저럴 리 없다"고 생각한 장면은?',
-          '내가 남들보다 이상하게 잘하는 쓸모없지만 신기한 개인기나 재능은?',
-          '여행 가서 길을 잃거나 계획을 완전히 망쳤던 잊지 못할 해프닝은?',
-          '배달 음식을 시켰다가 예상과 너무 달라서 당황했던 기억은?',
-          '살면서 가장 민망해서 쥐구멍에라도 숨고 싶었던 순간은?',
-          '만약 우리 친구들 중 한 명과 딱 하루 몸이 바뀐다면 누구와 바뀌어 보고 싶어?',
-          '충동구매해서 집 구석에 고이 모셔둔 전설의 쇼핑 아이템은?',
-          '어릴 때 진지하게 믿고 있었는데 크고 나서 배신감 들었던 사실은?',
-          '갑자기 나에게 1분 동안 전 국민에게 방송할 기회가 주어진다면 무슨 말을 할래?',
-          '지금까지 받아본 선물 중 가장 엉뚱하거나 잊히지 않는 선물은?',
-          '내가 영화 주인공이라면 분명 초반에 탈락할 것 같은 장르는? (공포·생존·추리 등)',
+          '내 인생에서 가장 어이없고 후회되는 충동 소비는 무엇인가요?',
+          '살면서 겪었던 가장 황당하고 웃겼던 실수 에피소드는?',
+          '남들은 이해 못 하는데 나만 유독 집착하는 나만의 특이한 습관은?',
+          '만약 내일 아침 100만 원짜리 헛돈을 무조건 다 써야 한다면 어디에 쓸 건가요?',
+          '지금까지 먹어본 음식 중 "이건 도저히 못 먹겠다" 싶었던 최악의 메뉴는?',
+          '내가 겪은 가장 민망했던 흑역사 한 가지만 쿨하게 푼다면?',
+          '내 인생에서 가장 웃겼던 말실수나 오타 에피소드는?',
+          '술자리나 모임에서 내가 본 가장 전설적인 웃긴 장면은?',
+          '살면서 "나 지금 몰래카메라 찍히고 있나?" 싶었던 황당한 순간은?',
+          '길 가다 연예인을 닮았다고 들었거나, 스스로 살짝 닮았다고 생각한 적 있나요?',
+          '내가 가진 가장 쓸모없지만 나름 자랑스러운 개인기나 잡지식은?',
+          '어릴 때 철석같이 믿었다가 나중에 알고 충격받았던 웃긴 오해는?',
+          '내가 만약 예능 프로그램에 출연한다면 제일 잘할 것 같은 코너는?',
+          '여행이나 나들이 갔다가 예상과 180도 다르게 흘러갔던 대참사 썰은?',
+          '지금까지 받아본 선물 중 제일 당황스러웠거나 웃겼던 선물은?',
+          '평소 이미지와 달리 의외로 내가 제일 허당끼가 폭발하는 순간은?',
+          '살면서 가장 열심히 했는데 결과는 폭망했던 귀여운 도전은?',
+          '내가 겪은 가장 어이없었던 지각 변명이나 핑계는?',
+          '친구들 중 무인도에 같이 떨어지면 제일 먼저 웃겨서 살아남을 것 같은 사람은?',
+          '오늘 이 자리에서 제일 먼저 잠들 것 같은 사람 vs 끝까지 안 잘 것 같은 사람은?',
         ],
       },
       {
         id: 'daily',
-        num: 'BOX 2',
+        num: 2,
         emoji: '☕',
         title: '소소한 일상 · 취향 토크',
-        subtitle: '최근 맛집 · 취미 · 삶의 질 상승템 공유',
+        shortTitle: '소소한 일상',
+        desc: '최근 다녀온 맛집·취미·삶의 질 상승템 공유',
         moodClass: 'mood-daily',
-        accentHex: '#10b981',
-        accentSecondary: '#6ee7b7',
-        borderCls: 'border-emerald-400/70',
-        glowCls: 'glow-emerald',
-        badgeCls: 'bg-emerald-400/20 border-emerald-300 text-emerald-200',
-        gradBg: 'from-emerald-500/20 via-slate-900/95 to-teal-500/15',
-        btnGrad: 'from-emerald-400 to-teal-300 text-bgDark',
-        sparkleColors: ['#10b981', '#6ee7b7', '#a7f3d0', '#ffffff'],
+        accent: '#10b981',
+        grad: 'linear-gradient(135deg, rgba(16,185,129,0.22), rgba(15,23,42,0.94))',
+        sparkCols: ['#10b981', '#6ee7b7', '#ffffff'],
         questions: [
-          '최근에 다녀온 곳 중 친구들에게 꼭 추천하고 싶은 인생 맛집이나 카페는?',
-          '요즘 푹 빠져 있거나, 올해 꼭 새로 시작해 보고 싶은 취미는?',
-          '최근에 산 물건 중 "이건 진짜 돈값한다!" 싶은 삶의 질 상승템은?',
-          '퇴근 후나 주말에 나만의 스트레스를 확 풀어주는 최고의 힐링 루틴은?',
-          '요즘 자주 보거나 정주행했던 드라마·예능·유튜브 채널 하나만 추천해 준다면?',
-          '나만 알고 싶지만 오늘만 특별히 풀어주는 동네 숨은 맛집이나 단골집은?',
-          '아침에 일어나서 가장 먼저 하는 나만의 모닝 루틴은?',
-          '최근에 먹은 배달 음식이나 야식 중 제일 만족스러웠던 메뉴는?',
-          '집에서 가장 오래 머무는 나만의 최애 공간이나 제일 편한 휴식 자세는?',
-          '요즘 장바구니에 담아두고 살까 말까 고민 중인 위시리스트 1순위는?',
-          '최근 몇 달 사이 새롭게 빠진 간식, 커피, 디저트 또는 음료가 있다면?',
-          '계절이 바뀔 때마다 꼭 챙겨 먹거나 꼭 하게 되는 나만의 의식은?',
-          '운동이나 건강 관리를 위해 요즘 실천하고 있거나 꼭 하고 싶은 습관은?',
-          '최근에 다녀온 국내 나들이 코스나 드라이브 장소 중 제일 좋았던 곳은?',
-          '나는 여행 갈 때 "분 단위 파워J" 스타일 vs "발길 닿는 대로 파워P" 스타일?',
-          '하루 중 가장 기분이 좋아지는 시간대와 그 이유는?',
-          '요즘 스마트폰에서 가장 많이 켜는 앱이나 자주 보는 콘텐츠는?',
-          '집에서 해 먹는 나만의 필살기 메뉴나 자신 있게 대접할 수 있는 한 그릇 요리는?',
-          '최근에 읽은 책, 웹툰, 혹은 인상 깊게 봤던 글귀가 있다면?',
-          '휴일에 아무 약속 없이 온전히 나만의 24시간이 주어진다면 어떻게 보내고 싶어?',
-          '내가 생각하는 최고의 "소확행(소소하지만 확실한 행복)" 순간은?',
-          '요즘 새로 관심을 갖게 된 분야나 배워보고 싶은 원데이 클래스가 있다면?',
+          '최근에 다녀온 곳 중 꼭 추천하고 싶은 나만의 인생 맛집은 어디인가요?',
+          '요즘 푹 빠져 있거나 올해 새로 시작해 보고 싶은 취미가 있나요?',
+          '최근 1년 안에 산 물건 중 "이건 진짜 돈값한다!" 싶은 삶의 질 상승템은?',
+          '스트레스 확 풀고 싶을 때 내가 제일 먼저 찾게 되는 소울푸드는?',
+          '주말에 아무 약속 없는 완전 자유시간이 6시간 주어진다면 무엇을 하고 싶나요?',
+          '요즘 유튜브나 OTT에서 시간 순삭하며 정주행한 인생 콘텐츠 추천해 주세요!',
+          '평소 아침형 인간인가요, 올빼미형 인간인가요? 나만의 하루 루틴이 있다면?',
+          '배달 앱에서 제일 자주 시켜 먹는 최애 단골 메뉴 TOP 1은?',
+          '카페 가면 늘 시키는 나만의 고정 음료와 디저트 조합은?',
+          '최근에 다녀온 국내·해외 여행지 중 다시 또 가고 싶은 최고의 장소는?',
+          '요즘 건강 관리나 체력을 위해 나름대로 챙기고 있는 습관이 있나요?',
+          '집에서 가장 애정하는 나만의 힐링 공간이나 최애 가전제품은?',
+          '계절 중 가장 좋아하는 계절과 그 계절에 꼭 해야 직성이 풀리는 일은?',
+          '요즘 휴대폰에서 하루 중 제일 오래 켜놓는 앱은 무엇인가요?',
+          '평소 장 보러 가면 무조건 카트에 담고 보는 나만의 최애 간식/식재료는?',
+          '비 오는 날이면 유독 생각나는 음식이나 듣고 싶은 노래가 있나요?',
+          '최근에 읽은 책·웹툰·기사 중 기억에 오래 남은 이야기가 있나요?',
+          '하루 중 가장 행복하고 평화롭다고 느끼는 시간대는 언제인가요?',
+          '요리할 때 내가 제일 자신 있게 만들 수 있는 필살기 메뉴 한 가지는?',
+          '요즘 소소하게 "이거 하나 바꾸고 싶다" 생각하는 일상 속 작은 목표는?',
         ],
       },
       {
         id: 'deep',
-        num: 'BOX 3',
+        num: 3,
         emoji: '🌙',
         title: '깊은 밤 · 진지 토크',
-        subtitle: '인생 · 가치관 · 성장 · 앞으로의 목표',
+        shortTitle: '깊은 밤 진지',
+        desc: '인생·가치관·성장·앞으로의 방향에 대한 진솔한 이야기',
         moodClass: 'mood-deep',
-        accentHex: '#a855f7',
-        accentSecondary: '#c4b5fd',
-        borderCls: 'border-purple-400/75',
-        glowCls: 'glow-violet',
-        badgeCls: 'bg-purple-500/25 border-purple-300 text-purple-200',
-        gradBg: 'from-purple-500/25 via-slate-900/95 to-indigo-600/20',
-        btnGrad: 'from-purple-400 to-indigo-400 text-white',
-        sparkleColors: ['#a855f7', '#c4b5fd', '#818cf8', '#ffffff'],
+        accent: '#a855f7',
+        grad: 'linear-gradient(135deg, rgba(168,85,247,0.24), rgba(15,23,42,0.94))',
+        sparkCols: ['#a855f7', '#d8b4fe', '#ffd166'],
         questions: [
-          '최근 1~2년 사이 나를 가장 크게 성장시켰던 경험이나 깨달음은?',
-          '요즘 내 삶에서 가장 중요하게 지키고 싶은 가치관 한 가지는?',
-          '10년 뒤 내가 꼭 이루고 있거나, 살아가고 있길 바라는 나의 모습은?',
-          '살면서 힘들고 지칠 때 나를 다시 일으켜 세워주는 나만의 원동력은?',
-          '지금까지 내렸던 인생의 수많은 선택 중 "정말 잘했다"고 생각하는 결정은?',
-          '나이가 들면서 예전과 가장 크게 달라졌다고 느끼는 내 생각이나 태도는?',
-          '올해가 지나가기 전에 꼭 하나만 이루고 싶은 나만의 현실적인 목표는?',
-          '누군가에게 들었던 말 중 지금까지도 마음속에 깊이 남아 있는 위로의 한마디는?',
-          '내가 주변 사람들에게 어떤 사람으로 기억되었으면 좋겠어?',
-          '요즘 내 마음속에서 가장 자주 떠오르는 고민이나 관심사는?',
-          '바쁜 일상 속에서 놓치고 있는 것 같아 요즘 더 챙기고 싶은 것은?',
-          '일(커리어)과 가정, 그리고 나 자신 사이의 균형을 잡기 위해 노력하는 부분은?',
-          '어릴 때 꿈꾸던 어른의 모습과 지금의 나를 비교해 보면 어떤 기분이 들어?',
-          '최근에 진심으로 "참 고맙다"고 느꼈던 사람이나 순간이 있다면?',
-          '내가 살면서 가장 용기를 내야 했던 순간과 그 결과는 어땠어?',
-          '만약 5년 전의 나에게 짧은 편지를 보낼 수 있다면 어떤 말을 적어주고 싶어?',
-          '돈과 시간 여유가 충분해진다면 사회나 주변을 위해 해보고 싶은 일이 있을까?',
-          '인간관계에서 내가 가장 중요하게 생각하는 기준이나 선은 무엇이야?',
-          '최근에 나 자신에게 "잘 버텼다, 고생했다"고 칭찬해 주고 싶었던 일은?',
-          '인생의 다음 챕터에서 꼭 한 번 도전해 보고 싶은 새로운 목표가 있다면?',
-          '요즘 나에게 가장 필요한 건 "충분한 휴식", "새로운 자극", "든든한 응원" 중 무엇?',
-          '먼 훗날 오늘 이 모임을 떠올렸을 때 어떤 기억으로 남았으면 좋겠어?',
+          '최근 나를 가장 크게 성장시켰거나 생각이 바뀌게 만든 경험은 무엇인가요?',
+          '요즘 내 삶에서 가장 중요하게 지키고 싶은 가치는 무엇인가요?',
+          '10년 뒤 내가 꼭 이루고 있길 바라는 삶의 모습은 어떤 풍경인가요?',
+          '살면서 내렸던 선택 중 지금 돌아봐도 "참 잘했다" 싶은 최고의 결정은?',
+          '요즘 내 마음속에서 가장 에너지를 많이 쓰고 있는 고민이나 숙제가 있나요?',
+          '어른이 되고 나서야 비로소 "아, 그래서 그랬구나" 이해하게 된 것이 있나요?',
+          '나를 지치고 힘들게 할 때, 다시 일으켜 세워주는 나만의 원동력은?',
+          '내가 생각하는 "진짜 성공한 인생"의 기준은 무엇이라고 생각하나요?',
+          '시간이 지날수록 더욱 소중하게 느껴지는 인간관계의 기준이 있나요?',
+          '지금의 나에게 5년 전의 내가 한마디 해준다면 뭐라고 말할 것 같나요?',
+          '올해가 끝나기 전에 내 마음속에서 꼭 내려놓고 싶은 걱정이나 습관은?',
+          '누군가에게 들었던 말 중 평생 잊지 못할 가장 큰 위로가 된 한마디는?',
+          '나이 들면서 오히려 더 좋아졌다고 느끼는 나만의 변화가 있나요?',
+          '내 인생을 한 권의 책으로 쓴다면 지금 나는 어떤 챕터를 지나고 있을까요?',
+          '바쁜 일상 속에서 내가 놓치지 않으려고 의식적으로 챙기는 소중한 것은?',
+          '앞으로 내 삶에서 꼭 한 번 도전해 보고 싶은 새로운 영역이 있나요?',
+          '돈·시간·건강·인간관계 중 지금 나에게 가장 밸런스 조절이 필요한 부분은?',
+          '남들에게는 어떤 사람으로 기억되고 싶나요?',
+          '살면서 가장 감사함을 크게 느꼈던 순간은 언제였나요?',
+          '오늘 하루를 포함해 요즘 내 삶의 행복지수를 10점 만점으로 매긴다면 몇 점인가요?',
         ],
       },
       {
-        id: 'whatif',
-        num: 'BOX 4',
+        id: 'imagine',
+        num: 4,
         emoji: '✨',
         title: '만약에 · 상상 토크',
-        subtitle: '로망과 개성이 터지는 상상의 나래',
-        moodClass: 'mood-whatif',
-        accentHex: '#ffd166',
-        accentSecondary: '#fb923c',
-        borderCls: 'border-amber-400/75',
-        glowCls: 'glow-gold',
-        badgeCls: 'bg-amber-400/20 border-amber-300 text-amber-200',
-        gradBg: 'from-amber-500/22 via-slate-900/95 to-orange-500/18',
-        btnGrad: 'from-amber-300 to-orange-400 text-bgDark',
-        sparkleColors: ['#ffd166', '#fb923c', '#fef08a', '#ffffff'],
+        shortTitle: '만약에 상상',
+        desc: '복권·타임머신·초능력 등 유쾌한 로망 & 버킷리스트',
+        moodClass: 'mood-imagine',
+        accent: '#ffd166',
+        grad: 'linear-gradient(135deg, rgba(255,209,102,0.24), rgba(15,23,42,0.94))',
+        sparkCols: ['#ffd166', '#fb923c', '#ffffff'],
         questions: [
-          '갑자기 복권 1등(세후 20억)에 당첨된다면 제일 먼저 하고 싶은 일은?',
-          '시간과 돈 제약 없이 딱 한 달 살기를 떠난다면 전 세계 어디로 가고 싶어?',
-          '딱 하루만 20살 시절로 돌아갈 수 있다면 그 하루 동안 무엇을 해보고 싶어?',
-          '나에게 초능력 딱 하나가 생긴다면? (순간이동 / 시간정지 / 외국어 마스터 / 미래예지 등)',
-          '평생 딱 세 가지 음식만 먹고 살아야 한다면 어떤 조합을 고를래?',
-          '만약 1년 동안 모든 일에서 해방되어 유급 안식년을 얻는다면 어떻게 보낼래?',
-          '지금 당장 나만의 카페나 가게를 차릴 수 있다면 어떤 콘셉트의 가게를 열고 싶어?',
-          '과거 역사 속 인물이나 유명인 중 딱 한 명과 저녁 식사를 할 수 있다면 누구와?',
-          '앞으로 평생 여름만 살기 vs 평생 겨울만 살기, 둘 중 하나만 골라야 한다면?',
-          '자고 일어났더니 내 통장에 100억이 들어온 대신 평생 스마트폰을 못 쓴다면?',
-          '딱 한 번 미래의 10년 뒤 하루를 미리 보고 올 수 있다면 보고 올래, 안 볼래?',
-          '만약 영화나 드라마 속 세계관 하나에 들어가서 살 수 있다면 어느 작품?',
-          '무인도에 딱 세 가지 물건만 챙겨 갈 수 있다면 무엇을 가져갈래?',
-          '다시 태어나서 직업을 완전히 새롭게 고를 수 있다면 어떤 직업을 해보고 싶어?',
-          '하루에 잠을 1시간만 자도 완전히 개운해지는 체질이 된다면 남은 밤 시간에 뭘 할래?',
-          '평생 공짜 일등석 비행기 타기 vs 평생 전국 모든 맛집 줄 안 서고 공짜로 먹기?',
-          '갑자기 모든 전자기기가 일주일간 사라진다면 그 일주일을 어떻게 보낼 것 같아?',
-          '동물과 대화가 가능해진다면 가장 먼저 이야기를 나눠보고 싶은 동물은?',
-          '내 인생을 주제로 영화가 만들어진다면 제목은 뭐고, 내 역할 배우는 누구였으면 좋겠어?',
-          '지금 사는 집 외에 별장을 딱 하나 지을 수 있다면 바다 앞 vs 숲속 산장 vs 도심 펜트하우스?',
-          '타임머신을 타고 미래로 갈래, 과거로 갈래? 도착하자마자 제일 먼저 확인하고 싶은 건?',
-          '내일 당장 1천만 원이 생기는데 조건이 "오늘 밤 12시 전에 다 쓰기(저축·투자 금지)"라면?',
+          '갑자기 로또 1등(세후 20억)에 당첨된다면 딱 제일 먼저 하고 싶은 일은?',
+          '딱 하루만 20살 시절로 돌아갈 수 있다면 누구를 만나 무엇을 해보고 싶나요?',
+          '시간과 돈 제약 없이 한 달 살기를 떠난다면 전 세계 어디로 가고 싶나요?',
+          '나에게 초능력 딱 하나가 생긴다면 [순간이동 vs 시간정지 vs 미래예지] 중 무엇?',
+          '내일 아침 눈을 떴는데 평생 일 안 해도 월 1,000만 원이 나온다면 하루를 어떻게 보낼까요?',
+          '영화나 드라마 속 세계관에 일주일만 들어가 살 수 있다면 어떤 작품으로?',
+          '내가 만약 완전히 다른 직업으로 제2의 인생을 살아본다면 해보고 싶은 직업은?',
+          '미래의 나에게 딱 1가지 질문만 하고 답을 들을 수 있다면 무엇을 물어볼 건가요?',
+          '지금 당장 전 세계 언어 중 하나를 원어민 수준으로 마스터한다면 어떤 언어?',
+          '동물과 대화가 가능하다면 제일 먼저 어떤 동물에게 무슨 질문을 해보고 싶나요?',
+          '내가 사장님이 되어 꿈의 가게를 하나 차린다면 어떤 콘셉트의 가게를 열고 싶나요?',
+          '하루 동안 투명인간이 된다면 가장 먼저 가보고 싶은 장소는?',
+          '기억을 딱 하나만 지우고 다시 처음처럼 즐길 수 있다면 어떤 영화·드라마·여행?',
+          '우주여행 무료 티켓이 당첨된다면 바로 간다 vs 무서워서 양도한다?',
+          '내가 평생 딱 한 가지 음식만 먹어도 건강에 문제없다면 고를 최후의 음식은?',
+          '과거 역사 속 인물 딱 한 명과 저녁 식사를 할 수 있다면 누구를 초대하고 싶나요?',
+          '만약 우리 모임 친구들이 함께 유튜브 채널을 연다면 어떤 콘텐츠가 대박 날까요?',
+          '내 인생의 배경음악(BGM)이 하루 종일 흘러나온다면 어떤 분위기의 곡일까요?',
+          '잠을 안 자도 피곤하지 않은 능력 vs 아무리 먹어도 살 안 찌는 능력, 선택은?',
+          '은퇴 후 꿈꾸는 나만의 완벽한 드림하우스 풍경은 어떤 모습인가요?',
         ],
       },
       {
-        id: 'retro',
-        num: 'BOX 5',
+        id: 'memory',
+        num: 5,
         emoji: '📻',
         title: '응답하라 · 추억 토크',
-        subtitle: '학창시절 · 20대 · 세대 공감 추억 소환',
-        moodClass: 'mood-retro',
-        accentHex: '#fb7185',
-        accentSecondary: '#f472b6',
-        borderCls: 'border-rose-400/75',
-        glowCls: 'glow-coral',
-        badgeCls: 'bg-rose-500/20 border-rose-300 text-rose-200',
-        gradBg: 'from-rose-500/22 via-slate-900/95 to-pink-500/18',
-        btnGrad: 'from-rose-400 to-pink-400 text-white',
-        sparkleColors: ['#fb7185', '#f472b6', '#fda4af', '#ffd166'],
+        shortTitle: '응답하라 추억',
+        desc: '학창시절·20대·첫 월급·옛 노래 소환 추억 토크',
+        moodClass: 'mood-memory',
+        accent: '#ff2e93',
+        grad: 'linear-gradient(135deg, rgba(255,46,147,0.22), rgba(15,23,42,0.94))',
+        sparkCols: ['#ff2e93', '#ffd166', '#ffffff'],
         questions: [
-          '내 학창 시절을 떠올리면 자동 재생되는 최고의 추억의 노래(BGM)는?',
-          '내 인생 첫 월급(또는 첫 알바비)을 받았을 때 제일 먼저 샀던 물건이나 썼던 곳은?',
-          '어릴 적 학교 앞 문방구에서 가장 좋아했던 불량식품이나 장난감은?',
-          '학창 시절 수학여행이나 수련회에서 아직도 생생하게 기억나는 장면은?',
-          '20대 시절 친구들과 갔던 여행 중 지금 생각해도 제일 기억에 남는 곳은?',
-          '내 인생 첫 핸드폰(피처폰·폴더폰·슬라이드폰 등) 모델과 그때 얽힌 기억은?',
-          '학창 시절 밤새워 했던 추억의 게임이나 오락실·PC방 에피소드는?',
-          '그 시절 유행했던 패션이나 헤어스타일 중 지금 보면 웃음 나는 내 스타일은?',
-          '어릴 때 방학 숙제(일기 쓰기, 탐구생활 등)를 개학 전날 벼락치기했던 기억은?',
-          '20대 때 가장 뜨겁게 좋아했던 연예인, 가수, 혹은 인생 드라마는?',
-          '싸이월드·버디버디·네이트온 등 옛날 메신저·SNS 시절의 귀여운 흑역사가 있다면?',
-          '학창 시절 급식이나 매점에서 제일 좋아해서 종 치자마자 뛰어가던 최애 메뉴는?',
-          '처음으로 운전면허를 따거나 첫 차를 몰고 나갔을 때의 긴장됐던 기억은?',
-          '어릴 적 주말 아침이나 방과 후에 꼭 챙겨 보던 인생 만화·애니메이션은?',
-          '대학 시절(또는 사회 초년생 시절) 가장 고생했지만 지나고 보니 추억이 된 순간은?',
-          '옛날에 좋아했던 과자나 아이스크림 중 단종되어서 다시 먹고 싶은 추억의 맛은?',
-          '학창 시절 가장 기억에 남는 선생님이나 그 선생님의 유행어가 있다면?',
-          '20대에 밤새 놀아도 끄떡없던 시절, 지금 떠올리면 대단하다 싶은 체력 에피소드는?',
-          '예전 노래방에 가면 무조건 첫 곡이나 마지막 곡으로 예약하던 나의 18번은?',
-          '어린 시절 명절이나 크리스마스에 가장 설레고 기다렸던 순간은?',
-          '지금 다시 돌아가서 딱 하루만 체험해 보고 싶은 옛날 시절(초/중/고/대학생)은?',
-          '살면서 "아, 나도 이제 진짜 어른이 됐구나"라고 처음 실감했던 순간은?',
+          '첫 월급을 받았을 때 제일 먼저 무엇을 샀거나 누구에게 썼는지 기억나나요?',
+          '학창시절 내가 제일 좋아했던 노래방 애창곡이나 인생 가수는 누구였나요?',
+          '어릴 적 방과 후 문방구나 분식집에서 꼭 사 먹던 최애 불량식품·간식은?',
+          '20대 시절 내가 했던 가장 무모했지만 지금 생각하면 낭만적이었던 기억은?',
+          '학창시절 가장 기억에 남는 수학여행이나 소풍 에피소드가 있나요?',
+          '내 인생 첫 휴대폰(폴더폰·슬라이드폰 등) 기종과 그때의 추억이 기억나나요?',
+          '어릴 때 TV 앞에서 시간 맞춰 꼭 챙겨 보던 인생 만화나 드라마는?',
+          '지금 생각하면 "그때 왜 저렇게 유행했지?" 싶은 추억의 패션 아이템은?',
+          '내 인생에서 처음으로 스스로 벌어 다녀온 여행지는 어디였나요?',
+          '학창시절 PC방이나 오락실에서 밤새우며 즐겼던 인생 게임은?',
+          '어린 시절 장래희망이 무엇이었나요? 지금 하는 일과 얼마나 비슷한가요?',
+          '옛날 싸이월드·미니홈피·버디버디 시절 기억나는 감성 에피소드가 있나요?',
+          '인생에서 처음으로 크게 감동받았던 콘서트나 영화관 경험은?',
+          '어릴 적 명절이나 방학 때 가장 기다렸던 나만의 즐거움은 무엇이었나요?',
+          '지금은 사라져서 유독 그리운 옛날 단골 가게나 동네 풍경이 있나요?',
+          '살면서 해봤던 아르바이트 중 제일 기억에 남거나 힘들었던 알바 썰은?',
+          '20대 초반의 나와 지금의 나를 비교했을 때 제일 달라진 취향은?',
+          '어릴 때 친구들과 동네에서 해 질 때까지 했던 가장 재미있었던 놀이는?',
+          '내 인생 첫 자취방 또는 독립했을 때 겪었던 잊지 못할 에피소드는?',
+          '이 노래 전주만 들어도 그 시절 추억이 자동 재생되는 나만의 타임머신 곡은?',
         ],
       },
     ];
 
-    function getBoxMeta(boxId) {
-      return TALK_BOXES.find((b) => b.id === boxId) || TALK_BOXES[0];
-    }
-
-    // =========================================================================
-    // 3. Global State
-    // =========================================================================
     const state = {
-      mode: 'host', // 'host' | 'phone'
+      mode: 'host',
       roomCode: '',
       sessionCode: '',
       soundEnabled: true,
       isFullscreen: false,
+      isExitingToHub: false,
 
-      // 참가자 (랜덤 뽑기 주자 지목용)
+      // 진행 상태: 'grid' | 'opening' | 'card'
+      phase: 'grid',
+      activeBoxId: '',
+      currentQuestion: null, // { boxId, idx, text, pickedBy }
+      usedKeys: new Set(),   // `${boxId}_${idx}`
+      history: [],
+
+      // 참가자 & 주자 지목
       roomPlayersPool: [],
       players: [
         { id: 'p1', name: '민수', color: PLAYER_COLORS[0] },
@@ -502,30 +380,14 @@
         { id: 'p3', name: '채영', color: PLAYER_COLORS[2] },
         { id: 'p4', name: '태훈', color: PLAYER_COLORS[3] },
       ],
-      pickedHistoryPids: [], // 공평하게 돌아가며 지목되도록 기록
-
-      // 토크박스 진행 상태: 'boxes' | 'opening' | 'revealed'
-      phase: 'boxes',
-      selectedBoxId: '',
-      currentQuestion: '',
-      currentOpenedBy: '', // 누가 열었는지 (예: '민수님 선택' | '방장 선택')
-      openSeq: 0,
-      usedByBox: { funny: [], daily: [], deep: [], whatif: [], retro: [] },
-      topicHistory: [], // [{ boxId, question, openedBy, at }]
-
-      // 랜덤 뽑기 주자 지목 상태
-      pickerPlayerId: '',
-      pickerPlayerName: '',
-      isRoulettingPicker: false,
-      rouletteHighlightId: '',
+      selectedPickerId: '',
+      rouletteLabel: '',
 
       // 선택형 대화 타이머 (기본 OFF)
       timerModeSec: 0, // 0(OFF) | 180(3분) | 300(5분)
-      timerEndAt: 0,
-      timerPausedRemMs: 0,
-      timerIsPaused: false,
-      timerExpiredBeeped: false,
-      timerTickInterval: null,
+      timerRunning: false,
+      timerRemSec: 0,
+      timerInterval: null,
 
       // 실시간 동기화
       connectedPhones: {},
@@ -543,29 +405,23 @@
       phoneData: null,
       phoneSawOwnSession: false,
       phoneHeartbeatTimer: null,
-      phoneHandledJoin: false,
       phoneUiSig: '',
     };
 
-    // =========================================================================
-    // 4. Web Audio SFX (상자 흔들림 · 뚜껑 펑! · 반짝임 · 룰렛 · 부드러운 벨) & Canvas FX
-    // =========================================================================
+    // ==================== Web Audio SFX ====================
     let audioCtx = null;
-
     function getAudioCtx() {
       try {
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) audioCtx = new AC();
         }
-        if (audioCtx && audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
-        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       } catch (_) {}
       return audioCtx;
     }
 
-    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.11, delay = 0) {
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
       if (!state.soundEnabled) return;
       try {
         const ctx = getAudioCtx();
@@ -585,51 +441,36 @@
 
     const sfx = {
       pop: () => playTone(560, 0.08, 'triangle', 0.1),
-      tick: () => playTone(720, 0.045, 'triangle', 0.08),
-      pickerDone: () => {
-        [523, 659, 784].forEach((f, i) => playTone(f, 0.16, 'triangle', 0.12, i * 0.07));
+      tick: () => playTone(720, 0.05, 'triangle', 0.08),
+      shake: () => {
+        playTone(320, 0.08, 'triangle', 0.1, 0);
+        playTone(420, 0.08, 'triangle', 0.1, 0.18);
+        playTone(540, 0.09, 'triangle', 0.11, 0.36);
+        playTone(680, 0.1, 'triangle', 0.12, 0.56);
       },
-      boxOpenSequence: () => {
-        // 두근두근 흔들림 리듬
-        playTone(260, 0.07, 'triangle', 0.1, 0.05);
-        playTone(310, 0.07, 'triangle', 0.1, 0.22);
-        playTone(370, 0.08, 'triangle', 0.11, 0.39);
-        // 뚜껑 펑! + 마법 스파클 차임
-        playTone(523, 0.14, 'triangle', 0.14, 0.58);
-        playTone(659, 0.16, 'triangle', 0.14, 0.65);
-        playTone(784, 0.2, 'sine', 0.14, 0.72);
-        playTone(1046, 0.32, 'sine', 0.14, 0.80);
-      },
-      timerBell: () => {
-        playTone(587, 0.35, 'sine', 0.12, 0);
-        playTone(880, 0.55, 'sine', 0.12, 0.22);
-      },
+      openPop: () => [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.14, i * 0.06)),
+      timerDone: () => [440, 554, 659].forEach((f, i) => playTone(f, 0.25, 'sine', 0.12, i * 0.12)),
     };
 
-    let particles = [];
+    // ==================== Sparkle FX ====================
+    let sparkles = [];
     let fxRaf = null;
-
-    function launchThemeSparkles(boxId, count = 48) {
+    function launchBoxSparkles(colors = ['#ffd166', '#00f0ff', '#ffffff']) {
       const canvas = document.getElementById('fx-canvas');
       if (!canvas) return;
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      const meta = getBoxMeta(boxId);
-      const colors = meta.sparkleColors || ['#ffd166', '#ffffff'];
       const cx = canvas.width / 2;
-      const cy = canvas.height * 0.46;
-
-      for (let i = 0; i < count; i++) {
-        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-        const spd = 2.6 + Math.random() * 7.2;
-        particles.push({
-          x: cx + (Math.random() - 0.5) * 50,
-          y: cy + (Math.random() - 0.5) * 30,
+      const cy = canvas.height * 0.48;
+      for (let i = 0; i < 64; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2.6 + Math.random() * 8.5;
+        sparkles.push({
+          x: cx, y: cy,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 2.2,
-          r: 2.8 + Math.random() * 4.2,
+          vy: Math.sin(ang) * spd - 1.5,
+          r: 2.5 + Math.random() * 4.5,
           alpha: 1,
-          decay: 0.015 + Math.random() * 0.012,
           color: colors[i % colors.length],
         });
       }
@@ -641,55 +482,29 @@
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      particles = particles.filter((p) => p.alpha > 0.03);
-      for (const p of particles) {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.97;
-        p.vy = p.vy * 0.97 + 0.12;
-        p.alpha -= p.decay;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.alpha);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+      sparkles = sparkles.filter((s) => s.alpha > 0.02);
+      for (const s of sparkles) {
+        s.x += s.vx; s.y += s.vy; s.vy += 0.11; s.alpha -= 0.018;
+        ctx.save(); ctx.globalAlpha = Math.max(0, s.alpha); ctx.fillStyle = s.color;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
-
-      if (particles.length > 0) fxRaf = requestAnimationFrame(animateFx);
+      if (sparkles.length > 0) fxRaf = requestAnimationFrame(animateFx);
       else fxRaf = null;
     }
 
-    // =========================================================================
-    // 5. General Helpers (XSS Escape, Toast, Confirm, Clipboard, Theme Mood)
-    // =========================================================================
+    // ==================== Utilities ====================
     function escapeHtml(str) {
       return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
-
-    function safeLSGet(k, fallback = '') {
-      try { return localStorage.getItem(k) || fallback; } catch (_) { return fallback; }
-    }
-
-    function safeLSSet(k, v) {
-      try { localStorage.setItem(k, v); } catch (_) {}
-    }
-
-    function normName(s) {
-      return String(s || '').trim().toLowerCase();
-    }
-
-    function genShortCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    function safeLSGet(k, fb = '') { try { return localStorage.getItem(k) || fb; } catch (_) { return fb; } }
+    function safeLSSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    function normName(s) { return String(s || '').trim().toLowerCase(); }
+    function genShortCode(len = 4) {
+      const ch = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let out = '';
-      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      for (let i = 0; i < len; i++) out += ch[Math.floor(Math.random() * ch.length)];
       return out;
     }
 
@@ -707,39 +522,17 @@
       el.textContent = msg;
       box.appendChild(el);
       setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-8px)';
+        el.style.opacity = '0'; el.style.transform = 'translateY(-8px)';
         setTimeout(() => el.remove(), 300);
       }, 2800);
-    }
-
-    function showConfirm(title, message) {
-      return new Promise((resolve) => {
-        const modal = document.getElementById('confirm-modal');
-        document.getElementById('confirm-title').textContent = title;
-        document.getElementById('confirm-message').textContent = message;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        const finish = (ok) => {
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-          resolve(ok);
-        };
-        document.getElementById('confirm-cancel-btn').onclick = () => finish(false);
-        document.getElementById('confirm-ok-btn').onclick = () => finish(true);
-      });
     }
 
     function copyTextFallback(text, msg = '클립보드에 복사되었습니다!') {
       try {
         const ta = document.createElement('textarea');
         ta.value = String(text ?? '');
-        ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
-        ta.style.top = '0';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
+        ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
         const ok = document.execCommand('copy');
         ta.remove();
         if (ok) showToast(msg, 'success');
@@ -749,308 +542,172 @@
       }
     }
 
-    function openModal(id) {
-      const el = document.getElementById(id);
-      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
-    }
+    function openModal(id) { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.classList.add('flex'); } }
+    function closeModal(id) { const el = document.getElementById(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); } }
 
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
-    }
-
+    function getBoxById(id) { return TALK_BOXES.find((b) => b.id === id) || TALK_BOXES[0]; }
+    function getPlayerName(pid) { return state.players.find((p) => p.id === pid)?.name || ''; }
     function getActiveConnectedPhonesCount() {
       const now = Date.now();
       return Object.values(state.connectedPhones || {}).filter((p) => p && now - Number(p.at || 0) < 180000).length;
     }
 
-    function formatTimerMs(ms) {
-      const sec = Math.max(0, Math.ceil(Number(ms || 0) / 1000));
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    function getRemainingCountForBox(box) {
+      let cnt = 0;
+      box.questions.forEach((_, idx) => { if (!state.usedKeys.has(`${box.id}_${idx}`)) cnt++; });
+      return cnt;
     }
 
     function applyBodyMood(boxId) {
-      document.body.classList.remove('mood-funny', 'mood-daily', 'mood-deep', 'mood-whatif', 'mood-retro');
+      document.body.classList.remove('mood-funny', 'mood-daily', 'mood-deep', 'mood-imagine', 'mood-memory');
       if (boxId) {
-        const meta = getBoxMeta(boxId);
-        if (meta?.moodClass) document.body.classList.add(meta.moodClass);
+        const b = TALK_BOXES.find((x) => x.id === boxId);
+        if (b) document.body.classList.add(b.moodClass);
       }
     }
 
-    function getBoxRemainingCountsMap() {
-      const out = {};
-      TALK_BOXES.forEach((b) => {
-        const used = Array.isArray(state.usedByBox[b.id]) ? state.usedByBox[b.id].length : 0;
-        out[b.id] = { remaining: Math.max(0, b.questions.length - used), total: b.questions.length };
-      });
-      return out;
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
 
-    // SVG 선물/토크박스 일러스트 (뚜껑 + 본체 분리되어 개봉 시 뚜껑이 펑! 열림)
-    function renderTalkboxSvg(meta, isAnimatingOpen = false, sizeCls = 'w-24 h-24 sm:w-28 sm:h-28') {
-      const c1 = meta.accentHex;
-      const c2 = meta.accentSecondary;
-      const uid = `${meta.id}_${isAnimatingOpen ? 'open' : 'idle'}`;
-      return `
-        <svg viewBox="0 0 140 140" class="${sizeCls} overflow-visible select-none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="tbBody-${uid}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="${c1}" stop-opacity="0.95"/>
-              <stop offset="100%" stop-color="${c2}" stop-opacity="0.72"/>
-            </linearGradient>
-            <linearGradient id="tbLid-${uid}" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="${c2}"/>
-              <stop offset="100%" stop-color="${c1}"/>
-            </linearGradient>
-            <linearGradient id="tbBeam-${uid}" x1="0" y1="1" x2="0" y2="0">
-              <stop offset="0%" stop-color="${c1}" stop-opacity="0.9"/>
-              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-
-          ${isAnimatingOpen ? `
-            <!-- 뚜껑이 열릴 때 쏟아져 나오는 테마 빛기둥 -->
-            <polygon points="36,56 104,56 132,-35 8,-35" fill="url(#tbBeam-${uid})" class="animate-light-beam"/>
-          ` : ''}
-
-          <!-- 상자 본체 -->
-          <g>
-            <rect x="24" y="56" width="92" height="68" rx="14" fill="url(#tbBody-${uid})" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2.5"/>
-            <rect x="24" y="56" width="92" height="68" rx="14" fill="#0b0e1d" fill-opacity="0.32"/>
-            <!-- 세로 리본 -->
-            <rect x="61" y="56" width="18" height="68" fill="#ffffff" fill-opacity="0.26"/>
-            <!-- 중앙 엠블럼 -->
-            <circle cx="70" cy="90" r="22" fill="#0b0e1d" fill-opacity="0.78" stroke="${c1}" stroke-width="2.5"/>
-            <text x="70" y="99" font-size="24" text-anchor="middle">${meta.emoji}</text>
-          </g>
-
-          <!-- 상자 뚜껑 (열림 시 위로 날아오름!) -->
-          <g class="${isAnimatingOpen ? 'animate-lid-open' : 'box-lid-svg'}">
-            <rect x="18" y="38" width="104" height="22" rx="9" fill="url(#tbLid-${uid})" stroke="#ffffff" stroke-opacity="0.7" stroke-width="2.4"/>
-            <rect x="61" y="38" width="18" height="22" fill="#ffffff" fill-opacity="0.35"/>
-            <!-- 리본 매듭 -->
-            <path d="M 70 38 C 56 20, 38 24, 48 38" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
-            <path d="M 70 38 C 84 20, 102 24, 92 38" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
-          </g>
-        </svg>
-      `;
+    // ==================== Timer Controls ====================
+    function stopTalkTimer() {
+      if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+      state.timerRunning = false;
     }
 
-    // =========================================================================
-    // 6. Core Talkbox Logic (Open Box, Redraw, Random Picker, Optional Timer)
-    // =========================================================================
-    function clearTransientTimers() {
-      if (state.openingTimer) { clearTimeout(state.openingTimer); state.openingTimer = null; }
-      if (state.rouletteTimer) { clearInterval(state.rouletteTimer); state.rouletteTimer = null; }
-      state.isRoulettingPicker = false;
-    }
-
-    function drawRandomQuestionFromBox(boxId) {
-      const meta = getBoxMeta(boxId);
-      if (!Array.isArray(state.usedByBox[boxId])) state.usedByBox[boxId] = [];
-      let usedIndices = state.usedByBox[boxId];
-
-      // 해당 박스의 모든 질문을 다 봤으면 자동 리필!
-      if (usedIndices.length >= meta.questions.length) {
-        state.usedByBox[boxId] = [];
-        usedIndices = state.usedByBox[boxId];
-        showToast(`🔄 [${meta.title}]의 모든 질문을 다 보셔서 새로 채웠습니다!`, 'info');
-      }
-
-      const available = [];
-      meta.questions.forEach((_, idx) => {
-        if (!usedIndices.includes(idx)) available.push(idx);
-      });
-      const pickedIdx = available[Math.floor(Math.random() * available.length)];
-      usedIndices.push(pickedIdx);
-      return meta.questions[pickedIdx];
-    }
-
-    function resetTimerForOpenedCard() {
-      state.timerIsPaused = false;
-      state.timerExpiredBeeped = false;
-      if (state.timerModeSec > 0) {
-        state.timerEndAt = Date.now() + state.timerModeSec * 1000;
-        state.timerPausedRemMs = state.timerModeSec * 1000;
-      } else {
-        state.timerEndAt = 0;
-        state.timerPausedRemMs = 0;
-      }
-    }
-
-    async function openTalkbox(boxId, openedByLabel = '방장 선택') {
-      const meta = getBoxMeta(boxId);
-      if (!meta) return;
-      clearTransientTimers();
-
-      const question = drawRandomQuestionFromBox(meta.id);
-      state.selectedBoxId = meta.id;
-      state.currentQuestion = question;
-      state.currentOpenedBy = openedByLabel;
-      state.openSeq += 1;
-      state.phase = 'opening';
-      state.pickerPlayerId = '';
-      state.pickerPlayerName = '';
-      state.topicHistory.unshift({
-        boxId: meta.id,
-        question,
-        openedBy: openedByLabel,
-        at: Date.now(),
-      });
-      if (state.topicHistory.length > 40) state.topicHistory.pop();
-
-      applyBodyMood(meta.id);
-      sfx.boxOpenSequence();
-      renderFull();
-      syncSessionToFirestore().catch(() => {});
-
-      const mySeq = state.openSeq;
-
-      // 뚜껑 열리는 순간 테마 스파클 폭발!
-      setTimeout(() => {
-        if (state.openSeq === mySeq && state.phase === 'opening') {
-          launchThemeSparkles(meta.id, 56);
-        }
-      }, 560);
-
-      // 상자 개봉 직후 질문 카드 스포트라이트 공개!
-      state.openingTimer = setTimeout(() => {
-        state.openingTimer = null;
-        if (state.openSeq !== mySeq) return;
-        state.phase = 'revealed';
-        resetTimerForOpenedCard();
-        renderFull();
-        syncSessionToFirestore().catch(() => {});
-      }, 1160);
-    }
-
-    async function backToFiveBoxes() {
-      clearTransientTimers();
-      state.phase = 'boxes';
-      state.selectedBoxId = '';
-      state.currentQuestion = '';
-      state.currentOpenedBy = '';
-      state.timerEndAt = 0;
-      state.timerPausedRemMs = 0;
-      state.timerIsPaused = false;
-      applyBodyMood('');
-      sfx.pop();
-      renderFull();
-      await syncSessionToFirestore();
-    }
-
-    function startRandomPickerRoulette() {
-      if (state.players.length === 0) {
-        showToast('먼저 참가자를 1명 이상 추가해 주세요!', 'warn');
-        return;
-      }
-      clearTransientTimers();
-      state.phase = 'boxes';
-      state.selectedBoxId = '';
-      state.currentQuestion = '';
-      state.timerEndAt = 0;
-      applyBodyMood('');
-
-      // 아직 지목되지 않은 참가자 우선 추첨 (전원 한 바퀴 돌면 초기화)
-      let pool = state.players.filter((p) => !state.pickedHistoryPids.includes(p.id));
-      if (pool.length === 0) {
-        state.pickedHistoryPids = [];
-        pool = [...state.players];
-      }
-      const winner = pool[Math.floor(Math.random() * pool.length)];
-
-      if (state.players.length === 1) {
-        finalizeRandomPicker(winner);
-        return;
-      }
-
-      state.isRoulettingPicker = true;
-      let ticks = 0;
-      const totalTicks = 14;
-      renderFull();
-
-      state.rouletteTimer = setInterval(() => {
-        ticks += 1;
-        const pick = state.players[ticks % state.players.length];
-        state.rouletteHighlightId = pick.id;
-        sfx.tick();
-        const bannerEl = document.getElementById('picker-roulette-name');
-        if (bannerEl) bannerEl.textContent = pick.name;
-
-        if (ticks >= totalTicks) {
-          clearInterval(state.rouletteTimer);
-          state.rouletteTimer = null;
-          state.isRoulettingPicker = false;
-          state.rouletteHighlightId = '';
-          finalizeRandomPicker(winner);
-        }
-      }, 95);
-    }
-
-    async function finalizeRandomPicker(winner) {
-      if (!winner) return;
-      state.pickedHistoryPids.push(winner.id);
-      state.pickerPlayerId = winner.id;
-      state.pickerPlayerName = winner.name;
-      sfx.pickerDone();
-      renderFull();
-      await syncSessionToFirestore();
-      showToast(`🎲 [${winner.name}]님이 뽑기 주자로 선정되었습니다! 폰에서 박스를 골라주세요!`, 'success');
-    }
-
-    function setOptionalTimerMode(sec) {
+    function setTimerPreset(sec) {
+      stopTalkTimer();
       state.timerModeSec = Number(sec || 0);
-      if (state.phase === 'revealed') {
-        resetTimerForOpenedCard();
-      } else {
-        state.timerEndAt = 0;
-        state.timerPausedRemMs = 0;
-        state.timerIsPaused = false;
-      }
-      sfx.pop();
+      state.timerRemSec = state.timerModeSec;
+      if (state.timerModeSec > 0 && state.phase === 'card') startTalkTimer();
       renderFull();
       syncSessionToFirestore().catch(() => {});
-      showToast(state.timerModeSec > 0 ? `⏱️ 대화 타이머 ${state.timerModeSec / 60}분 설정!` : '⏱️ 대화 타이머 OFF (자유 대화)', 'info');
+    }
+
+    function startTalkTimer() {
+      if (state.timerModeSec <= 0) return;
+      stopTalkTimer();
+      if (state.timerRemSec <= 0) state.timerRemSec = state.timerModeSec;
+      state.timerRunning = true;
+      state.timerInterval = setInterval(() => {
+        state.timerRemSec = Math.max(0, state.timerRemSec - 1);
+        const el = document.getElementById('talk-timer-display');
+        if (el) el.textContent = formatMMSS(state.timerRemSec);
+        if (state.timerRemSec <= 0) {
+          stopTalkTimer();
+          sfx.timerDone();
+          showToast('⏱️ 설정한 대화 시간이 종료되었습니다! 다음 토크박스를 뽑아보세요.', 'info');
+          renderFull();
+        }
+      }, 1000);
     }
 
     function toggleTimerPause() {
-      if (state.timerModeSec <= 0 || state.phase !== 'revealed') return;
-      if (state.timerIsPaused) {
-        state.timerIsPaused = false;
-        state.timerEndAt = Date.now() + Math.max(1000, state.timerPausedRemMs);
-      } else {
-        state.timerIsPaused = true;
-        state.timerPausedRemMs = Math.max(0, state.timerEndAt - Date.now());
+      if (state.timerModeSec <= 0) return;
+      if (state.timerRunning) stopTalkTimer();
+      else startTalkTimer();
+      sfx.pop();
+      renderFull();
+    }
+
+    // ==================== Core Talkbox Opening & Roulette ====================
+    function clearTransientTimers() {
+      if (state.openingTimer) { clearTimeout(state.openingTimer); state.openingTimer = null; }
+      if (state.rouletteTimer) { clearInterval(state.rouletteTimer); state.rouletteTimer = null; }
+      stopTalkTimer();
+    }
+
+    function openTalkBox(boxId, pickedByName = '') {
+      const box = getBoxById(boxId);
+      if (!box) return;
+      clearTransientTimers();
+
+      let unusedIdxs = [];
+      box.questions.forEach((_, idx) => { if (!state.usedKeys.has(`${box.id}_${idx}`)) unusedIdxs.push(idx); });
+      if (unusedIdxs.length === 0) {
+        box.questions.forEach((_, idx) => state.usedKeys.delete(`${box.id}_${idx}`));
+        unusedIdxs = box.questions.map((_, i) => i);
+        showToast(`🔄 [${box.shortTitle}]의 모든 주제를 다 봐서 질문을 새로 리필했습니다!`, 'info');
       }
+      const chosenIdx = unusedIdxs[Math.floor(Math.random() * unusedIdxs.length)];
+      const questionText = box.questions[chosenIdx];
+      state.usedKeys.add(`${box.id}_${chosenIdx}`);
+
+      state.activeBoxId = box.id;
+      state.phase = 'opening';
+      applyBodyMood(box.id);
+      sfx.shake();
+      renderFull();
+      syncSessionToFirestore().catch(() => {});
+
+      state.openingTimer = setTimeout(() => {
+        state.openingTimer = null;
+        const entry = {
+          boxId: box.id,
+          boxTitle: box.title,
+          boxEmoji: box.emoji,
+          idx: chosenIdx,
+          text: questionText,
+          pickedBy: pickedByName || (state.selectedPickerId ? getPlayerName(state.selectedPickerId) : '방장'),
+          at: Date.now(),
+        };
+        state.currentQuestion = entry;
+        state.history.unshift(entry);
+        state.phase = 'card';
+        state.selectedPickerId = '';
+        sfx.openPop();
+        launchBoxSparkles(box.sparkCols);
+        if (state.timerModeSec > 0) {
+          state.timerRemSec = state.timerModeSec;
+          startTalkTimer();
+        }
+        renderFull();
+        syncSessionToFirestore().catch(() => {});
+      }, 880);
+    }
+
+    function returnToBoxGrid() {
+      clearTransientTimers();
+      state.phase = 'grid';
+      state.activeBoxId = '';
+      state.currentQuestion = null;
+      applyBodyMood('');
       sfx.pop();
       renderFull();
       syncSessionToFirestore().catch(() => {});
     }
 
-    function startTimerTickLoop() {
-      if (state.timerTickInterval) clearInterval(state.timerTickInterval);
-      state.timerTickInterval = setInterval(() => {
-        if (state.mode === 'host' && state.phase === 'revealed' && state.timerModeSec > 0 && !state.timerIsPaused) {
-          const rem = Math.max(0, state.timerEndAt - Date.now());
-          const el = document.getElementById('host-talk-timer-txt');
-          if (el) {
-            el.textContent = rem <= 0 ? '⏰ 시간 종료!' : `⏱️ ${formatTimerMs(rem)}`;
-            el.className = `px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-black tabular-nums ${rem <= 0 ? 'bg-gold/25 border-gold text-gold animate-pulse' : (rem <= 30000 ? 'bg-sideA/25 border-sideA text-pink-200' : 'bg-slate-900/90 border-white/15 text-sideB')}`;
-          }
-          if (rem <= 0 && !state.timerExpiredBeeped) {
-            state.timerExpiredBeeped = true;
-            sfx.timerBell();
-            showToast('🔔 설정한 대화 시간이 종료되었습니다! 더 이야기하거나 다음 주제를 뽑아보세요.', 'warn');
-          }
+    function pickRandomTurnPlayer() {
+      if (!state.players.length) { showToast('참가자가 없습니다!', 'warn'); return; }
+      if (state.rouletteTimer) clearInterval(state.rouletteTimer);
+      if (state.phase !== 'grid') returnToBoxGrid();
+
+      let steps = 14;
+      let curIdx = 0;
+      state.rouletteTimer = setInterval(() => {
+        curIdx = Math.floor(Math.random() * state.players.length);
+        state.rouletteLabel = state.players[curIdx].name;
+        sfx.tick();
+        const rEl = document.getElementById('roulette-banner-txt');
+        if (rEl) rEl.textContent = `🎲 주자 추첨 중... ${state.rouletteLabel}`;
+        steps -= 1;
+        if (steps <= 0) {
+          clearInterval(state.rouletteTimer);
+          state.rouletteTimer = null;
+          const winner = state.players[curIdx];
+          state.selectedPickerId = winner.id;
+          state.rouletteLabel = '';
+          sfx.openPop();
+          showToast(`🎯 [${winner.name}]님 당첨! 스마트폰에서 5개 박스 중 하나를 골라주세요!`, 'success');
+          renderFull();
+          syncSessionToFirestore().catch(() => {});
         }
-      }, 300);
+      }, 85);
     }
 
-    // =========================================================================
-    // 7. Firebase Firestore Real-Time Sync (Host PC + Host Phone + Participant Phones)
-    // =========================================================================
+    // ==================== Firestore 실시간 동기화 & 방장 폰 리모컨 ====================
     async function broadcastHubBuzzerSignal(active) {
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
       try {
@@ -1063,9 +720,7 @@
             at: Date.now(),
           },
         }, { merge: true });
-      } catch (err) {
-        console.warn('허브 폰 호출 신호 오류:', err);
-      }
+      } catch (_) {}
     }
 
     async function syncSessionToFirestore() {
@@ -1074,16 +729,12 @@
         sessionCode: state.sessionCode,
         hubRoomCode: state.roomCode || '',
         phase: state.phase,
-        selectedBoxId: state.selectedBoxId,
+        activeBoxId: state.activeBoxId,
         currentQuestion: state.currentQuestion,
-        currentOpenedBy: state.currentOpenedBy,
-        openSeq: state.openSeq,
-        pickerPlayerId: state.pickerPlayerId,
-        pickerPlayerName: state.pickerPlayerName,
-        boxCounts: getBoxRemainingCountsMap(),
+        selectedPickerId: state.selectedPickerId,
+        selectedPickerName: state.selectedPickerId ? getPlayerName(state.selectedPickerId) : '',
         timerModeSec: state.timerModeSec,
-        timerEndAt: state.timerEndAt,
-        timerIsPaused: state.timerIsPaused,
+        boxRemaining: Object.fromEntries(TALK_BOXES.map((b) => [b.id, getRemainingCountForBox(b)])),
         players: state.players.map((p) => ({ id: p.id, name: p.name, color: p.color })),
         updatedAt: Date.now(),
       };
@@ -1097,38 +748,25 @@
           talkboxState: payload,
           updatedAt: Date.now(),
         }, { merge: true });
-      } catch (err) {
-        console.warn('토크박스 동기화 오류:', err);
-      }
+      } catch (_) {}
     }
 
-    function handleIncomingRemoteCmd(cmdObj) {
-      if (!cmdObj || !cmdObj.cmd) return;
-      const seq = Number(cmdObj.seq || 0);
-      if (seq <= state.lastHandledRemoteSeq) return;
-      state.lastHandledRemoteSeq = seq;
+    function handleIncomingRemoteCommand(cmd) {
+      if (!cmd || !cmd.seq || Number(cmd.seq) <= state.lastHandledRemoteSeq) return;
+      state.lastHandledRemoteSeq = Number(cmd.seq);
 
-      const isHost = !!cmdObj.isHostRemote;
-      const cmd = cmdObj.cmd;
-
-      if (cmd === 'openBox' && cmdObj.boxId) {
-        // 방장 폰은 언제든 직접 클릭해 열 수 있음! 참가자 폰은 현재 뽑기 주자일 때만 허용!
-        if (!isHost) {
-          if (state.phase !== 'boxes') return;
-          if (!state.pickerPlayerId || state.pickerPlayerId !== cmdObj.actorId) return;
+      if (cmd.action === 'openBox' && cmd.boxId) {
+        if (cmd.isHostRemote || (state.selectedPickerId && cmd.playerId === state.selectedPickerId)) {
+          openTalkBox(cmd.boxId, cmd.isHostRemote ? '방장(폰)' : (cmd.playerName || ''));
         }
-        const who = isHost
-          ? '👑 방장 폰 선택'
-          : `${cmdObj.actorName || '참가자'}님 선택`;
-        openTalkbox(cmdObj.boxId, who);
-      } else if (isHost && cmd === 'redrawSame') {
-        if (state.selectedBoxId) openTalkbox(state.selectedBoxId, '👑 방장 폰 다시 뽑기');
-      } else if (isHost && cmd === 'backToBoxes') {
-        backToFiveBoxes();
-      } else if (isHost && cmd === 'randomPicker') {
-        startRandomPickerRoulette();
-      } else if (isHost && cmd === 'setTimer') {
-        setOptionalTimerMode(Number(cmdObj.sec || 0));
+      } else if (cmd.isHostRemote && cmd.action === 'reroll') {
+        if (state.activeBoxId) openTalkBox(state.activeBoxId, '방장(폰)');
+      } else if (cmd.isHostRemote && cmd.action === 'toGrid') {
+        returnToBoxGrid();
+      } else if (cmd.isHostRemote && cmd.action === 'randomPicker') {
+        pickRandomTurnPlayer();
+      } else if (cmd.isHostRemote && cmd.action === 'setTimer') {
+        setTimerPreset(Number(cmd.sec || 0));
       }
     }
 
@@ -1136,60 +774,51 @@
       if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
       if (state.unsubSession) { state.unsubSession(); state.unsubSession = null; }
       try {
-        state.unsubSession = onSnapshot(
-          doc(db, 'custom_buzzers', state.sessionCode),
-          (snap) => {
-            if (!snap.exists()) return;
-            const d = snap.data();
+        state.unsubSession = onSnapshot(doc(db, 'custom_buzzers', state.sessionCode), (snap) => {
+          if (!snap.exists()) return;
+          const d = snap.data();
 
-            // 1) 새 폰 참가자 자동 등록
-            if (d.talkboxJoinRequests && typeof d.talkboxJoinRequests === 'object') {
-              let joinedAny = false;
-              Object.values(d.talkboxJoinRequests).forEach((req) => {
-                if (!req || !req.id || !req.name) return;
-                if (!state.players.some((p) => p.id === req.id || normName(p.name) === normName(req.name))) {
-                  state.players.push({
-                    id: req.id,
-                    name: String(req.name).trim().slice(0, 12),
-                    color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-                  });
-                  joinedAny = true;
-                  showToast(`👋 ${req.name}님이 토크박스에 입장했습니다!`, 'info');
-                }
-              });
-              if (joinedAny) {
-                renderFull();
-                syncSessionToFirestore().catch(() => {});
-              }
-            }
+          if (d.tbRemoteCmd && Number(d.tbRemoteCmd.seq || 0) > state.lastHandledRemoteSeq) {
+            handleIncomingRemoteCommand(d.tbRemoteCmd);
+          }
 
-            // 2) 방장 폰 리모컨 & 지목된 참가자 폰 명령 수신
-            if (d.talkboxRemoteCmd && Number(d.talkboxRemoteCmd.seq || 0) > state.lastHandledRemoteSeq) {
-              handleIncomingRemoteCmd(d.talkboxRemoteCmd);
+          if (d.connectedPhones && typeof d.connectedPhones === 'object') {
+            state.connectedPhones = d.connectedPhones;
+            const badge = document.getElementById('host-phone-count-badge');
+            if (badge) {
+              const cnt = getActiveConnectedPhonesCount();
+              badge.textContent = `📱 폰 연결: ${cnt}명`;
+              badge.className = `px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${cnt > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}`;
             }
-
-            // 3) 접속 중인 폰 수 배지 갱신
-            if (d.connectedPhones && typeof d.connectedPhones === 'object') {
-              state.connectedPhones = d.connectedPhones;
-              const badge = document.getElementById('host-phone-count-badge');
-              if (badge) {
-                const cnt = getActiveConnectedPhonesCount();
-                badge.textContent = `📱 폰 연결: ${cnt}명`;
-                badge.className = `px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${cnt > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}`;
-              }
-            }
-          },
-          (err) => console.warn('토크박스 호스트 리스너 오류:', err)
-        );
+          }
+        });
       } catch (_) {}
     }
 
-    // 스마트폰 신원 복구
+    async function sendPhoneRemoteCommand(action, extra = {}) {
+      if (connectionMode !== 'live' || !db || !state.sessionCode) return;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+          tbRemoteCmd: {
+            seq: Date.now(),
+            action,
+            isHostRemote: !!state.phoneIsHostRemote,
+            playerId: state.phoneMyId || state.phonePid || '',
+            playerName: state.phoneMyName || '',
+            ...extra,
+          },
+        }, { merge: true });
+        sfx.pop();
+        if (navigator.vibrate) navigator.vibrate(30);
+      } catch (_) {
+        showToast('전송에 실패했습니다. 다시 눌러주세요!', 'error');
+      }
+    }
+
     async function hydratePhoneIdentity(qRoom, qPid, qName) {
       const targetRoom = String(qRoom || state.sessionCode || '').trim().toUpperCase();
       let pid = String(qPid || '').trim();
       let pname = String(qName || '').trim();
-
       try {
         const hubRaw = safeLSGet(LS_PLAYER_SESSION, '');
         if (hubRaw) {
@@ -1200,7 +829,6 @@
           }
         }
       } catch (_) {}
-
       try {
         const localRaw = safeLSGet(LS_PHONE_ID, '');
         if (localRaw) {
@@ -1211,28 +839,18 @@
           }
         }
       } catch (_) {}
-
       if (pid && !pname && connectionMode === 'live' && db && targetRoom) {
         try {
           const snap = await getDoc(doc(db, 'rooms', targetRoom, 'players', pid));
           if (snap.exists() && snap.data()?.name) pname = String(snap.data().name).trim();
         } catch (_) {}
       }
-
       state.phonePid = pid;
       state.phoneMyName = pname;
       if (pid && pname) {
         state.phoneMyId = pid;
-        savePhoneIdentityLocal();
+        safeLSSet(LS_PHONE_ID, JSON.stringify({ roomCode: state.sessionCode, playerId: pid, playerName: pname }));
       }
-    }
-
-    function savePhoneIdentityLocal() {
-      safeLSSet(LS_PHONE_ID, JSON.stringify({
-        roomCode: state.sessionCode,
-        playerId: state.phoneMyId || state.phonePid,
-        playerName: state.phoneMyName,
-      }));
     }
 
     async function reportPhonePresence() {
@@ -1240,139 +858,68 @@
       const key = state.phoneIsHostRemote ? 'host_remote' : (state.phoneMyId || state.phonePid || `guest_${Date.now()}`);
       try {
         await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
-          connectedPhones: { [key]: { id: key, name: state.phoneIsHostRemote ? '👑 방장 리모컨' : (state.phoneMyName || '참가자'), at: Date.now() } },
+          connectedPhones: { [key]: { id: key, name: state.phoneIsHostRemote ? '👑방장리모컨' : (state.phoneMyName || '참가자'), at: Date.now() } },
         }, { merge: true });
       } catch (_) {}
-    }
-
-    async function sendPhoneRemoteCmd(cmd, extra = {}) {
-      if (connectionMode !== 'live' || !db || !state.sessionCode) return;
-      getAudioCtx();
-      try {
-        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
-          talkboxRemoteCmd: {
-            seq: Date.now(),
-            cmd,
-            actorId: state.phoneMyId || state.phonePid || '',
-            actorName: state.phoneMyName || '참가자',
-            isHostRemote: !!state.phoneIsHostRemote,
-            at: Date.now(),
-            ...extra,
-          },
-        }, { merge: true });
-        sfx.pop();
-        if (navigator.vibrate) navigator.vibrate(25);
-      } catch (err) {
-        console.warn('토크박스 폰 명령 전송 오류:', err);
-        showToast('네트워크 지연으로 전송에 실패했습니다. 다시 눌러주세요!', 'error');
-      }
     }
 
     function attachPhoneSessionListener() {
       if (connectionMode !== 'live' || !db || !state.sessionCode) return;
       if (state.unsubSession) { state.unsubSession(); state.unsubSession = null; }
       reportPhonePresence();
-
       if (state.phoneHeartbeatTimer) clearInterval(state.phoneHeartbeatTimer);
       state.phoneHeartbeatTimer = setInterval(() => reportPhonePresence(), 30000);
 
-      state.unsubSession = onSnapshot(
-        doc(db, 'custom_buzzers', state.sessionCode),
-        (snap) => {
-          if (!snap.exists()) { renderFull(); return; }
-          const docData = snap.data();
+      state.unsubSession = onSnapshot(doc(db, 'custom_buzzers', state.sessionCode), (snap) => {
+        if (!snap.exists()) { renderFull(); return; }
+        const docData = snap.data();
 
-          // 방장이 허브로 돌아가면 폰 자동 복귀
-          if (docData.exitTo === 'hub' && state.phoneSawOwnSession && window.location.protocol !== 'blob:') {
-            const hubCode = docData.hubRoomCode || state.roomCode || state.sessionCode;
-            const pidEnc = encodeURIComponent(state.phoneMyId || state.phonePid || '');
-            if (!state.phoneIsHostRemote) {
-              window.location.href = `index.html?room=${encodeURIComponent(hubCode)}&role=player&pid=${pidEnc}`;
-              return;
-            }
-          }
-          if (docData.targetPage === 'talkbox.html' || docData.activeGame === 'talkbox') {
-            state.phoneSawOwnSession = true;
-          }
+        if (docData.exitTo === 'hub' && state.phoneSawOwnSession && !state.phoneIsHostRemote && window.location.protocol !== 'blob:') {
+          const hubCode = docData.hubRoomCode || state.roomCode || state.sessionCode;
+          const pidEnc = encodeURIComponent(state.phoneMyId || state.phonePid || '');
+          window.location.href = `index.html?room=${encodeURIComponent(hubCode)}&role=player&pid=${pidEnc}`;
+          return;
+        }
+        if (docData.targetPage === 'talkbox.html' || docData.activeGame === 'talkbox') {
+          state.phoneSawOwnSession = true;
+        }
 
-          const data = docData.talkboxState || null;
-          if (!data) { renderFull(); return; }
-          const prevOpenSeq = state.phoneData?.openSeq;
-          const prevPicker = state.phoneData?.pickerPlayerId;
-          state.phoneData = data;
-          if (data.hubRoomCode && !state.roomCode) state.roomCode = data.hubRoomCode;
+        const data = docData.talkboxState || null;
+        if (!data) { renderFull(); return; }
+        state.phoneData = data;
+        if (data.hubRoomCode && !state.roomCode) state.roomCode = data.hubRoomCode;
 
-          // 이름 매칭 & 허브 참가자 자동 합류
-          const allP = Array.isArray(data.players) ? data.players : [];
-          if (!state.phoneIsHostRemote && allP.length > 0) {
-            let matched = null;
-            if (state.phonePid) matched = allP.find((p) => p.id === state.phonePid);
-            if (!matched && state.phoneMyId) matched = allP.find((p) => p.id === state.phoneMyId);
-            if (!matched && state.phoneMyName) matched = allP.find((p) => normName(p.name) === normName(state.phoneMyName));
-            if (matched) {
-              state.phoneMyId = matched.id;
-              state.phoneMyName = matched.name;
-              savePhoneIdentityLocal();
-            } else if (state.phonePid && state.phoneMyName && !state.phoneHandledJoin) {
-              state.phoneHandledJoin = true;
-              state.phoneMyId = state.phonePid;
-              setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
-                talkboxJoinRequests: {
-                  [state.phonePid]: { id: state.phonePid, name: state.phoneMyName, at: Date.now() },
-                },
-              }, { merge: true }).catch(() => {});
-            }
-          }
+        const allP = Array.isArray(data.players) ? data.players : [];
+        if (allP.length > 0 && !state.phoneIsHostRemote) {
+          let matched = null;
+          if (state.phonePid) matched = allP.find((p) => p.id === state.phonePid);
+          if (!matched && state.phoneMyId) matched = allP.find((p) => p.id === state.phoneMyId);
+          if (!matched && state.phoneMyName) matched = allP.find((p) => normName(p.name) === normName(state.phoneMyName));
+          if (matched) { state.phoneMyId = matched.id; state.phoneMyName = matched.name; }
+        }
 
-          // 내가 뽑기 주자로 선정된 순간 진동 알림!
-          if (!state.phoneIsHostRemote && data.pickerPlayerId && data.pickerPlayerId === state.phoneMyId && prevPicker !== state.phoneMyId) {
-            sfx.pickerDone();
-            if (navigator.vibrate) navigator.vibrate([80, 40, 100]);
-          }
-
-          // 새 주제가 열렸을 때 무드 배경 동기화
-          if (data.phase === 'revealed' && data.selectedBoxId) {
-            applyBodyMood(data.selectedBoxId);
-            if (prevOpenSeq && prevOpenSeq !== data.openSeq) {
-              sfx.pop();
-            }
-          } else {
-            applyBodyMood('');
-          }
-
-          const uiSig = [
-            state.phoneIsHostRemote ? 1 : 0,
-            state.phoneMyId,
-            state.phoneMyName,
-            data.phase,
-            data.selectedBoxId || '',
-            data.openSeq || 0,
-            data.pickerPlayerId || '',
-            data.timerModeSec || 0,
-            JSON.stringify(data.boxCounts || {}),
-            allP.map((p) => p.id).join(','),
-          ].join('|');
-
-          if (uiSig === state.phoneUiSig) return;
-          state.phoneUiSig = uiSig;
-          renderFull();
-        },
-        (err) => console.warn('토크박스 폰 리스너 오류:', err)
-      );
+        const uiSig = [
+          state.phoneIsHostRemote ? 1 : 0, state.phoneMyId, state.phoneMyName,
+          data.phase, data.activeBoxId, data.selectedPickerId, data.timerModeSec,
+          data.currentQuestion?.text || '', JSON.stringify(data.boxRemaining || {}),
+          allP.map((p) => p.id).join(','),
+        ].join('|');
+        if (uiSig === state.phoneUiSig) return;
+        state.phoneUiSig = uiSig;
+        renderFull();
+      });
     }
 
-    // =========================================================================
-    // 8. Host UI Renderers (Header, 5-Box Stage, Opening Animation, Spotlight Card)
-    // =========================================================================
+    // ==================== Host UI Renderers ====================
     function renderHeader() {
       const phoneCnt = getActiveConnectedPhonesCount();
       return `
-        <header class="shrink-0 z-30 bg-bgDark/85 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2.5">
+        <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2.5">
           <div class="w-full max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <div class="text-base sm:text-lg font-black text-white flex items-center gap-1.5">
                 <span>💬</span>
-                <span>파티 <span class="text-emerald">토크박스</span></span>
+                <span>우리 모임 <span class="text-emerald">토크박스</span></span>
               </div>
               <span class="px-2.5 py-0.5 rounded-lg bg-emerald/20 border border-emerald/50 text-emerald font-black text-[11px]">CODE ${escapeHtml(state.sessionCode)}</span>
               <span id="host-phone-count-badge" class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${phoneCnt > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
@@ -1384,406 +931,265 @@
               <!-- 선택형 대화 타이머 (기본 OFF) -->
               <div class="inline-flex items-center gap-1 bg-slate-900/90 px-2 py-1 rounded-xl border border-white/10 text-[11px]">
                 <span class="font-bold text-slate-400">⏱️</span>
-                ${[
-                  { sec: 0, label: 'OFF' },
-                  { sec: 180, label: '3분' },
-                  { sec: 300, label: '5분' },
-                ].map((opt) => `
-                  <button onclick="window.__talkbox.setTimer(${opt.sec})"
-                    class="px-2 py-0.5 rounded-lg font-black transition ${state.timerModeSec === opt.sec ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300 hover:text-white'}">
-                    ${opt.label}
-                  </button>
+                ${[{ s: 0, l: 'OFF' }, { s: 180, l: '3분' }, { s: 300, l: '5분' }].map((t) => `
+                  <button onclick="window.__tb.setTimer(${t.s})" class="px-2 py-0.5 rounded-lg font-black ${state.timerModeSec === t.s ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">${t.l}</button>
                 `).join('')}
               </div>
-
-              <button onclick="window.__talkbox.openQr('hostremote')" class="px-3 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/35 border border-gold/60 text-xs font-black text-gold transition">👑 방장 폰 리모컨</button>
-              <button onclick="window.__talkbox.openQr('player')" class="px-3 py-1.5 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-xs font-black text-cyan-100 transition">📱 참여 QR</button>
-              <button onclick="window.__talkbox.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
-              <button onclick="window.__talkbox.openHistory()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-black text-slate-200 transition">📜 기록 (${state.topicHistory.length})</button>
-              <button onclick="window.__talkbox.openParticipants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/35 border border-emerald/50 text-xs font-black text-emerald transition">👥 참가자 (${state.players.length}명)</button>
-              <button onclick="window.__talkbox.toggleSound()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-black ${state.soundEnabled ? 'text-gold' : 'text-slate-500'} transition">${state.soundEnabled ? '🔊' : '🔇'}</button>
-              <button onclick="window.__talkbox.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
-              <button onclick="window.__talkbox.goHub()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🏠 허브로</button>
+              <button onclick="window.__tb.openQr('hostremote')" class="px-3 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/35 border border-gold text-xs font-black text-gold transition">👑 방장 폰 리모컨</button>
+              <button onclick="window.__tb.openQr('player')" class="px-3 py-1.5 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-xs font-black text-cyan-100 transition">📱 참여 QR</button>
+              <button onclick="window.__tb.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
+              <button onclick="window.__tb.openHistory()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-slate-200 transition">📜 나온 주제 (${state.history.length})</button>
+              <button onclick="window.__tb.openParticipants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/35 border border-emerald/50 text-xs font-black text-emerald transition">👥 참가자 (${state.players.length})</button>
+              <button onclick="window.__tb.toggleSound()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-xs font-black ${state.soundEnabled ? 'text-gold' : 'text-slate-500'}">${state.soundEnabled ? '🔊' : '🔇'}</button>
+              <button onclick="window.__tb.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
+              <button onclick="window.__tb.goHub()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🏠 허브로</button>
             </div>
           </div>
         </header>
       `;
     }
 
-    // 대기 화면: 5개 토크박스 무대 (상단 3개 + 하단 2개 중앙 대칭 배치!)
-    function renderHostBoxesView() {
-      const counts = getBoxRemainingCountsMap();
+    function renderHostGridView() {
+      const pickerName = state.selectedPickerId ? getPlayerName(state.selectedPickerId) : '';
       return `
-        <div class="flex-1 w-full max-w-[1520px] mx-auto p-4 sm:p-6 flex flex-col justify-between gap-5">
-          <!-- 상단 타이틀 & 뽑기 주자 랜덤 지목 바 -->
-          <div class="neon-card rounded-3xl px-5 py-4 border border-white/15 flex flex-col lg:flex-row items-center justify-between gap-4">
-            <div class="text-center lg:text-left space-y-1">
-              <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-                <span class="px-3 py-0.5 rounded-full bg-emerald/20 border border-emerald/60 text-emerald text-xs font-black">5 THEMES · 110 TOPICS</span>
-                ${state.isRoulettingPicker ? `
-                  <span class="px-3.5 py-0.5 rounded-full bg-gold text-bgDark text-xs font-black animate-pulse">🎲 뽑기 주자 추첨 중: <span id="picker-roulette-name">...</span></span>
-                ` : (state.pickerPlayerName ? `
-                  <span class="animate-pop px-3.5 py-0.5 rounded-full bg-gold text-bgDark text-xs font-black">🎯 현재 뽑기 주자: ${escapeHtml(state.pickerPlayerName)}님 (폰에서 박스를 선택하세요!)</span>
-                ` : `
-                  <span class="text-xs font-bold text-slate-400">PC나 방장 폰에서 바로 클릭하거나, 뽑기 주자를 지목해 열어보세요!</span>
-                `)}
-              </div>
-              <h1 class="text-2xl sm:text-4xl font-black text-white break-keep">
-                어떤 <span class="text-gold">토크박스</span>를 열어볼까요?
-              </h1>
+        <div class="flex-1 w-full max-w-[1620px] mx-auto p-4 sm:p-6 flex flex-col justify-between gap-5">
+          <div class="text-center space-y-2">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <span class="px-3.5 py-1 rounded-full bg-emerald/20 border border-emerald text-emerald text-xs font-black">💬 5가지 테마 · 총 100개 엄선 질문</span>
+              ${pickerName ? `
+                <span class="animate-pop px-4 py-1 rounded-full bg-gold text-bgDark text-xs sm:text-sm font-black shadow-lg">
+                  🎯 이번 뽑기 주자: ${escapeHtml(pickerName)}님! (스마트폰 또는 PC에서 박스를 골라주세요)
+                </span>
+              ` : `
+                <span id="roulette-banner-txt" class="px-3.5 py-1 rounded-full bg-white/10 text-slate-200 text-xs font-bold">
+                  ${state.rouletteLabel ? `🎲 주자 추첨 중... ${escapeHtml(state.rouletteLabel)}` : '방장 PC · 방장 폰 리모컨 · 주자 폰 모두 클릭 가능!'}
+                </span>
+              `}
             </div>
+            <h1 class="text-3xl sm:text-5xl font-black text-white break-keep">
+              오늘 어떤 <span class="text-gold">토크박스</span>를 열어볼까요?
+            </h1>
+          </div>
 
-            <div class="flex flex-wrap items-center justify-center gap-2 shrink-0">
-              <button onclick="window.__talkbox.pickRandomPlayer()" class="touch-btn px-5 py-3 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald hover:brightness-110 text-bgDark font-black text-sm shadow-xl glow-gold transition">
-                🎲 뽑기 주자 랜덤 지목
-              </button>
-              ${state.pickerPlayerId ? `
-                <button onclick="window.__talkbox.clearPicker()" class="px-3.5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-300 font-bold text-xs transition">
-                  지목 해제
+          <!-- 5개 빛나는 테마 토크박스 (위 3개 + 아래 2개 균형 중앙 배치) -->
+          <div class="flex-1 flex flex-col items-center justify-center gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-6xl">
+              ${TALK_BOXES.slice(0, 3).map((b, i) => renderSingleBoxCard(b, i)).join('')}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-4xl">
+              ${TALK_BOXES.slice(3, 5).map((b, i) => renderSingleBoxCard(b, i + 3)).join('')}
+            </div>
+          </div>
+
+          <!-- 하단 랜덤 뽑기 주자 지목 버튼 -->
+          <div class="flex flex-wrap items-center justify-center gap-3 pb-2">
+            <button onclick="window.__tb.randomPicker()" class="touch-btn px-8 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald text-bgDark font-black text-base sm:text-lg shadow-2xl glow-gold">
+              🎲 다음 뽑기 주자 랜덤 지목!
+            </button>
+            ${pickerName ? `
+              <button onclick="window.__tb.clearPicker()" class="px-5 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm">주자 해제</button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSingleBoxCard(box, idx) {
+      const rem = getRemainingCountForBox(box);
+      return `
+        <button onclick="window.__tb.openBox('${box.id}')"
+          class="touch-btn animate-float rounded-[30px] p-6 sm:p-7 border-2 text-left flex flex-col justify-between gap-4 min-h-[190px] sm:min-h-[210px] shadow-2xl"
+          style="animation-delay:${idx * 0.25}s; background:${box.grad}; border-color:${box.accent}; box-shadow: 0 18px 40px rgba(0,0,0,0.5), 0 0 24px ${box.accent}33;">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-5xl sm:text-6xl leading-none drop-shadow">${box.emoji}</span>
+            <span class="px-3 py-1 rounded-full bg-bgDark/80 border text-xs font-black tabular-nums" style="border-color:${box.accent}; color:${box.accent};">
+              BOX ${box.num} · ${rem}/${box.questions.length}
+            </span>
+          </div>
+          <div class="space-y-1">
+            <div class="text-xl sm:text-2xl font-black text-white break-keep">${escapeHtml(box.title)}</div>
+            <div class="text-xs sm:text-sm font-medium text-slate-200/90 break-keep">${escapeHtml(box.desc)}</div>
+          </div>
+        </button>
+      `;
+    }
+
+    function renderHostOpeningView() {
+      const box = getBoxById(state.activeBoxId);
+      return `
+        <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-6">
+          <div class="animate-box-shake w-56 h-56 sm:w-64 sm:h-64 rounded-[42px] border-4 flex flex-col items-center justify-center gap-2 shadow-2xl"
+               style="background:${box.grad}; border-color:${box.accent}; box-shadow:0 0 60px ${box.accent}88;">
+            <span class="text-7xl sm:text-8xl">${box.emoji}</span>
+            <span class="text-sm font-black text-white">BOX ${box.num}</span>
+          </div>
+          <div class="text-2xl sm:text-4xl font-black text-gold animate-pulse">
+            ${escapeHtml(box.title)} 상자가 열리는 중...!!
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHostCardSpotlightView() {
+      const q = state.currentQuestion;
+      const box = getBoxById(q?.boxId || state.activeBoxId);
+      return `
+        <div class="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 flex flex-col items-center justify-center gap-6">
+          <div key="${q?.at || 0}" class="animate-card-flip w-full neon-card rounded-[40px] p-8 sm:p-14 border-4 text-center space-y-6 shadow-2xl"
+               style="border-color:${box.accent}; box-shadow: 0 28px 70px rgba(0,0,0,0.68), 0 0 46px ${box.accent}44;">
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+              <span class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-black text-bgDark" style="background:${box.accent};">
+                ${box.emoji} ${escapeHtml(box.title)}
+              </span>
+              <span class="px-3.5 py-1.5 rounded-full bg-white/10 text-slate-200 text-xs font-bold">
+                뽑은 사람: <b class="text-gold">${escapeHtml(q?.pickedBy || '방장')}</b>
+              </span>
+              ${state.timerModeSec > 0 ? `
+                <button onclick="window.__tb.toggleTimer()" class="px-4 py-1.5 rounded-full bg-slate-900 border border-gold/60 text-gold text-xs sm:text-sm font-black tabular-nums">
+                  ⏱️ <span id="talk-timer-display">${formatMMSS(state.timerRemSec)}</span> ${state.timerRunning ? '⏸' : '▶️'}
                 </button>
               ` : ''}
             </div>
-          </div>
 
-          <!-- 5개 빛나는 테마 토크박스 (3 + 2 중앙 대칭 레이아웃) -->
-          <div class="flex-1 flex flex-wrap items-center justify-center content-center gap-4 sm:gap-5 py-1">
-            ${TALK_BOXES.map((box) => {
-              const info = counts[box.id] || { remaining: box.questions.length, total: box.questions.length };
-              return `
-                <button onclick="window.__talkbox.hostOpenBox('${box.id}')"
-                  class="talk-box-card touch-btn w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.33%-18px)] max-w-[440px] rounded-[30px] p-5 sm:p-6 bg-gradient-to-br ${box.gradBg} border-2 ${box.borderCls} ${box.glowCls} flex flex-col items-center text-center gap-3 relative overflow-hidden">
-                  <div class="w-full flex items-center justify-between">
-                    <span class="px-3 py-0.5 rounded-full border text-[11px] font-black ${box.badgeCls}">${box.num}</span>
-                    <span class="px-2.5 py-0.5 rounded-full bg-bgDark/75 border border-white/15 text-[11px] font-black text-slate-200 tabular-nums">
-                      남은 주제 ${info.remaining} / ${info.total}
-                    </span>
-                  </div>
-
-                  <div class="py-1 animate-float">
-                    ${renderTalkboxSvg(box, false, 'w-24 h-24 sm:w-28 sm:h-28')}
-                  </div>
-
-                  <div class="space-y-1">
-                    <div class="text-xl sm:text-2xl font-black text-white break-keep">${box.emoji} ${escapeHtml(box.title)}</div>
-                    <div class="text-xs sm:text-sm font-bold text-slate-300 break-keep">${escapeHtml(box.subtitle)}</div>
-                  </div>
-
-                  <div class="w-full pt-1">
-                    <div class="w-full py-2.5 rounded-2xl bg-gradient-to-r ${box.btnGrad} font-black text-xs sm:text-sm shadow-lg">
-                      클릭해서 상자 열기 →
-                    </div>
-                  </div>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    // 개봉 애니메이션 화면: 상자가 흔들리며 뚜껑이 펑! 열리는 극적 연출
-    function renderHostOpeningView() {
-      const meta = getBoxMeta(state.selectedBoxId);
-      return `
-        <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-6">
-          <div class="px-4 py-1.5 rounded-full border text-sm font-black ${meta.badgeCls}">
-            ${meta.num} · ${meta.emoji} ${escapeHtml(meta.title)}
-          </div>
-          <div class="animate-box-shake py-6">
-            ${renderTalkboxSvg(meta, true, 'w-48 h-48 sm:w-60 sm:h-60')}
-          </div>
-          <div class="space-y-1">
-            <div class="text-2xl sm:text-4xl font-black text-white animate-pulse">두근두근... 상자를 여는 중!</div>
-            <div class="text-xs sm:text-sm font-bold text-slate-300">${escapeHtml(state.currentOpenedBy)}</div>
-          </div>
-        </div>
-      `;
-    }
-
-    // 질문 스포트라이트 공개 화면 (대화에 온전히 집중할 수 있는 대형 카드)
-    function renderHostRevealedView() {
-      const meta = getBoxMeta(state.selectedBoxId);
-      const counts = getBoxRemainingCountsMap();
-      const info = counts[meta.id] || { remaining: 0, total: meta.questions.length };
-      const timerRem = state.timerModeSec > 0
-        ? (state.timerIsPaused ? state.timerPausedRemMs : Math.max(0, state.timerEndAt - Date.now()))
-        : 0;
-
-      return `
-        <div class="flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-7 flex flex-col justify-between gap-5">
-          <!-- 상단 메타 정보 & 선택형 타이머 -->
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-4 py-1.5 rounded-full border text-xs sm:text-sm font-black ${meta.badgeCls}">
-                ${meta.num} · ${meta.emoji} ${escapeHtml(meta.title)}
-              </span>
-              <span class="px-3 py-1.5 rounded-full bg-slate-900/85 border border-white/15 text-xs font-bold text-slate-300">
-                ${escapeHtml(state.currentOpenedBy)} · 남은 주제 ${info.remaining}/${info.total}
-              </span>
-            </div>
-
-            ${state.timerModeSec > 0 ? `
-              <div class="flex items-center gap-2">
-                <span id="host-talk-timer-txt" class="px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-black tabular-nums ${timerRem <= 0 ? 'bg-gold/25 border-gold text-gold' : 'bg-slate-900/90 border-white/15 text-sideB'}">
-                  ${timerRem <= 0 ? '⏰ 시간 종료!' : `⏱️ ${formatTimerMs(timerRem)}`}
-                </span>
-                <button onclick="window.__talkbox.toggleTimerPause()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-black text-white">
-                  ${state.timerIsPaused ? '▶️ 재개' : '⏸ 일시정지'}
-                </button>
-              </div>
-            ` : ''}
-          </div>
-
-          <!-- 중앙 대형 스포트라이트 질문 카드 -->
-          <div class="flex-1 flex items-center justify-center py-2">
-            <div key="q_${state.openSeq}" class="animate-card-reveal neon-card rounded-[38px] w-full max-w-5xl p-8 sm:p-14 border-4 ${meta.borderCls} ${meta.glowCls} bg-gradient-to-br ${meta.gradBg} text-center flex flex-col items-center justify-center gap-6 relative overflow-hidden min-h-[340px] sm:min-h-[400px]">
-              <div class="text-5xl sm:text-6xl drop-shadow">${meta.emoji}</div>
-
-              <div class="text-xs sm:text-sm font-black tracking-widest uppercase opacity-80" style="color:${meta.accentHex};">
-                TODAY'S TALK TOPIC
-              </div>
-
-              <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black text-white leading-snug sm:leading-tight break-keep max-w-4xl drop-shadow">
-                "${escapeHtml(state.currentQuestion)}"
+            <div class="py-4 sm:py-8">
+              <h1 class="font-serifKr font-bold text-3xl sm:text-5xl lg:text-[3.4rem] text-white leading-snug break-keep">
+                "${escapeHtml(q?.text || '')}"
               </h1>
+            </div>
 
-              <div class="pt-2 text-xs sm:text-sm font-bold text-slate-300/90">
-                편하게 돌아가며 각자의 이야기를 들려주세요 ☕
-              </div>
+            <div class="text-xs sm:text-sm text-slate-400 font-medium">
+              편안하게 돌아가며 각자의 이야기를 나눠보세요 😊
             </div>
           </div>
 
-          <!-- 하단 심플 컨트롤 버튼 -->
-          <div class="flex flex-wrap items-center justify-center gap-3 pb-1">
-            <button onclick="window.__talkbox.redrawSame()" class="touch-btn px-6 py-4 rounded-2xl bg-gradient-to-r ${meta.btnGrad} hover:brightness-110 font-black text-sm sm:text-base shadow-xl transition">
-              🔄 같은 박스 다시 뽑기
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button onclick="window.__tb.rerollSameBox()" class="touch-btn px-7 py-4 rounded-2xl bg-gradient-to-r from-gold to-amber-400 text-bgDark font-black text-base shadow-xl">
+              🔄 같은 박스(${escapeHtml(box.shortTitle)}) 다시 뽑기
             </button>
-            <button onclick="window.__talkbox.backToBoxes()" class="touch-btn px-7 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-white/20 text-white font-black text-sm sm:text-base transition">
-              📦 5개 박스로 돌아가기
+            <button onclick="window.__tb.toGrid()" class="touch-btn px-7 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-base">
+              📦 5개 토크박스로 돌아가기
             </button>
-            <button onclick="window.__talkbox.pickRandomPlayer()" class="touch-btn px-6 py-4 rounded-2xl bg-gold/20 hover:bg-gold/35 border-2 border-gold text-gold font-black text-sm sm:text-base transition">
-              🎲 다음 뽑기 주자 랜덤 지목
+            <button onclick="window.__tb.randomPicker()" class="touch-btn px-6 py-4 rounded-2xl bg-emerald/20 hover:bg-emerald/35 border border-emerald text-emerald font-black text-base">
+              🎲 다음 뽑기 주자 지목
             </button>
           </div>
         </div>
       `;
     }
 
-    // =========================================================================
-    // 9. Phone View (참가자 스마트폰 + 👑 방장 리모컨 모드!)
-    // =========================================================================
+    // ==================== Smartphone UI Renderer (참가자 + 👑 방장 폰 리모컨) ====================
     function renderPhoneView() {
       const d = state.phoneData;
       if (!d) {
         return `
           <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
             <div class="w-12 h-12 rounded-full border-4 border-emerald/30 border-t-emerald animate-spin"></div>
-            <div class="text-base font-black text-emerald">토크박스 방(${escapeHtml(state.sessionCode)})에 연결 중...</div>
+            <div class="text-base font-black text-emerald">토크박스 방(${escapeHtml(state.sessionCode)}) 연결 중...</div>
           </div>
         `;
       }
 
       const players = Array.isArray(d.players) ? d.players : [];
       const me = players.find((p) => p.id === state.phoneMyId);
-      const isHostRemote = !!state.phoneIsHostRemote;
-      const counts = d.boxCounts || {};
-      const phase = d.phase || 'boxes';
-      const activeMeta = d.selectedBoxId ? getBoxMeta(d.selectedBoxId) : null;
+      const isHost = !!state.phoneIsHostRemote;
 
-      // 1) 👑 방장 스마트폰 리모컨 모드 (언제든 5개 박스를 직접 클릭해 열 수 있음!)
-      if (isHostRemote) {
-        return `
-          <div class="flex-1 flex flex-col p-4 max-w-md w-full mx-auto gap-3.5">
-            <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border-2 border-gold glow-gold flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-[10px] font-black text-gold truncate">👑 방장 전용 폰 리모컨 · CODE ${escapeHtml(state.sessionCode)}</div>
-                <div class="text-base font-black text-white truncate">5개 토크박스 직접 열기</div>
-              </div>
-              <button onclick="window.__talkbox.phoneToggleHostRemote()" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-[11px] font-black text-slate-200 shrink-0">
-                참가자 화면
-              </button>
-            </div>
-
-            ${phase === 'revealed' && activeMeta && d.currentQuestion ? `
-              <div class="neon-card rounded-3xl p-4 border-2 ${activeMeta.borderCls} bg-gradient-to-br ${activeMeta.gradBg} space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-black ${activeMeta.badgeCls}">${activeMeta.emoji} ${escapeHtml(activeMeta.title)}</span>
-                  <span class="text-[10px] font-bold text-slate-300">${escapeHtml(d.currentOpenedBy || '')}</span>
-                </div>
-                <div class="text-lg font-black text-white leading-snug break-keep">"${escapeHtml(d.currentQuestion)}"</div>
-                <div class="grid grid-cols-2 gap-2 pt-1">
-                  <button onclick="window.__talkbox.phoneCmd('redrawSame')" class="touch-btn py-2.5 rounded-xl bg-gradient-to-r ${activeMeta.btnGrad} font-black text-xs shadow">🔄 같은 박스 다시 뽑기</button>
-                  <button onclick="window.__talkbox.phoneCmd('backToBoxes')" class="touch-btn py-2.5 rounded-xl bg-slate-800 border border-white/20 text-white font-black text-xs">📦 5개 박스로</button>
-                </div>
-              </div>
-            ` : ''}
-
-            <!-- 방장 폰에서 5개 토크박스 바로 클릭해서 열기 -->
-            <div class="space-y-2">
-              <div class="flex items-center justify-between px-1">
-                <span class="text-xs font-black text-gold">📦 터치하면 빔프로젝터에서 바로 열립니다!</span>
-                ${d.pickerPlayerName ? `<span class="text-[11px] font-black text-emerald">지목: ${escapeHtml(d.pickerPlayerName)}</span>` : ''}
-              </div>
-              ${TALK_BOXES.map((box) => {
-                const c = counts[box.id] || { remaining: box.questions.length, total: box.questions.length };
-                return `
-                  <button onclick="window.__talkbox.phoneOpenBox('${box.id}')"
-                    class="touch-btn w-full rounded-2xl p-3.5 border-2 ${box.borderCls} bg-gradient-to-r ${box.gradBg} flex items-center justify-between gap-3 text-left shadow-lg">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <span class="text-3xl shrink-0">${box.emoji}</span>
-                      <div class="min-w-0">
-                        <div class="text-sm font-black text-white truncate">${escapeHtml(box.title)}</div>
-                        <div class="text-[11px] text-slate-300 truncate">${escapeHtml(box.subtitle)}</div>
-                      </div>
-                    </div>
-                    <span class="shrink-0 px-2.5 py-1 rounded-xl bg-bgDark/80 border border-white/15 text-[11px] font-black text-slate-200 tabular-nums">${c.remaining}/${c.total}</span>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-
-            <!-- 보조 리모컨 액션: 랜덤 주자 지목 & 타이머 -->
-            <div class="neon-card rounded-2xl p-3 border border-white/10 space-y-2.5">
-              <button onclick="window.__talkbox.phoneCmd('randomPicker')" class="touch-btn w-full py-3 rounded-xl bg-gradient-to-r from-gold to-emerald text-bgDark font-black text-sm shadow-lg">
-                🎲 뽑기 주자 랜덤 지목하기
-              </button>
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-bold text-slate-300">⏱️ 대화 타이머</span>
-                <div class="flex gap-1.5">
-                  ${[
-                    { sec: 0, label: 'OFF' },
-                    { sec: 180, label: '3분' },
-                    { sec: 300, label: '5분' },
-                  ].map((opt) => `
-                    <button onclick="window.__talkbox.phoneCmd('setTimer', { sec: ${opt.sec} })"
-                      class="px-3 py-1.5 rounded-lg font-black text-xs ${(d.timerModeSec || 0) === opt.sec ? 'bg-gold text-bgDark' : 'bg-slate-800 text-slate-300'}">
-                      ${opt.label}
-                    </button>
-                  `).join('')}
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
-      // 2) 이름 미선택 참가자 화면
-      if (!me) {
+      if (!isHost && !me) {
         return `
           <div class="flex-1 flex flex-col justify-center p-5 max-w-md w-full mx-auto gap-5">
             <div class="text-center space-y-1.5">
               <span class="inline-block px-3.5 py-1 rounded-full bg-emerald/20 border border-emerald text-emerald text-xs font-black">💬 토크박스 · CODE ${escapeHtml(state.sessionCode)}</span>
               <h1 class="text-2xl font-black text-white">본인 이름을 선택하세요!</h1>
-              <p class="text-xs text-slate-300">뽑기 주자로 선정되면 내 폰에서 5개 박스를 직접 열 수 있어요!</p>
             </div>
-
-            ${players.length > 0 ? `
-              <div class="grid grid-cols-2 gap-2.5">
-                ${players.map((p) => `
-                  <button onclick="window.__talkbox.phoneSelectSelf('${p.id}')" class="touch-btn p-4 rounded-2xl bg-slate-900/90 border-2 border-white/15 hover:border-emerald text-base font-black text-white">
-                    ${escapeHtml(p.name)}
-                  </button>
-                `).join('')}
-              </div>
-            ` : ''}
-
-            <div class="neon-card rounded-2xl p-4 border border-white/10 space-y-2.5">
-              <div class="text-xs font-bold text-slate-300">명단에 이름이 없다면 직접 입력하세요:</div>
-              <div class="flex gap-2">
-                <input id="phone-custom-join-name" maxlength="10" placeholder="내 이름 입력"
-                  class="flex-1 px-3.5 py-3 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-emerald" />
-                <button onclick="window.__talkbox.phoneJoinCustom()" class="touch-btn px-5 py-3 rounded-xl bg-emerald text-bgDark font-black text-sm shrink-0">입장</button>
-              </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${players.map((p) => `
+                <button onclick="window.__tb.phoneSelectSelf('${p.id}')" class="touch-btn p-4 rounded-2xl bg-slate-900/90 border-2 border-white/15 hover:border-emerald text-base font-black text-white">${escapeHtml(p.name)}</button>
+              `).join('')}
             </div>
-
-            <button onclick="window.__talkbox.phoneToggleHostRemote()" class="w-full py-3 rounded-2xl bg-gold/20 border border-gold text-gold font-black text-xs">
-              👑 방장이신가요? 방장 폰 리모컨 열기
+            <button onclick="window.__tb.phoneToggleHostRemote()" class="w-full py-3.5 rounded-2xl bg-gold/20 border border-gold text-gold font-black text-xs">
+              👑 방장이신가요? 방장 폰 리모컨으로 전환
             </button>
           </div>
         `;
       }
 
-      // 3) 참가자 일반 화면 (지목되면 5개 박스 선택 버튼 활성화 · 공개 시 주제 크게 표시)
-      const isMyPickTurn = phase === 'boxes' && d.pickerPlayerId === me.id;
+      const topBar = `
+        <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border ${isHost ? 'border-gold glow-gold' : 'border-white/15'} flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] font-black ${isHost ? 'text-gold' : 'text-emerald'} truncate">
+              ${isHost ? '👑 방장 폰 리모컨' : '💬 토크박스'} · CODE ${escapeHtml(state.sessionCode)}
+            </div>
+            <div class="text-base font-black text-white truncate">${isHost ? '방장 (5개 박스 직접 클릭 가능)' : escapeHtml(me?.name || '')}</div>
+          </div>
+          <button onclick="window.__tb.phoneToggleHostRemote()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black border ${isHost ? 'bg-gold text-bgDark border-gold' : 'bg-gold/15 border-gold/50 text-gold'}">
+            ${isHost ? '👤 참가자모드' : '👑 방장'}
+          </button>
+        </div>
+      `;
+
+      const isMyTurn = !isHost && d.selectedPickerId && d.selectedPickerId === state.phoneMyId;
+      const canClickBoxes = isHost || isMyTurn;
+      const curQ = d.currentQuestion || null;
 
       return `
-        <div class="flex-1 flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3.5">
-          <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[10px] font-black text-emerald truncate">💬 파티 토크박스 · CODE ${escapeHtml(state.sessionCode)}</div>
-              <div class="text-base font-black text-white truncate">${escapeHtml(me.name)}</div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="window.__talkbox.phoneToggleHostRemote()" class="px-2.5 py-1 rounded-xl bg-gold/20 border border-gold/60 text-[11px] font-black text-gold">👑 방장</button>
-              <button onclick="window.__talkbox.phoneChangeSelf()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">이름변경</button>
-            </div>
-          </div>
+        <div class="flex-1 flex flex-col p-4 max-w-md w-full mx-auto gap-3.5 pb-6">
+          ${topBar}
 
-          ${isMyPickTurn ? `
-            <div class="flex-1 flex flex-col gap-3">
-              <div class="animate-pop neon-card rounded-2xl p-3.5 border-2 border-gold glow-gold text-center space-y-1">
-                <div class="text-xs font-black text-gold">🎉 내가 뽑기 주자로 선정되었습니다!</div>
-                <div class="text-base font-black text-white">5개 토크박스 중 하나를 터치해 열어주세요!</div>
+          ${curQ && d.phase === 'card' ? `
+            <div class="neon-card rounded-3xl p-5 border-2 border-gold/70 space-y-2.5 text-center">
+              <div class="text-xs font-black text-gold">${curQ.boxEmoji} ${escapeHtml(curQ.boxTitle)}</div>
+              <div class="font-serifKr font-bold text-xl text-white leading-snug break-keep">"${escapeHtml(curQ.text)}"</div>
+            </div>
+          ` : ''}
+
+          ${isHost ? `
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="window.__tb.phoneCmd('reroll')" ${d.phase !== 'card' ? 'disabled' : ''} class="touch-btn py-3 rounded-xl bg-gold text-bgDark font-black text-xs disabled:opacity-35">🔄 같은 박스 다시 뽑기</button>
+              <button onclick="window.__tb.phoneCmd('toGrid')" class="touch-btn py-3 rounded-xl bg-slate-800 border border-white/15 text-white font-black text-xs">📦 5개 박스로</button>
+              <button onclick="window.__tb.phoneCmd('randomPicker')" class="col-span-2 touch-btn py-3 rounded-xl bg-emerald/25 border border-emerald text-emerald font-black text-xs">🎲 다음 뽑기 주자 랜덤 지목</button>
+            </div>
+          ` : ''}
+
+          ${canClickBoxes ? `
+            <div class="space-y-2">
+              <div class="text-center text-xs font-black ${isMyTurn ? 'text-gold animate-pulse' : 'text-sideB'}">
+                ${isMyTurn ? '🎯 내 차례입니다!! 아래 5개 박스 중 하나를 눌러 열어보세요!' : '👇 원하는 토크박스를 누르면 빔프로젝터에서 바로 열립니다!'}
               </div>
-              <div class="space-y-2.5 flex-1">
-                ${TALK_BOXES.map((box) => {
-                  const c = counts[box.id] || { remaining: box.questions.length, total: box.questions.length };
+              <div class="space-y-2">
+                ${TALK_BOXES.map((b) => {
+                  const rem = d.boxRemaining?.[b.id] ?? b.questions.length;
                   return `
-                    <button onclick="window.__talkbox.phoneOpenBox('${box.id}')"
-                      class="touch-btn w-full rounded-2xl p-4 border-2 ${box.borderCls} bg-gradient-to-r ${box.gradBg} flex items-center justify-between gap-3 text-left shadow-xl">
+                    <button onclick="window.__tb.phoneOpenBox('${b.id}')"
+                      class="touch-btn w-full rounded-2xl p-3.5 border-2 flex items-center justify-between gap-3 text-left"
+                      style="background:${b.grad}; border-color:${b.accent};">
                       <div class="flex items-center gap-3 min-w-0">
-                        <span class="text-3xl shrink-0">${box.emoji}</span>
+                        <span class="text-3xl shrink-0">${b.emoji}</span>
                         <div class="min-w-0">
-                          <div class="text-base font-black text-white truncate">${escapeHtml(box.title)}</div>
-                          <div class="text-xs text-slate-300 truncate">${escapeHtml(box.subtitle)}</div>
+                          <div class="text-sm font-black text-white truncate">${escapeHtml(b.title)}</div>
+                          <div class="text-[11px] text-slate-300 truncate">${escapeHtml(b.desc)}</div>
                         </div>
                       </div>
-                      <span class="shrink-0 px-2.5 py-1 rounded-xl bg-bgDark/80 border border-white/15 text-xs font-black text-slate-200 tabular-nums">${c.remaining}/${c.total}</span>
+                      <span class="px-2.5 py-1 rounded-lg bg-bgDark/80 text-[11px] font-black shrink-0" style="color:${b.accent};">${rem}개</span>
                     </button>
                   `;
                 }).join('')}
               </div>
             </div>
-          ` : (phase === 'revealed' && activeMeta && d.currentQuestion ? `
-            <div class="flex-1 flex flex-col items-center justify-center">
-              <div class="animate-pop neon-card rounded-3xl p-6 w-full border-2 ${activeMeta.borderCls} ${activeMeta.glowCls} bg-gradient-to-br ${activeMeta.gradBg} text-center space-y-4">
-                <span class="inline-block px-3.5 py-1 rounded-full border text-xs font-black ${activeMeta.badgeCls}">
-                  ${activeMeta.emoji} ${escapeHtml(activeMeta.title)}
-                </span>
-                <div class="text-2xl font-black text-white leading-snug break-keep py-2">
-                  "${escapeHtml(d.currentQuestion)}"
-                </div>
-                <div class="text-xs font-bold text-slate-300">${escapeHtml(d.currentOpenedBy || '')}</div>
-              </div>
-            </div>
-          ` : (phase === 'opening' && activeMeta ? `
-            <div class="flex-1 flex flex-col items-center justify-center text-center gap-4">
-              <div class="text-6xl animate-bounce">${activeMeta.emoji}</div>
-              <div class="text-xl font-black text-white">상자를 여는 중...</div>
-              <div class="text-xs font-bold text-slate-300">빔프로젝터를 주목해 주세요!</div>
-            </div>
           ` : `
             <div class="flex-1 flex flex-col items-center justify-center text-center">
-              <div class="neon-card rounded-3xl p-7 w-full border border-emerald/35 space-y-3">
-                <div class="text-6xl animate-float">💬</div>
-                <div class="text-xl font-black text-emerald">
-                  ${d.pickerPlayerName ? `${escapeHtml(d.pickerPlayerName)}님이 상자를 고르는 중!` : '토크박스 대기 중'}
+              <div class="neon-card rounded-3xl p-6 w-full border border-white/15 space-y-2">
+                <div class="text-5xl">💬</div>
+                <div class="text-lg font-black text-white">
+                  ${d.selectedPickerName ? `🎯 ${escapeHtml(d.selectedPickerName)}님이 박스를 고르는 중!` : '화면의 토크박스를 함께 즐겨주세요!'}
                 </div>
-                <p class="text-xs text-slate-300 leading-relaxed">
-                  ${d.pickerPlayerName
-                    ? '잠시 후 빔프로젝터와 내 폰에 대화 주제가 함께 공개됩니다!'
-                    : '방장이 상자를 열거나 뽑기 주자를 지목하면<br/>내 폰에서도 주제를 편하게 볼 수 있습니다!'}
-                </p>
+                <p class="text-xs text-slate-400">내 차례로 지목되면 이 화면에 5개 박스 선택 버튼이 열립니다!</p>
               </div>
             </div>
-          `))}
+          `}
         </div>
       `;
     }
 
-    // =========================================================================
-    // 10. Modals (참가자 관리, 지난 주제 기록, 참여/방장 리모컨 QR)
-    // =========================================================================
+    // ==================== Modals ====================
     function renderParticipantsModalBody() {
       const body = document.getElementById('participants-modal-body');
       if (!body) return;
@@ -1793,69 +1199,48 @@
             <div class="text-[11px] font-black text-gold">🔗 기존 파티 방(${escapeHtml(state.roomCode)}) 참가자에서 추가</div>
             <div class="flex flex-wrap gap-1.5">
               ${state.roomPlayersPool.map((p) => {
-                const selected = state.players.some((c) => c.id === p.id);
-                return `
-                  <button onclick="window.__talkbox.toggleRoomPlayer('${p.id}')"
-                    class="px-2.5 py-1 rounded-xl text-xs font-black border transition ${selected ? 'bg-emerald text-bgDark border-emerald' : 'bg-slate-950 text-slate-300 border-white/15'}">
-                    ${selected ? '✓ ' : '+ '}${escapeHtml(p.name)}
-                  </button>
-                `;
+                const sel = state.players.some((c) => c.id === p.id);
+                return `<button onclick="window.__tb.toggleRoomPlayer('${p.id}')" class="px-2.5 py-1 rounded-xl text-xs font-black border ${sel ? 'bg-emerald text-bgDark border-emerald' : 'bg-slate-950 text-slate-300 border-white/15'}">${sel ? '✓ ' : '+ '}${escapeHtml(p.name)}</button>`;
               }).join('')}
             </div>
           </div>
         ` : ''}
-
         <div class="flex gap-2">
-          <input id="new-participant-input" maxlength="10" placeholder="직접 참가자 이름 입력"
-            onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__talkbox.addPlayer(); }"
+          <input id="new-tb-player" maxlength="10" placeholder="직접 참가자 이름 입력"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__tb.addPlayer(); }"
             class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-emerald" />
-          <button onclick="window.__talkbox.addPlayer()" class="px-4 py-2.5 rounded-xl bg-emerald text-bgDark font-black text-sm shrink-0">➕ 추가</button>
+          <button onclick="window.__tb.addPlayer()" class="px-4 py-2.5 rounded-xl bg-emerald text-bgDark font-black text-sm shrink-0">➕ 추가</button>
         </div>
-
         <div class="space-y-1.5">
-          <div class="text-xs font-black text-slate-300">현재 참가자 (${state.players.length}명)</div>
           ${state.players.map((p, i) => `
             <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-xl border border-white/10">
               <div class="flex items-center gap-2">
                 <span class="w-3 h-3 rounded-full" style="background:${p.color}"></span>
-                <span class="text-xs font-bold text-gold">#${i + 1}</span>
+                <span class="text-xs font-bold text-emerald">#${i + 1}</span>
                 <span class="text-sm font-black text-white">${escapeHtml(p.name)}</span>
               </div>
-              <button onclick="window.__talkbox.removePlayer('${p.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white">✕</button>
+              <button onclick="window.__tb.removePlayer('${p.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white">✕</button>
             </div>
           `).join('')}
         </div>
       `;
     }
 
-    function renderHistoryModalBody() {
+    function openHistoryModal() {
       const body = document.getElementById('history-modal-body');
       if (!body) return;
-      if (state.topicHistory.length === 0) {
-        body.innerHTML = `<div class="py-12 text-center text-sm text-slate-400 font-bold">아직 뽑은 토크 주제가 없습니다!</div>`;
-        return;
-      }
-      body.innerHTML = `
-        <div class="flex justify-end">
-          <button onclick="window.__talkbox.resetUsedTopics()" class="px-3.5 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-pink-200 text-xs font-black transition">
-            🔄 중복 기록 초기화 (전체 110개 리필)
-          </button>
-        </div>
-        <div class="space-y-2.5">
-          ${state.topicHistory.map((h, i) => {
-            const meta = getBoxMeta(h.boxId);
-            return `
-              <div class="rounded-2xl p-3.5 bg-slate-900/85 border border-white/10 space-y-1.5">
-                <div class="flex items-center justify-between gap-2 text-[11px]">
-                  <span class="px-2.5 py-0.5 rounded-full border font-black ${meta.badgeCls}">${meta.emoji} ${escapeHtml(meta.title)}</span>
-                  <span class="text-slate-400 font-bold">#${state.topicHistory.length - i} · ${escapeHtml(h.openedBy)}</span>
-                </div>
-                <div class="text-sm font-black text-white leading-snug">"${escapeHtml(h.question)}"</div>
+      body.innerHTML = state.history.length === 0
+        ? `<div class="text-center py-8 text-slate-400 text-sm">아직 뽑은 대화 주제가 없습니다.</div>`
+        : state.history.map((h, i) => `
+            <div class="rounded-2xl p-3.5 bg-slate-900/90 border border-white/10 space-y-1">
+              <div class="flex items-center justify-between text-[11px] font-black">
+                <span class="text-gold">${h.boxEmoji} ${escapeHtml(h.boxTitle)}</span>
+                <span class="text-slate-400">#${state.history.length - i} · ${escapeHtml(h.pickedBy)}</span>
               </div>
-            `;
-          }).join('')}
-        </div>
-      `;
+              <div class="text-sm font-bold text-white break-keep">"${escapeHtml(h.text)}"</div>
+            </div>
+          `).join('');
+      openModal('history-modal');
     }
 
     function openQrModal(tab = 'player') {
@@ -1871,25 +1256,23 @@
 
       body.innerHTML = `
         <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
-          <button onclick="window.__talkbox.openQr('player')" class="py-2 rounded-xl text-xs font-black transition ${state.qrTab === 'player' ? 'bg-sideB text-bgDark' : 'text-slate-400 hover:text-white'}">📱 참가자 폰 QR</button>
-          <button onclick="window.__talkbox.openQr('hostremote')" class="py-2 rounded-xl text-xs font-black transition ${state.qrTab === 'hostremote' ? 'bg-gold text-bgDark' : 'text-slate-400 hover:text-white'}">👑 방장 폰 리모컨</button>
+          <button onclick="window.__tb.openQr('player')" class="py-2 rounded-xl text-xs font-black ${state.qrTab === 'player' ? 'bg-sideB text-bgDark' : 'text-slate-400'}">📱 참가자 폰</button>
+          <button onclick="window.__tb.openQr('hostremote')" class="py-2 rounded-xl text-xs font-black ${state.qrTab === 'hostremote' ? 'bg-gold text-bgDark' : 'text-slate-400'}">👑 방장 폰 리모컨</button>
         </div>
         <div class="text-xs text-slate-300 leading-relaxed">
           ${state.qrTab === 'hostremote'
-            ? `<b class="text-gold">방장님 스마트폰</b>으로 스캔하면 소파에 앉아 <b>5개 토크박스를 직접 클릭해 열기·다시 뽑기·주자 지목</b>을 바로 조작할 수 있습니다!`
-            : `메인 대기실에 있던 친구들은 자동 이동되며, 새로 참여할 친구는 이 QR로 바로 입장할 수 있습니다!`}
+            ? '<b class="text-gold">방장님 스마트폰</b>으로 스캔하면 자리에서 5개 박스를 직접 클릭해 열 수 있습니다!'
+            : '참가자가 스캔하면 뽑기 주자로 지목됐을 때 직접 토크박스를 고를 수 있습니다!'}
         </div>
         <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto">
-          <div id="talkbox-qr-canvas" class="w-[184px] h-[184px] flex items-center justify-center"></div>
+          <div id="tb-qr-canvas" class="w-[184px] h-[184px] flex items-center justify-center"></div>
           <div class="text-[11px] font-black text-slate-700 mt-2">연동 코드: ${escapeHtml(state.sessionCode)}</div>
         </div>
-        <button onclick="window.__talkbox.copyUrl('${escapeHtml(url)}')" class="w-full py-2.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB font-black text-xs">
-          🔗 ${state.qrTab === 'hostremote' ? '방장 리모컨' : '참가자'} 링크 복사
-        </button>
+        <button onclick="window.__tb.copyUrl('${escapeHtml(url)}')" class="w-full py-2.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB font-black text-xs">🔗 링크 복사</button>
       `;
       openModal('qr-modal');
       setTimeout(() => {
-        const box = document.getElementById('talkbox-qr-canvas');
+        const box = document.getElementById('tb-qr-canvas');
         if (box && typeof QRCode !== 'undefined') {
           box.innerHTML = '';
           new QRCode(box, { text: url, width: 180, height: 180, colorDark: '#0b0e1d', colorLight: '#ffffff' });
@@ -1897,34 +1280,70 @@
       }, 30);
     }
 
-    // =========================================================================
-    // 11. Master Render, Navigation & Events
-    // =========================================================================
     function renderFull() {
       try {
         const app = document.getElementById('app');
         if (!app) return;
-
         if (state.mode === 'phone') {
           app.innerHTML = renderPhoneView();
           return;
         }
-
         let mainHtml = '';
         if (state.phase === 'opening') mainHtml = renderHostOpeningView();
-        else if (state.phase === 'revealed') mainHtml = renderHostRevealedView();
-        else mainHtml = renderHostBoxesView();
-
-        app.innerHTML = `
-          ${renderHeader()}
-          <main class="flex-1 flex flex-col">${mainHtml}</main>
-        `;
+        else if (state.phase === 'card') mainHtml = renderHostCardSpotlightView();
+        else mainHtml = renderHostGridView();
+        app.innerHTML = `${renderHeader()}<main class="flex-1 flex flex-col">${mainHtml}</main>`;
       } catch (err) {
         console.error('토크박스 렌더링 오류:', err);
       }
     }
 
+    // 탭을 그냥 X로 닫아도 백그라운드 keepalive 전송으로 참가자 폰 자동 복귀 보장!
+    function sendHubReturnKeepalive() {
+      if (state.mode !== 'host' || connectionMode !== 'live' || state.isExitingToHub) return;
+      const proj = 'https://firestore.googleapis.com/v1/projects/partygame-34f81/databases/(default)/documents';
+      const nowStr = String(Date.now());
+      if (state.roomCode) {
+        fetch(`${proj}/rooms/${encodeURIComponent(state.roomCode)}?updateMask.fieldPaths=customBuzzer`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            fields: {
+              customBuzzer: {
+                mapValue: {
+                  fields: {
+                    active: { booleanValue: false },
+                    buzzerCode: { stringValue: state.sessionCode || state.roomCode },
+                    activeGame: { stringValue: 'board' },
+                    targetPage: { stringValue: '' },
+                    at: { integerValue: nowStr },
+                  },
+                },
+              },
+            },
+          }),
+        }).catch(() => {});
+      }
+      if (state.sessionCode) {
+        fetch(`${proj}/custom_buzzers/${encodeURIComponent(state.sessionCode)}?updateMask.fieldPaths=activeGame&updateMask.fieldPaths=targetPage&updateMask.fieldPaths=exitTo&updateMask.fieldPaths=updatedAt`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            fields: {
+              activeGame: { stringValue: 'board' },
+              targetPage: { stringValue: '' },
+              exitTo: { stringValue: 'hub' },
+              updatedAt: { integerValue: nowStr },
+            },
+          }),
+        }).catch(() => {});
+      }
+    }
+
     async function goBackToHub() {
+      state.isExitingToHub = true;
       clearTransientTimers();
       if (state.mode === 'host' && connectionMode === 'live' && db && state.sessionCode) {
         try {
@@ -1940,6 +1359,13 @@
         showToast('프리뷰 환경에서는 허브 페이지 이동이 제한됩니다.', 'info');
         return;
       }
+      if (window.opener && !window.opener.closed) {
+        window.close();
+        setTimeout(() => {
+          window.location.href = state.roomCode ? `index.html?room=${encodeURIComponent(state.roomCode)}&role=host` : 'index.html';
+        }, 200);
+        return;
+      }
       window.location.href = state.roomCode ? `index.html?room=${encodeURIComponent(state.roomCode)}&role=host` : 'index.html';
     }
 
@@ -1948,88 +1374,52 @@
       bind('close-participants-btn', () => closeModal('participants-modal'));
       bind('close-history-btn', () => closeModal('history-modal'));
       bind('close-qr-btn', () => closeModal('qr-modal'));
-
-      document.addEventListener('fullscreenchange', () => {
-        state.isFullscreen = !!document.fullscreenElement;
-        renderFull();
-      });
+      window.addEventListener('pagehide', () => sendHubReturnKeepalive());
+      document.addEventListener('fullscreenchange', () => { state.isFullscreen = !!document.fullscreenElement; renderFull(); });
     }
 
-    // 전역 API 브릿지
-    window.__talkbox = {
+    window.__tb = {
       goHub: goBackToHub,
       openQr: openQrModal,
+      openHistory: openHistoryModal,
       copyUrl: copyTextFallback,
       resendPhones: async () => {
         await syncSessionToFirestore();
         await broadcastHubBuzzerSignal(true);
         sfx.pop();
-        showToast('📡 메인 허브에 접속한 참가자 폰을 토크박스로 호출했습니다!', 'success');
+        showToast('📡 메인 허브 접속 참가자 폰을 토크박스로 호출했습니다!', 'success');
       },
-      toggleSound: () => {
-        state.soundEnabled = !state.soundEnabled;
-        renderFull();
-        showToast(state.soundEnabled ? '🔊 효과음 ON' : '🔇 효과음 OFF', 'info');
-      },
+      toggleSound: () => { state.soundEnabled = !state.soundEnabled; renderFull(); },
       toggleFullscreen: async () => {
         try {
           if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
           else await document.exitFullscreen();
         } catch (_) {}
       },
-
-      // 호스트 박스 제어
-      hostOpenBox: (boxId) => openTalkbox(boxId, '💻 방장 PC 선택'),
-      redrawSame: () => {
-        if (state.selectedBoxId) openTalkbox(state.selectedBoxId, '🔄 같은 박스 다시 뽑기');
-      },
-      backToBoxes: backToFiveBoxes,
-      pickRandomPlayer: startRandomPickerRoulette,
-      clearPicker: async () => {
-        state.pickerPlayerId = '';
-        state.pickerPlayerName = '';
-        sfx.pop();
-        renderFull();
-        await syncSessionToFirestore();
-      },
-      setTimer: setOptionalTimerMode,
-      toggleTimerPause,
-
-      // 기록 & 초기화
-      openHistory: () => { renderHistoryModalBody(); openModal('history-modal'); },
-      resetUsedTopics: async () => {
-        const ok = await showConfirm('중복 기록 초기화', '지금까지 뽑은 모든 토크 주제 기록을 초기화하고\n110개 주제를 다시 채울까요?');
-        if (!ok) return;
-        state.usedByBox = { funny: [], daily: [], deep: [], whatif: [], retro: [] };
-        state.topicHistory = [];
-        closeModal('history-modal');
-        renderFull();
-        await syncSessionToFirestore();
-        showToast('✨ 5개 토크박스 전체 110개 주제가 다시 채워졌습니다!', 'success');
-      },
-
-      // 참가자 관리
+      setTimer: setTimerPreset,
+      toggleTimer: toggleTimerPause,
+      openBox: (boxId) => openTalkBox(boxId, '방장'),
+      rerollSameBox: () => { if (state.activeBoxId) openTalkBox(state.activeBoxId, '방장'); },
+      toGrid: returnToBoxGrid,
+      randomPicker: pickRandomTurnPlayer,
+      clearPicker: () => { state.selectedPickerId = ''; renderFull(); syncSessionToFirestore().catch(() => {}); },
       openParticipants: () => { renderParticipantsModalBody(); openModal('participants-modal'); },
       toggleRoomPlayer: (pid) => {
-        const exists = state.players.some((p) => p.id === pid);
-        if (exists) state.players = state.players.filter((p) => p.id !== pid);
+        const ex = state.players.some((p) => p.id === pid);
+        if (ex) state.players = state.players.filter((p) => p.id !== pid);
         else {
-          const found = state.roomPlayersPool.find((x) => x.id === pid);
-          if (found) state.players.push({ id: found.id, name: found.name, color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length] });
+          const f = state.roomPlayersPool.find((x) => x.id === pid);
+          if (f) state.players.push({ id: f.id, name: f.name, color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length] });
         }
         renderParticipantsModalBody();
         renderFull();
         syncSessionToFirestore().catch(() => {});
       },
       addPlayer: () => {
-        const inp = document.getElementById('new-participant-input');
+        const inp = document.getElementById('new-tb-player');
         const name = (inp?.value || '').trim().slice(0, 10);
         if (!name) return;
-        state.players.push({
-          id: `tb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-          name,
-          color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
-        });
+        state.players.push({ id: `tb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, name, color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length] });
         if (inp) inp.value = '';
         renderParticipantsModalBody();
         renderFull();
@@ -2038,61 +1428,25 @@
       removePlayer: (id) => {
         if (state.players.length <= 1) { showToast('최소 1명 이상 필요합니다!', 'warn'); return; }
         state.players = state.players.filter((p) => p.id !== id);
-        if (state.pickerPlayerId === id) { state.pickerPlayerId = ''; state.pickerPlayerName = ''; }
         renderParticipantsModalBody();
         renderFull();
         syncSessionToFirestore().catch(() => {});
       },
-
-      // 스마트폰 컨트롤러 & 방장 리모컨
+      // Phone actions
+      phoneSelectSelf: (id) => {
+        const p = (state.phoneData?.players || []).find((x) => x.id === id);
+        state.phoneMyId = id; state.phonePid = id; state.phoneMyName = p?.name || '';
+        state.phoneUiSig = '';
+        safeLSSet(LS_PHONE_ID, JSON.stringify({ roomCode: state.sessionCode, playerId: id, playerName: state.phoneMyName }));
+        reportPhonePresence(); sfx.pop(); renderFull();
+      },
       phoneToggleHostRemote: () => {
         state.phoneIsHostRemote = !state.phoneIsHostRemote;
         state.phoneUiSig = '';
-        reportPhonePresence();
-        sfx.pop();
-        renderFull();
+        reportPhonePresence(); sfx.pop(); renderFull();
       },
-      phoneSelectSelf: (id) => {
-        const p = (state.phoneData?.players || []).find((x) => x.id === id);
-        state.phoneMyId = id;
-        state.phonePid = id;
-        state.phoneMyName = p?.name || '';
-        state.phoneUiSig = '';
-        savePhoneIdentityLocal();
-        reportPhonePresence();
-        sfx.pop();
-        renderFull();
-      },
-      phoneJoinCustom: async () => {
-        const name = (document.getElementById('phone-custom-join-name')?.value || '').trim().slice(0, 10);
-        if (!name) { showToast('이름을 입력해 주세요!', 'warn'); return; }
-        const pid = `tb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
-        state.phoneMyId = pid;
-        state.phonePid = pid;
-        state.phoneMyName = name;
-        state.phoneUiSig = '';
-        savePhoneIdentityLocal();
-        if (connectionMode === 'live' && db && state.sessionCode) {
-          try {
-            await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
-              talkboxJoinRequests: { [pid]: { id: pid, name, at: Date.now() } },
-            }, { merge: true });
-          } catch (_) {}
-        }
-        reportPhonePresence();
-        sfx.pop();
-        renderFull();
-      },
-      phoneChangeSelf: () => {
-        state.phoneMyId = '';
-        state.phonePid = '';
-        state.phoneMyName = '';
-        state.phoneUiSig = '';
-        try { localStorage.removeItem(LS_PHONE_ID); } catch (_) {}
-        renderFull();
-      },
-      phoneOpenBox: (boxId) => sendPhoneRemoteCmd('openBox', { boxId }),
-      phoneCmd: (cmd, extra = {}) => sendPhoneRemoteCmd(cmd, extra),
+      phoneOpenBox: (boxId) => sendPhoneRemoteCommand('openBox', { boxId }),
+      phoneCmd: (action) => sendPhoneRemoteCommand(action),
     };
 
     async function loadRoomPlayersPool(roomCode) {
@@ -2107,9 +1461,7 @@
         list.sort((a, b) => a.joinedAt - b.joinedAt);
         state.roomPlayersPool = list;
         return list;
-      } catch (_) {
-        return [];
-      }
+      } catch (_) { return []; }
     }
 
     let initialized = false;
@@ -2118,8 +1470,6 @@
       initialized = true;
       try {
         bindStaticEvents();
-        startTimerTickLoop();
-
         const params = new URLSearchParams(window.location.search);
         const qMode = (params.get('mode') || '').trim().toLowerCase();
         const qRole = (params.get('role') || '').trim().toLowerCase();
@@ -2129,8 +1479,8 @@
 
         if (qMode === 'phone' || qMode === 'buzzer') {
           state.mode = 'phone';
+          state.phoneIsHostRemote = qRole === 'hostremote';
           state.sessionCode = qRoom || safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
-          if (qRole === 'hostremote') state.phoneIsHostRemote = true;
           renderFull();
           await hydratePhoneIdentity(state.sessionCode, qPid, qName);
           attachPhoneSessionListener();
@@ -2141,7 +1491,6 @@
         const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
         state.roomCode = qRoom || fallbackRoom;
         state.sessionCode = state.roomCode || genShortCode();
-
         renderFull();
 
         const pool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
