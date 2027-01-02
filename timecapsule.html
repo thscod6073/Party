@@ -1,0 +1,3320 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2027 연말 파티 · 타임캡슐 (상대방 예언 &amp; 1년 전의 나)</title>
+  <!-- Tailwind CSS & QRCode 라이브러리 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Pretendard', '"Noto Sans KR"', 'Inter', 'sans-serif'],
+              serifKr: ['"Gowun Batang"', '"Noto Sans KR"', 'serif'],
+            },
+            colors: {
+              bgDark: '#0b0e1d',
+              cardDark: '#12172e',
+              sideA: '#ff2e93',
+              sideB: '#00f0ff',
+              gold: '#ffd166',
+              emerald: '#10b981',
+              violetNeon: '#a855f7',
+              amberDeep: '#f59e0b',
+            },
+          },
+        },
+      };
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: radial-gradient(circle at 22% 10%, #2b1d0d 0%, #10132a 48%, #060812 100%);
+      color: #f8fafc;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      transition: background 0.65s ease;
+    }
+    body.mode-open {
+      background: radial-gradient(circle at 20% 12%, #2b1140 0%, #0d142c 52%, #050711 100%);
+    }
+
+    .neon-card {
+      background: rgba(18, 23, 46, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.54);
+      backdrop-filter: blur(14px);
+    }
+    .glow-gold { box-shadow: 0 0 34px rgba(255, 209, 102, 0.48), inset 0 0 18px rgba(255, 209, 102, 0.15); }
+    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.44), inset 0 0 16px rgba(16, 185, 129, 0.14); }
+    .glow-cyan { box-shadow: 0 0 28px rgba(0, 240, 255, 0.42), inset 0 0 16px rgba(0, 240, 255, 0.14); }
+    .glow-violet { box-shadow: 0 0 32px rgba(168, 85, 247, 0.46), inset 0 0 16px rgba(168, 85, 247, 0.16); }
+    .glow-pink { box-shadow: 0 0 30px rgba(255, 46, 147, 0.44), inset 0 0 16px rgba(255, 46, 147, 0.16); }
+
+    /* 미래형 금속·유리 타임캡슐 챔버 */
+    .capsule-chamber {
+      background: linear-gradient(180deg, rgba(255, 209, 102, 0.18) 0%, rgba(0, 240, 255, 0.08) 45%, rgba(15, 23, 42, 0.82) 100%);
+      border: 3px solid rgba(255, 209, 102, 0.78);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.68),
+        0 0 42px rgba(255, 209, 102, 0.25),
+        inset 0 0 38px rgba(255, 209, 102, 0.12);
+      backdrop-filter: blur(10px);
+    }
+    .capsule-cap-top {
+      background: linear-gradient(90deg, #785513 0%, #ffd166 25%, #fff3c4 50%, #ffd166 75%, #785513 100%);
+      box-shadow: 0 6px 24px rgba(255, 209, 102, 0.45);
+    }
+
+    /* 캡슐 알약 투입 애니메이션 */
+    @keyframes pillDropIn {
+      0% { transform: translate(-50%, -170px) scale(1.2) rotate(-18deg); opacity: 0; }
+      20% { transform: translate(-50%, -140px) scale(1.1) rotate(8deg); opacity: 1; }
+      75% { transform: translate(-50%, -18px) scale(0.75) rotate(-6deg); opacity: 1; }
+      100% { transform: translate(-50%, 24px) scale(0.35) rotate(0deg); opacity: 0; }
+    }
+    .animate-pill-drop {
+      animation: pillDropIn 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes chamberBounce {
+      0% { transform: scale(1, 1); }
+      30% { transform: scale(1.04, 0.95); }
+      65% { transform: scale(0.985, 1.025); }
+      100% { transform: scale(1, 1); }
+    }
+    .chamber-bounce { animation: chamberBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    @keyframes miniPillLand {
+      0% { transform: translateY(-48px) scale(0.6); opacity: 0; }
+      70% { transform: translateY(3px) scale(1.06) rotate(var(--rot, 0deg)); opacity: 1; }
+      100% { transform: translateY(0) scale(1) rotate(var(--rot, 0deg)); opacity: 1; }
+    }
+    .mini-pill-land { animation: miniPillLand 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* 봉인 자물쇠 잠금 카운트다운 */
+    @keyframes sealLockPop {
+      0% { transform: scale(2.1); opacity: 0; }
+      55% { transform: scale(0.92); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-seal-pop { animation: sealLockPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* 3D 카드 뒤집기 (예언 개봉 & 타임머신 거울 개봉) */
+    @keyframes cardFlipOpen {
+      0% { transform: perspective(1000px) rotateY(82deg) scale(0.84); opacity: 0; }
+      60% { transform: perspective(1000px) rotateY(-8deg) scale(1.02); opacity: 1; }
+      100% { transform: perspective(1000px) rotateY(0deg) scale(1); opacity: 1; }
+    }
+    .animate-flip-open { animation: cardFlipOpen 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float { animation: floatSlow 2.8s ease-in-out infinite; }
+
+    .result-bar-fill { transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .touch-btn {
+      touch-action: manipulation;
+      transition: transform 0.08s ease-out, filter 0.1s ease-out;
+    }
+    .touch-btn:active {
+      transform: scale(0.95);
+      filter: brightness(1.12);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold selection:text-bgDark">
+
+  <!-- 폭죽 & 스파클 파티클 캔버스 -->
+  <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- 토스트 알림 (alert 대체) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[95] flex flex-col gap-2 items-center pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- 커스텀 확인 모달 (confirm 대체) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[92] bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="neon-card rounded-3xl p-6 w-full max-w-sm text-center border border-gold/45 space-y-5">
+      <h3 id="confirm-title" class="text-xl font-black text-gold">확인</h3>
+      <p id="confirm-message" class="text-sm text-slate-200 whitespace-pre-line leading-relaxed"></p>
+      <div class="flex gap-2.5">
+        <button id="confirm-cancel-btn" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-200 transition">취소</button>
+        <button id="confirm-ok-btn" class="flex-1 py-3 rounded-2xl bg-gold hover:brightness-110 font-black text-bgDark transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 👥 참가자 관리 모달 -->
+  <div id="participants-modal" class="hidden fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col border border-gold/50 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
+        <div>
+          <h2 class="text-lg font-black text-gold">👥 타임캡슐 참가자 관리</h2>
+          <p class="text-xs text-slate-400 mt-0.5">참가자가 2명 이상이면 겹치지 않는 1:1 비밀 마니또가 자동 배정됩니다.</p>
+        </div>
+        <button id="close-participants-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="participants-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 📝 PC에서 직접 작성 / 대리 작성 모달 -->
+  <div id="pc-write-modal" class="hidden fixed inset-0 z-[81] bg-black/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+    <div class="neon-card rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col border border-gold/55 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
+        <div>
+          <h2 class="text-lg font-black text-gold">✍️ PC에서 타임캡슐 내용 작성하기</h2>
+          <p class="text-xs text-slate-400 mt-0.5">필수 예언 1개 + 자유 예언(최대 2명) + 1년 전의 나 기록을 바로 봉인할 수 있습니다.</p>
+        </div>
+        <button id="close-pc-write-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="pc-write-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 🔒 영구 봉인 비밀번호 설정 모달 -->
+  <div id="seal-modal" class="hidden fixed inset-0 z-[82] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border-2 border-gold glow-gold overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
+        <div>
+          <h2 class="text-lg font-black text-gold">🔒 2027 타임캡슐 영구 봉인하기</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">2027년 말 개봉식 때 사용할 비밀번호를 설정해 주세요!</p>
+        </div>
+        <button id="close-seal-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="seal-modal-body" class="p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 🔓 저장된 타임캡슐 열기 모달 (코드 + 비밀번호 OR JSON 백업 파일 업로드) -->
+  <div id="unlock-modal" class="hidden fixed inset-0 z-[83] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border-2 border-violetNeon glow-violet overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
+        <div>
+          <h2 class="text-lg font-black text-purple-200">🔓 2027 타임캡슐 개봉하기</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">저장해 둔 캡슐 코드+비밀번호 입력 또는 백업 파일(.json)로 100% 복원 개봉!</p>
+        </div>
+        <button id="close-unlock-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="unlock-modal-body" class="p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 📱 스마트폰 참여 QR 모달 -->
+  <div id="qr-modal" class="hidden fixed inset-0 z-[84] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="neon-card rounded-3xl w-full max-w-md border border-sideB/50 overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-900/85">
+        <div>
+          <h2 class="text-lg font-black text-sideB">📱 타임캡슐 스마트폰 참여 QR</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">메인 대기실 접속 폰은 자동 이동되며, QR 스캔으로도 바로 참여할 수 있어요!</p>
+        </div>
+        <button id="close-qr-btn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+      </div>
+      <div id="qr-modal-body" class="p-5 space-y-4 text-center"></div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 루트 -->
+  <div id="app" class="min-h-[100dvh] flex flex-col"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. Firebase Modular SDK v11 (기존 파티 허브·작명소·토크박스와 동일 DB 공유!)
+    //    - 영구 봉인된 타임캡슐은 custom_buzzers/TC2027_{code} 문서에 보관하여
+    //      기존 Firestore 보안 규칙과 100% 호환 + 2027년 말 언제든 코드로 복원 가능!
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      collection,
+      getDoc,
+      getDocs,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLUS1yBS8R0KLGvv2W9Xs8aNJ6SV40Vss",
+      authDomain: "partygame-34f81.firebaseapp.com",
+      projectId: "partygame-34f81",
+      storageBucket: "partygame-34f81.firebasestorage.app",
+      messagingSenderId: "889426328625",
+      appId: "1:889426328625:web:b6689646d80001a0e72910"
+    };
+
+    let db = null;
+    let connectionMode = 'local';
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      connectionMode = 'live';
+    } catch (err) {
+      console.warn('Firebase 초기화 실패 - 로컬 모드로 동작:', err);
+      connectionMode = 'local';
+    }
+
+    // =========================================================================
+    // 2. Constants, Difficulty Tiers, Mirror Questions & Sample Test Data
+    // =========================================================================
+    const LS_HOST_ROOM = 'party2026_host_room_code';
+    const LS_PLAYER_SESSION = 'party2026_player_session';
+    const LS_PHONE_ID = 'party2026_timecapsule_phone_id_v1';
+    const PLAYER_COLORS = ['#ffd166', '#00f0ff', '#a855f7', '#10b981', '#ff2e93', '#fb923c', '#38bdf8', '#84cc16', '#f43f5e', '#c084fc'];
+
+    // 3단계 예언 배점 시스템
+    const DIFFICULTY_TIERS = [
+      { id: 'easy', points: 1, emoji: '🟢', label: '무난 (+1점)', shortLabel: '무난', desc: '확률 높음 · 소소 적중', badgeCls: 'bg-emerald/20 border-emerald text-emerald', activeCls: 'bg-emerald text-bgDark border-white' },
+      { id: 'bold', points: 3, emoji: '🟡', label: '대담 (+3점)', shortLabel: '대담', desc: '도전적 · 고배점 승부', badgeCls: 'bg-gold/20 border-gold text-gold', activeCls: 'bg-gold text-bgDark border-white' },
+      { id: 'jackpot', points: 5, emoji: '🔥', label: '잭팟 (+5점)', shortLabel: '잭팟', desc: '미친 적중 · 대역전 찬스', badgeCls: 'bg-sideA/25 border-sideA text-pink-200', activeCls: 'bg-sideA text-white border-white' },
+    ];
+
+    function getTierMeta(pointsOrId) {
+      return DIFFICULTY_TIERS.find((t) => t.points === Number(pointsOrId) || t.id === pointsOrId) || DIFFICULTY_TIERS[1];
+    }
+
+    // 코너 ②: 1년 전의 나 vs 지금의 나 공통 3문항
+    const MIRROR_QUESTIONS = [
+      { key: 'worry', emoji: '💭', title: '지금 내 머릿속 가장 큰 고민은?', placeholder: '예: 체력 관리, 이사 고민, 업무 스트레스 등 솔직하게!' },
+      { key: 'wish', emoji: '🌟', title: '2027년에 꼭 이루고 싶은 소원 1가지는?', placeholder: '예: 가족 해외여행 가기, 5kg 감량, 내 집 마련 등' },
+      { key: 'letter', emoji: '💌', title: '2027년 말의 나에게 남기는 한마디!', placeholder: '예: 올 한 해도 진짜 고생 많았다! 약속 지켰지?' },
+    ];
+
+    // 테스트 / 미리보기용 센스 있는 예시 예언 & 거울 데이터
+    const SAMPLE_PREDICTIONS = [
+      { text: '올해 안에 체중 5kg 이상 감량(또는 증량!)에 성공한다', points: 3 },
+      { text: '올해 모임 약속에 20분 이상 지각해서 커피를 쏘게 된다', points: 3 },
+      { text: '100만 원 넘는 큰 지름신(가전·IT·명품·차 등)을 영접한다', points: 3 },
+      { text: '올해 해외여행을 최소 1번 이상 다녀온다', points: 1 },
+      { text: '새로운 운동이나 취미(러닝·골프·테니스 등)에 푹 빠진다', points: 1 },
+      { text: '금주/다이어트를 굳게 선언했다가 한 달 안에 무너진다', points: 5 },
+      { text: '올해 직장에서 승진·이직 또는 뜻밖의 횡재(보너스/투자 대박)가 터진다', points: 5 },
+      { text: '올해 모임 단톡방에서 가장 많은 맛집 링크를 공유하는 1등이 된다', points: 1 },
+      { text: '마라톤 완주 또는 자격증 취득 등 대형 챌린지에 성공한다', points: 5 },
+      { text: '올해 휴대폰을 최신 기종으로 바꾼다', points: 1 },
+    ];
+
+    const SAMPLE_MIRRORS = [
+      { worry: '요즘 부쩍 떨어진 체력과 야식 끊기가 제일 큰 고민!', wish: '가족과 함께 여유로운 해외 휴양지 여행 다녀오기', letter: '2027년 말의 나야, 야식 좀 줄이고 건강검진 올 A 받았지?' },
+      { worry: '일과 가정 사이 워라밸을 어떻게 잘 맞출지 고민 중', wish: '꾸준히 주 3회 운동 습관 만들어서 바디 컨디션 최고 찍기', letter: '올 한 해도 버텨내느라 너무 수고 많았다! 오늘 파티 맘껏 즐겨!' },
+      { worry: '올해 목돈 모으기와 투자 방향을 어떻게 잡을지 고민', wish: '마음에 쏙 드는 새로운 취미 하나 제대로 정착시키기', letter: '작년에 걱정했던 일들 지금 돌아보면 별거 아니었지? 웃자!' },
+      { worry: '주말마다 뭘 하고 놀아야 알차게 보낼지 행복한 고민 중', wish: '우리 친구들 모임 올해도 빠짐없이 완전체로 모이기', letter: '1년 전보다 훨씬 더 여유롭고 행복한 모습으로 이 글을 읽고 있길!' },
+    ];
+
+    // =========================================================================
+    // 3. Global State
+    // =========================================================================
+    const state = {
+      mode: 'host', // 'host' | 'phone'
+      roomCode: '',
+      sessionCode: '',
+      soundEnabled: true,
+      isFullscreen: false,
+
+      // 진행 단계:
+      // 'collecting' (봉인 작성 중) | 'sealing' (3,2,1 봉인 연출) | 'sealed' (봉인 완료 증서 + 테스트 체험) | 'opening' (2027 개봉 청문회 & 거울 & 어워드)
+      phase: 'collecting',
+      runId: '',
+      capsuleCode: '',
+      capsuleTitle: '2027 연말 타임캡슐',
+      openTargetDate: '2027-12-31',
+      sealPassword: '',
+      sealedAt: 0,
+      isTestPreview: false,
+
+      // 참가자 & 겹치지 않는 1:1 필수 예언 마니또 배정 맵 (authorId -> targetId)
+      roomPlayersPool: [],
+      players: [
+        { id: 'p1', name: '민수', color: PLAYER_COLORS[0] },
+        { id: 'p2', name: '지수', color: PLAYER_COLORS[1] },
+        { id: 'p3', name: '채영', color: PLAYER_COLORS[2] },
+        { id: 'p4', name: '태훈', color: PLAYER_COLORS[3] },
+      ],
+      manittoMap: {}, // { authorId: mandatoryTargetId }
+
+      // 봉인 제출 데이터 (호스트 메모리 & 영구 저장 대상)
+      // playerId -> { playerId, playerName, runId, submittedAt, pillColorIdx, mandatory: { targetId, text, points }, bonuses: [{ targetId, text, points }], mirror: { worry, wish, letter } }
+      submissionsMap: {},
+
+      // 챔버 투입 연출 큐
+      pillAnimQueue: [],
+      isPillAnimating: false,
+      settledPillIds: new Set(),
+      sealCountdownVal: 3,
+
+      // 개봉식 (2027년 말 · 또는 테스트 미리 체험) 상태
+      openTab: 'predictions', // 'predictions' | 'mirror' | 'awards'
+      openTargetId: '',       // 청문회 현재 무대 위 타겟 친구 ID
+      openMirrorPid: '',      // 거울 코너 현재 주인공 ID
+      predictionsFlat: [],    // [{ id, authorId, authorName, targetId, targetName, isMandatory, text, points, revealed, judgment, earnedPoints }]
+      mirrorRevealMap: {},    // { `${pid}_${qKey}`: true }
+
+      // PC 대리 작성 모달 상태
+      pcDraftPid: '',
+      pcDraftMandatoryText: '',
+      pcDraftMandatoryPts: 3,
+      pcDraftBonuses: [], // max 2: [{ targetId, text, points }]
+      pcDraftMirror: { worry: '', wish: '', letter: '' },
+
+      // 실시간 동기화
+      connectedPhones: {},
+      unsubSession: null,
+      botFillTimer: null,
+      sealTimer: null,
+
+      // 스마트폰 모드 상태
+      phoneMyId: '',
+      phoneMyName: '',
+      phonePid: '',
+      phoneData: null,
+      phoneStep: 1, // 1: 상대방 예언 | 2: 1년 전의 나
+      phoneMandatoryText: '',
+      phoneMandatoryPts: 3,
+      phoneBonuses: [], // max 2: [{ targetId, text, points }]
+      phoneMirror: { worry: '', wish: '', letter: '' },
+      phoneHasSubmitted: false,
+      phoneEditingAgain: false,
+      phoneSawOwnSession: false,
+      phoneHeartbeatTimer: null,
+      phoneHandledJoin: false,
+      phoneUiSig: '',
+    };
+
+    // =========================================================================
+    // 4. Web Audio SFX & Confetti / Sparkle FX
+    // =========================================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      } catch (_) {}
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12, delay = 0) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+
+    const sfx = {
+      pop: () => playTone(560, 0.08, 'triangle', 0.1),
+      pillDrop: () => {
+        playTone(440, 0.08, 'sine', 0.1, 0.05);
+        playTone(620, 0.09, 'triangle', 0.11, 0.25);
+        playTone(880, 0.18, 'triangle', 0.14, 0.85);
+      },
+      countdown: () => playTone(587, 0.14, 'triangle', 0.13),
+      lockSeal: () => {
+        playTone(220, 0.12, 'square', 0.12, 0);
+        playTone(330, 0.12, 'triangle', 0.14, 0.1);
+        playTone(523, 0.22, 'triangle', 0.15, 0.2);
+        playTone(784, 0.36, 'sine', 0.15, 0.32);
+      },
+      unlock: () => {
+        [392, 523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, 'triangle', 0.13, i * 0.07));
+      },
+      flip: () => {
+        playTone(480, 0.08, 'triangle', 0.11, 0);
+        playTone(720, 0.14, 'sine', 0.12, 0.06);
+      },
+      hit: () => {
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.18, 'triangle', 0.14, i * 0.06));
+      },
+      half: () => {
+        playTone(440, 0.12, 'triangle', 0.12, 0);
+        playTone(554, 0.16, 'triangle', 0.12, 0.1);
+      },
+      miss: () => {
+        playTone(280, 0.16, 'sawtooth', 0.1, 0);
+        playTone(210, 0.24, 'sawtooth', 0.1, 0.12);
+      },
+      fanfare: () => {
+        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.28, 'triangle', 0.15, i * 0.09));
+      },
+    };
+
+    let confetti = [];
+    let sparkles = [];
+    let fxRaf = null;
+
+    function launchConfetti(count = 130) {
+      const canvas = document.getElementById('fx-canvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#ffd166', '#00f0ff', '#a855f7', '#10b981', '#ff2e93', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        confetti.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 140,
+          w: 7 + Math.random() * 7,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length],
+        });
+      }
+      if (!fxRaf) animateFx();
+    }
+
+    function launchChamberSparkles() {
+      const canvas = document.getElementById('fx-canvas');
+      const el = document.getElementById('capsule-chamber-box');
+      if (!canvas || !el) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + 28;
+      const cols = ['#ffd166', '#00f0ff', '#c084fc', '#6ee7b7', '#ffffff'];
+      for (let i = 0; i < 24; i++) {
+        const ang = -Math.PI * Math.random();
+        const spd = 2.4 + Math.random() * 5.2;
+        sparkles.push({
+          x: cx + (Math.random() - 0.5) * 64,
+          y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.4,
+          r: 2.5 + Math.random() * 3.8,
+          alpha: 1,
+          color: cols[i % cols.length],
+        });
+      }
+      if (!fxRaf) animateFx();
+    }
+
+    function animateFx() {
+      const canvas = document.getElementById('fx-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      confetti = confetti.filter((p) => p.y < canvas.height + 40);
+      for (const p of confetti) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.07;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+
+      sparkles = sparkles.filter((s) => s.alpha > 0.03);
+      for (const s of sparkles) {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.14;
+        s.alpha -= 0.024;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.alpha);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (confetti.length > 0 || sparkles.length > 0) fxRaf = requestAnimationFrame(animateFx);
+      else fxRaf = null;
+    }
+
+    // =========================================================================
+    // 5. General Helpers & Fair 1:1 Manitto Derangement Assignment
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeLSGet(k, fallback = '') {
+      try { return localStorage.getItem(k) || fallback; } catch (_) { return fallback; }
+    }
+
+    function safeLSSet(k, v) {
+      try { localStorage.setItem(k, v); } catch (_) {}
+    }
+
+    function normName(s) {
+      return String(s || '').trim().toLowerCase();
+    }
+
+    function genShortCode(len = 4) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        info: 'bg-slate-800/95 border-sideB/50 text-white',
+        success: 'bg-emerald/95 border-white/40 text-bgDark',
+        warn: 'bg-gold/95 border-white/40 text-bgDark',
+        error: 'bg-sideA/95 border-white/40 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        const finish = (ok) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          resolve(ok);
+        };
+        document.getElementById('confirm-cancel-btn').onclick = () => finish(false);
+        document.getElementById('confirm-ok-btn').onclick = () => finish(true);
+      });
+    }
+
+    function copyTextFallback(text, msg = '클립보드에 복사되었습니다!') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = String(text ?? '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (ok) showToast(msg, 'success');
+        else showToast('복사에 실패했습니다.', 'error');
+      } catch (_) {
+        showToast('복사에 실패했습니다.', 'error');
+      }
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function getActiveConnectedPhonesCount() {
+      const now = Date.now();
+      return Object.values(state.connectedPhones || {}).filter((p) => p && now - Number(p.at || 0) < 180000).length;
+    }
+
+    function getPlayerName(pid) {
+      return state.players.find((p) => p.id === pid)?.name || '참가자';
+    }
+
+    function getPlayerObj(pid) {
+      return state.players.find((p) => p.id === pid) || { id: pid, name: '참가자', color: '#ffd166' };
+    }
+
+    function getDaysUntilTarget(dateStr = state.openTargetDate) {
+      try {
+        const target = new Date(`${dateStr || '2027-12-31'}T23:59:59`);
+        const diff = target.getTime() - Date.now();
+        return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+      } catch (_) {
+        return 365;
+      }
+    }
+
+    // 겹치지 않는 1:1 순환 마니또 배정 (모든 사람이 정확히 1명의 필수 예언을 받고, 본인 배정 0%)
+    function generateFairManittoMap(forceFresh = false) {
+      const ids = state.players.map((p) => p.id);
+      if (ids.length < 2) {
+        state.manittoMap = {};
+        return;
+      }
+      // 이미 유효한 완전 순환이 있고 forceFresh가 아니면 유지 (중도 이탈/추가만 보정)
+      const validExisting = !forceFresh && ids.every((id) => {
+        const t = state.manittoMap[id];
+        return t && t !== id && ids.includes(t);
+      });
+      const uniqueTargets = new Set(ids.map((id) => state.manittoMap[id]));
+      if (validExisting && uniqueTargets.size === ids.length) return;
+
+      const shuffled = shuffleArray(ids);
+      const map = {};
+      for (let i = 0; i < shuffled.length; i++) {
+        map[shuffled[i]] = shuffled[(i + 1) % shuffled.length];
+      }
+      state.manittoMap = map;
+    }
+
+    function getValidSubmissions() {
+      const pSet = new Set(state.players.map((p) => p.id));
+      return Object.values(state.submissionsMap || {}).filter(
+        (s) => s && s.runId === state.runId && pSet.has(s.playerId) && s.mandatory?.text
+      );
+    }
+
+    function getTotalPredictionsCount() {
+      return getValidSubmissions().reduce((acc, s) => acc + 1 + (Array.isArray(s.bonuses) ? s.bonuses.length : 0), 0);
+    }
+
+    // =========================================================================
+    // 6. 캡슐 알약 투입 연출 큐 (봉인실 챔버)
+    // =========================================================================
+    function enqueuePillAnimation(playerId, colorIdx) {
+      state.pillAnimQueue.push({ playerId, colorIdx: colorIdx % PLAYER_COLORS.length });
+      processPillAnimQueue();
+    }
+
+    function processPillAnimQueue() {
+      if (state.isPillAnimating || state.pillAnimQueue.length === 0) return;
+      if (state.phase !== 'collecting') {
+        state.pillAnimQueue = [];
+        return;
+      }
+      const item = state.pillAnimQueue.shift();
+      state.isPillAnimating = true;
+
+      const layer = document.getElementById('pill-anim-layer');
+      const chamber = document.getElementById('capsule-chamber-box');
+      const col = PLAYER_COLORS[item.colorIdx] || '#ffd166';
+      sfx.pillDrop();
+
+      if (layer) {
+        const el = document.createElement('div');
+        el.className = 'animate-pill-drop pointer-events-none absolute left-1/2 top-[26%] z-30';
+        el.innerHTML = `
+          <div class="w-28 h-14 rounded-full border-2 border-white shadow-2xl flex items-center overflow-hidden" style="box-shadow:0 0 28px ${col};">
+            <div class="w-1/2 h-full flex items-center justify-center text-lg" style="background:${col}; color:#0b0e1d;">🔮</div>
+            <div class="w-1/2 h-full bg-slate-900 flex items-center justify-center text-lg">🪞</div>
+          </div>
+        `;
+        layer.innerHTML = '';
+        layer.appendChild(el);
+      }
+
+      setTimeout(() => {
+        if (chamber) {
+          chamber.classList.remove('chamber-bounce');
+          void chamber.offsetWidth;
+          chamber.classList.add('chamber-bounce');
+        }
+        launchChamberSparkles();
+        state.settledPillIds.add(item.playerId);
+        renderMiniPillsInsideChamber();
+      }, 880);
+
+      setTimeout(() => {
+        if (layer) layer.innerHTML = '';
+        state.isPillAnimating = false;
+        if (state.pillAnimQueue.length === 0 && state.phase === 'collecting') {
+          if (state.players.length >= 2 && getValidSubmissions().length >= state.players.length) {
+            sfx.unlock();
+            showToast('🎉 전원 작성 완료! 이제 [🔒 2027년 말까지 영구 봉인하기]를 눌러주세요!', 'success');
+          }
+        }
+        processPillAnimQueue();
+      }, 1220);
+    }
+
+    function renderMiniPillsInsideChamber() {
+      const pile = document.getElementById('chamber-pills-pile');
+      if (!pile) return;
+      const valid = getValidSubmissions().filter((s) => state.settledPillIds.has(s.playerId));
+      if (valid.length === 0) {
+        pile.innerHTML = `<div class="text-xs font-bold text-slate-400/80 text-center w-full pb-2">친구들이 예언과 1년 전 기록을 제출하면<br/>빛나는 캡슐 알약이 이곳에 차곡차곡 쌓입니다!</div>`;
+        return;
+      }
+      pile.innerHTML = valid.map((s, i) => {
+        const col = PLAYER_COLORS[Number(s.pillColorIdx || i) % PLAYER_COLORS.length];
+        const rot = ((i * 23) % 25) - 12;
+        const predCnt = 1 + (Array.isArray(s.bonuses) ? s.bonuses.length : 0);
+        return `
+          <div class="mini-pill-land relative w-20 h-10 sm:w-24 sm:h-11 rounded-full border-2 border-white/80 shadow-lg flex items-center overflow-hidden shrink-0"
+               style="--rot:${rot}deg; transform:rotate(${rot}deg); box-shadow:0 0 14px ${col}66;">
+            <div class="w-1/2 h-full flex items-center justify-center text-xs font-black text-bgDark" style="background:${col};">🔮${predCnt}</div>
+            <div class="w-1/2 h-full bg-slate-900/95 flex items-center justify-center text-xs">🪞</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. Submission, Permanent Sealing, Unlocking & 2027 Hearing Evaluation
+    // =========================================================================
+    function upsertSubmission(playerId, playerName, payloadObj) {
+      if (state.phase !== 'collecting') return false;
+      const mandText = String(payloadObj?.mandatory?.text || '').trim().slice(0, 120);
+      if (!mandText) return false;
+
+      const mandTargetId = payloadObj.mandatory.targetId || state.manittoMap[playerId] || '';
+      const mandPts = [1, 3, 5].includes(Number(payloadObj.mandatory.points)) ? Number(payloadObj.mandatory.points) : 3;
+
+      const rawBonuses = Array.isArray(payloadObj?.bonuses) ? payloadObj.bonuses : [];
+      const seenBonusTargets = new Set();
+      const cleanBonuses = [];
+      for (const b of rawBonuses) {
+        if (cleanBonuses.length >= 2) break; // 최대 2명 자유 예언
+        const tId = String(b?.targetId || '').trim();
+        const txt = String(b?.text || '').trim().slice(0, 120);
+        const pts = [1, 3, 5].includes(Number(b?.points)) ? Number(b.points) : 3;
+        if (!tId || tId === playerId || !txt || seenBonusTargets.has(tId)) continue;
+        seenBonusTargets.add(tId);
+        cleanBonuses.push({ targetId: tId, text: txt, points: pts });
+      }
+
+      const m = payloadObj?.mirror || {};
+      const cleanMirror = {
+        worry: String(m.worry || '').trim().slice(0, 120) || '올 한 해도 별 탈 없이 무사히!',
+        wish: String(m.wish || '').trim().slice(0, 120) || '건강하고 행복하게 2027년 보내기!',
+        letter: String(m.letter || '').trim().slice(0, 140) || '2027년 말의 나야, 정말 고생 많았어!',
+      };
+
+      const existing = state.submissionsMap[playerId];
+      const alreadySettled = existing && existing.runId === state.runId && state.settledPillIds.has(playerId);
+      const pillColorIdx = existing?.pillColorIdx ?? (Object.keys(state.submissionsMap).length % PLAYER_COLORS.length);
+
+      state.submissionsMap[playerId] = {
+        playerId,
+        playerName: playerName || getPlayerName(playerId),
+        runId: state.runId,
+        submittedAt: Date.now(),
+        pillColorIdx,
+        mandatory: { targetId: mandTargetId, text: mandText, points: mandPts },
+        bonuses: cleanBonuses,
+        mirror: cleanMirror,
+      };
+
+      if (!alreadySettled) {
+        enqueuePillAnimation(playerId, pillColorIdx);
+      } else {
+        showToast('💊 봉인 전 캡슐 내용이 수정되었습니다!', 'info');
+      }
+
+      if (state.mode === 'host') {
+        updateHostCollectingPartial();
+        syncLiveSessionToFirestore().catch(() => {});
+      }
+      return true;
+    }
+
+    // 2027년 개봉용 플랫 예언 리스트 구축 (타겟별 묶음 + 랜덤 섞기)
+    function buildPredictionsFlatFromSubmissions() {
+      const subs = getValidSubmissions();
+      const flat = [];
+      let idx = 1;
+      subs.forEach((s) => {
+        if (s.mandatory?.text && s.mandatory?.targetId) {
+          flat.push({
+            id: `pred_${idx++}_${s.playerId}`,
+            authorId: s.playerId,
+            authorName: s.playerName || getPlayerName(s.playerId),
+            targetId: s.mandatory.targetId,
+            targetName: getPlayerName(s.mandatory.targetId),
+            isMandatory: true,
+            text: s.mandatory.text,
+            points: Number(s.mandatory.points || 3),
+            revealed: false,
+            judgment: '', // '' | 'hit' | 'half' | 'miss'
+            earnedPoints: 0,
+          });
+        }
+        (s.bonuses || []).forEach((b) => {
+          if (b?.text && b?.targetId) {
+            flat.push({
+              id: `pred_${idx++}_${s.playerId}`,
+              authorId: s.playerId,
+              authorName: s.playerName || getPlayerName(s.playerId),
+              targetId: b.targetId,
+              targetName: getPlayerName(b.targetId),
+              isMandatory: false,
+              text: b.text,
+              points: Number(b.points || 3),
+              revealed: false,
+              judgment: '',
+              earnedPoints: 0,
+            });
+          }
+        });
+      });
+      return shuffleArray(flat);
+    }
+
+    // 영구 봉인 실행 (3, 2, 1 카운트다운 -> 클라우드 영구 저장 -> 봉인 증서 화면!)
+    async function executePermanentSeal(passwordRaw, titleRaw, targetDateRaw) {
+      const pw = String(passwordRaw || '').trim();
+      if (!pw || pw.length < 2) {
+        showToast('개봉 비밀번호를 2글자 이상 입력해 주세요!', 'warn');
+        return;
+      }
+      const validSubs = getValidSubmissions();
+      if (validSubs.length < 1) {
+        showToast('최소 1명 이상 작성해야 봉인할 수 있습니다!', 'warn');
+        return;
+      }
+
+      closeModal('seal-modal');
+      state.sealPassword = pw;
+      state.capsuleTitle = String(titleRaw || '').trim() || '2027 연말 타임캡슐';
+      state.openTargetDate = String(targetDateRaw || '').trim() || '2027-12-31';
+      state.capsuleCode = `TC27-${genShortCode(4)}`;
+      state.sealedAt = Date.now();
+      state.predictionsFlat = buildPredictionsFlatFromSubmissions();
+      state.mirrorRevealMap = {};
+
+      // 3, 2, 1 봉인 카운트다운 연출
+      state.phase = 'sealing';
+      state.sealCountdownVal = 3;
+      sfx.countdown();
+      renderFull();
+
+      if (state.sealTimer) clearInterval(state.sealTimer);
+      state.sealTimer = setInterval(async () => {
+        state.sealCountdownVal -= 1;
+        if (state.sealCountdownVal > 0) {
+          sfx.countdown();
+          renderFull();
+        } else {
+          clearInterval(state.sealTimer);
+          state.sealTimer = null;
+          state.phase = 'sealed';
+          sfx.lockSeal();
+          launchConfetti(140);
+          renderFull();
+          await saveSealedArchiveToCloud();
+          await syncLiveSessionToFirestore();
+          showToast(`🔒 타임캡슐 [${state.capsuleCode}] 영구 봉인 완료! 백업 파일과 봉인 증서를 저장해 두세요!`, 'success');
+        }
+      }, 780);
+    }
+
+    function buildArchiveSnapshotObject() {
+      return {
+        version: 'timecapsule_2027_v1',
+        capsuleCode: state.capsuleCode,
+        capsuleTitle: state.capsuleTitle,
+        openTargetDate: state.openTargetDate,
+        sealPassword: state.sealPassword,
+        sealedAt: state.sealedAt || Date.now(),
+        players: state.players,
+        manittoMap: state.manittoMap,
+        submissionsMap: state.submissionsMap,
+        predictionsFlat: state.predictionsFlat,
+        mirrorRevealMap: state.mirrorRevealMap,
+        updatedAt: Date.now(),
+      };
+    }
+
+    async function saveSealedArchiveToCloud() {
+      if (connectionMode !== 'live' || !db || !state.capsuleCode) return false;
+      try {
+        const docId = `ARCHIVE_${state.capsuleCode.replace(/[^A-Z0-9_-]/gi, '')}`;
+        await setDoc(doc(db, 'custom_buzzers', docId), {
+          kind: 'timecapsule_archive_v1',
+          archive: buildArchiveSnapshotObject(),
+          updatedAt: Date.now(),
+        }, { merge: true });
+        return true;
+      } catch (err) {
+        console.warn('타임캡슐 클라우드 영구 저장 오류:', err);
+        showToast('클라우드 저장 중 지연이 발생했습니다. 백업 파일(.json)을 꼭 다운로드해 주세요!', 'warn');
+        return false;
+      }
+    }
+
+    function enterOpeningCeremony(isTest = false) {
+      state.isTestPreview = !!isTest;
+      state.phase = 'opening';
+      state.openTab = 'predictions';
+      if (!state.predictionsFlat.length) {
+        state.predictionsFlat = buildPredictionsFlatFromSubmissions();
+      }
+      state.openTargetId = state.players[0]?.id || '';
+      state.openMirrorPid = state.players[0]?.id || '';
+      document.body.classList.add('mode-open');
+      sfx.unlock();
+      launchConfetti(120);
+      renderFull();
+      syncLiveSessionToFirestore().catch(() => {});
+      showToast(
+        isTest
+          ? '🧪 개봉식 미리 체험(테스트) 모드입니다! 끝나면 다시 봉인 증서 화면으로 돌아갈 수 있어요.'
+          : '🔓 2027 타임캡슐이 개봉되었습니다!! 진실 청문회를 시작하세요!',
+        'success'
+      );
+    }
+
+    function backToSealedCertificate() {
+      document.body.classList.remove('mode-open');
+      state.phase = 'sealed';
+      state.isTestPreview = false;
+      sfx.pop();
+      renderFull();
+      syncLiveSessionToFirestore().catch(() => {});
+    }
+
+    // 클라우드 코드 + 비밀번호로 저장된 타임캡슐 열기
+    async function unlockCapsuleFromCloud(rawCode, rawPw) {
+      let code = String(rawCode || '').trim().toUpperCase();
+      const pw = String(rawPw || '').trim();
+      if (!code) { showToast('캡슐 코드를 입력해 주세요! (예: TC27-ABCD)', 'warn'); return; }
+      if (!code.startsWith('TC27-') && code.length === 4) code = `TC27-${code}`;
+      if (!pw) { showToast('개봉 비밀번호를 입력해 주세요!', 'warn'); return; }
+
+      // 현재 세션의 캡슐과 일치하면 바로 검증
+      if (state.capsuleCode && state.capsuleCode === code) {
+        if (pw !== state.sealPassword) {
+          showToast('❌ 비밀번호가 일치하지 않습니다!', 'error');
+          return;
+        }
+        closeModal('unlock-modal');
+        enterOpeningCeremony(false);
+        return;
+      }
+
+      if (connectionMode !== 'live' || !db) {
+        showToast('오프라인 상태입니다. 저장해 둔 백업 파일(.json)로 열어주세요!', 'warn');
+        return;
+      }
+
+      try {
+        const docId = `ARCHIVE_${code.replace(/[^A-Z0-9_-]/gi, '')}`;
+        const snap = await getDoc(doc(db, 'custom_buzzers', docId));
+        if (!snap.exists() || !snap.data()?.archive) {
+          showToast(`캡슐 코드 [${code}]를 클라우드에서 찾을 수 없습니다. 백업 파일(.json)을 확인해 주세요!`, 'error');
+          return;
+        }
+        const arch = snap.data().archive;
+        if (String(arch.sealPassword || '') !== pw) {
+          showToast('❌ 개봉 비밀번호가 일치하지 않습니다!', 'error');
+          return;
+        }
+        hydrateFromArchiveObject(arch);
+        closeModal('unlock-modal');
+        enterOpeningCeremony(false);
+      } catch (err) {
+        console.warn('캡슐 불러오기 오류:', err);
+        showToast('불러오기 오류가 발생했습니다. 백업 파일(.json)로 열어보세요!', 'error');
+      }
+    }
+
+    function hydrateFromArchiveObject(arch) {
+      if (!arch || !Array.isArray(arch.players)) return;
+      state.capsuleCode = arch.capsuleCode || `TC27-${genShortCode(4)}`;
+      state.capsuleTitle = arch.capsuleTitle || '2027 연말 타임캡슐';
+      state.openTargetDate = arch.openTargetDate || '2027-12-31';
+      state.sealPassword = arch.sealPassword || '';
+      state.sealedAt = arch.sealedAt || Date.now();
+      state.players = arch.players;
+      state.manittoMap = arch.manittoMap || {};
+      state.submissionsMap = arch.submissionsMap || {};
+      state.runId = Object.values(state.submissionsMap)[0]?.runId || state.runId;
+      state.predictionsFlat = Array.isArray(arch.predictionsFlat) && arch.predictionsFlat.length
+        ? arch.predictionsFlat
+        : buildPredictionsFlatFromSubmissions();
+      state.mirrorRevealMap = arch.mirrorRevealMap || {};
+    }
+
+    function handleUploadBackupJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(String(e.target.result || '{}'));
+          if (!parsed || parsed.version !== 'timecapsule_2027_v1' || !Array.isArray(parsed.players)) {
+            showToast('올바른 2027 타임캡슐 백업(.json) 파일이 아닙니다.', 'error');
+            return;
+          }
+          const pwInput = (document.getElementById('unlock-pw-input')?.value || '').trim();
+          if (parsed.sealPassword && pwInput && pwInput !== parsed.sealPassword) {
+            showToast('❌ 입력하신 비밀번호가 백업 파일과 일치하지 않습니다!', 'error');
+            return;
+          }
+          hydrateFromArchiveObject(parsed);
+          closeModal('unlock-modal');
+          enterOpeningCeremony(false);
+          showToast(`📂 백업 파일 [${state.capsuleCode}]을 100% 복원 개봉했습니다!`, 'success');
+        } catch (_) {
+          showToast('백업 파일을 읽는 데 실패했습니다.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // 1부 청문회: 개별 예언 개봉 & 판정 (⭕ 대적중 / 🤝 반타작 / ❌ 실패)
+    function revealPredictionCard(predId) {
+      const p = state.predictionsFlat.find((x) => x.id === predId);
+      if (!p) return;
+      p.revealed = true;
+      sfx.flip();
+      renderFull();
+      syncLiveSessionToFirestore().catch(() => {});
+    }
+
+    function judgePredictionCard(predId, resultType) {
+      const p = state.predictionsFlat.find((x) => x.id === predId);
+      if (!p) return;
+      p.revealed = true;
+      p.judgment = resultType; // 'hit' | 'half' | 'miss'
+      if (resultType === 'hit') {
+        p.earnedPoints = Number(p.points || 1);
+        sfx.hit();
+        launchConfetti(p.points >= 5 ? 110 : 55);
+        showToast(`⭕ 대적중!! 예언가 [${p.authorName}]님 +${p.earnedPoints}점 획득!!`, 'success');
+      } else if (resultType === 'half') {
+        p.earnedPoints = 1;
+        sfx.half();
+        showToast(`🤝 반타작 인정! 예언가 [${p.authorName}]님 +1점 획득!`, 'info');
+      } else {
+        p.earnedPoints = 0;
+        sfx.miss();
+        showToast(`❌ 예언 실패! (예언가: ${p.authorName}님 · 0점)`, 'warn');
+      }
+      renderFull();
+      syncLiveSessionToFirestore().catch(() => {});
+      if (!state.isTestPreview) saveSealedArchiveToCloud().catch(() => {});
+    }
+
+    // 3부 최종 점수 & 특별 어워드 집계
+    function compute2027AwardsSummary() {
+      const scoreByPid = {};
+      state.players.forEach((p) => {
+        scoreByPid[p.id] = {
+          player: p,
+          totalScore: 0,
+          hitCount: 0,
+          halfCount: 0,
+          missCount: 0,
+          jackpotHits: 0,
+          incomingMisses: 0,
+        };
+      });
+
+      state.predictionsFlat.forEach((pr) => {
+        const a = scoreByPid[pr.authorId];
+        const t = scoreByPid[pr.targetId];
+        if (a && pr.judgment) {
+          a.totalScore += Number(pr.earnedPoints || 0);
+          if (pr.judgment === 'hit') {
+            a.hitCount += 1;
+            if (pr.points >= 5) a.jackpotHits += 1;
+          } else if (pr.judgment === 'half') {
+            a.halfCount += 1;
+          } else if (pr.judgment === 'miss') {
+            a.missCount += 1;
+          }
+        }
+        if (t && pr.judgment === 'miss') {
+          t.incomingMisses += 1;
+        }
+      });
+
+      const ranked = Object.values(scoreByPid).sort(
+        (a, b) => b.totalScore - a.totalScore || b.jackpotHits - a.jackpotHits || b.hitCount - a.hitCount
+      );
+      let curRank = 1;
+      ranked.forEach((r, idx) => {
+        if (idx > 0 && r.totalScore < ranked[idx - 1].totalScore) curRank = idx + 1;
+        r.rank = curRank;
+      });
+
+      const pickMax = (fn) => {
+        let best = 0;
+        ranked.forEach((r) => { const v = fn(r); if (v > best) best = v; });
+        if (best <= 0) return [];
+        return ranked.filter((r) => fn(r) === best).map((r) => r.player.name);
+      };
+
+      const judgedCount = state.predictionsFlat.filter((p) => !!p.judgment).length;
+      const awards = [
+        { icon: '🔮', title: '2027 돗자리 예언왕', desc: '예언 적중 총점 1위!', winners: pickMax((r) => r.totalScore) },
+        { icon: '🎯', title: '신들린 저격수 상', desc: '🔥 +5점 잭팟 예언 최다 적중', winners: pickMax((r) => r.jackpotHits) },
+        { icon: '🌪️', title: '예측불가 인간 상', desc: '친구들 예언이 가장 많이 빗나간 주인공', winners: pickMax((r) => r.incomingMisses) },
+      ];
+
+      return { ranked, awards, judgedCount, totalPreds: state.predictionsFlat.length };
+    }
+
+    // =========================================================================
+    // 8. 백업 파일(.json), 봉인 증서(PNG), 최종 결과 포스터(PNG) 저장
+    // =========================================================================
+    function downloadBackupJsonFile() {
+      try {
+        const obj = buildArchiveSnapshotObject();
+        const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `타임캡슐_${state.capsuleCode}_백업.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('💾 타임캡슐 백업(.json) 파일이 저장되었습니다! 단톡방/드라이브에 보관하세요!', 'success');
+      } catch (_) {
+        showToast('백업 파일 다운로드에 실패했습니다.', 'error');
+      }
+    }
+
+    function downloadSealCertificatePng() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1200;
+        canvas.height = 675;
+        const ctx = canvas.getContext('2d');
+
+        const bg = ctx.createLinearGradient(0, 0, 1200, 675);
+        bg.addColorStop(0, '#291b0c');
+        bg.addColorStop(0.55, '#0b0e1d');
+        bg.addColorStop(1, '#102438');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1200, 675);
+
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(32, 32, 1136, 611);
+        ctx.strokeStyle = 'rgba(255,209,102,0.35)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(46, 46, 1108, 583);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#00f0ff';
+        ctx.font = 'bold 24px "Noto Sans KR", sans-serif';
+        ctx.fillText('⏳ OFFICIAL TIME CAPSULE SEAL CERTIFICATE ⏳', 600, 115);
+
+        ctx.fillStyle = '#ffd166';
+        ctx.font = '900 58px "Noto Sans KR", sans-serif';
+        ctx.fillText(state.capsuleTitle || '2027 연말 타임캡슐', 600, 200);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px "Noto Sans KR", sans-serif';
+        ctx.fillText(`🔒 개봉 예정일: ${state.openTargetDate}  (D-${getDaysUntilTarget()})`, 600, 270);
+
+        // 캡슐 코드 박스
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.14)';
+        ctx.fillRect(340, 315, 520, 96);
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(340, 315, 520, 96);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
+        ctx.fillText('2027년 개봉용 고유 캡슐 코드', 600, 348);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 42px "Inter", "Noto Sans KR", sans-serif';
+        ctx.fillText(state.capsuleCode, 600, 396);
+
+        const validSubs = getValidSubmissions();
+        const totalPreds = getTotalPredictionsCount();
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = 'bold 24px "Noto Sans KR", sans-serif';
+        ctx.fillText(`참여 인원 ${validSubs.length}명 · 봉인된 예언 ${totalPreds}개 · 1년 전 거울 기록 ${validSubs.length}세트`, 600, 480);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 20px "Noto Sans KR", sans-serif';
+        const namesLine = state.players.map((p) => p.name).join(' · ');
+        ctx.fillText(`참여자: ${namesLine.slice(0, 56)}`, 600, 535);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 18px "Noto Sans KR", sans-serif';
+        const sealedStr = new Date(state.sealedAt || Date.now()).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+        ctx.fillText(`봉인 일시: ${sealedStr} · 2027년 말 연말 파티에서 자물쇠가 열립니다!`, 600, 595);
+
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `타임캡슐_봉인증서_${state.capsuleCode}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('🖼️ 공식 봉인 증서(PNG)가 저장되었습니다! 단톡방 공지에 올려두세요!', 'success');
+      } catch (_) {
+        showToast('봉인 증서 저장에 실패했습니다.', 'error');
+      }
+    }
+
+    function download2027ResultsPosterPng() {
+      try {
+        const { ranked, awards } = compute2027AwardsSummary();
+        if (!ranked.length) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = 1200;
+        canvas.height = 675;
+        const ctx = canvas.getContext('2d');
+
+        const bg = ctx.createLinearGradient(0, 0, 1200, 675);
+        bg.addColorStop(0, '#2a1242');
+        bg.addColorStop(0.55, '#0b0e1d');
+        bg.addColorStop(1, '#10293d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1200, 675);
+
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(32, 32, 1136, 611);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#c084fc';
+        ctx.font = 'bold 24px "Noto Sans KR", sans-serif';
+        ctx.fillText('🔮 2027 타임캡슐 예언 최종 정산 결과 🔮', 600, 108);
+
+        const top = ranked[0];
+        ctx.fillStyle = '#ffd166';
+        ctx.font = '900 56px "Noto Sans KR", sans-serif';
+        ctx.fillText(`🏆 2027 돗자리 예언왕: ${top.player.name} (${top.totalScore}점)`, 600, 188);
+
+        // 순위 TOP 4
+        ctx.textAlign = 'left';
+        ranked.slice(0, 4).forEach((r, i) => {
+          const y = 258 + i * 56;
+          const medal = r.rank === 1 ? '🥇' : (r.rank === 2 ? '🥈' : (r.rank === 3 ? '🥉' : `${r.rank}위`));
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(120, y - 34, 960, 44);
+          ctx.fillStyle = r.rank === 1 ? '#ffd166' : '#f8fafc';
+          ctx.font = '900 22px "Noto Sans KR", sans-serif';
+          ctx.fillText(`${medal} ${r.player.name}`, 148, y - 4);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#6ee7b7';
+          ctx.fillText(`${r.totalScore}점 (적중 ${r.hitCount} · 반타작 ${r.halfCount})`, 1052, y - 4);
+          ctx.textAlign = 'left';
+        });
+
+        // 3대 어워드 요약
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#00f0ff';
+        ctx.font = 'bold 22px "Noto Sans KR", sans-serif';
+        const awTxt = awards.map((a) => `${a.icon} ${a.title}: ${a.winners.length ? a.winners.join(', ') : '-'}`).join('   |   ');
+        ctx.fillText(awTxt.slice(0, 88), 600, 540);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 18px "Noto Sans KR", sans-serif';
+        ctx.fillText(`${state.capsuleTitle} (${state.capsuleCode}) · 2027 연말 파티 기념`, 600, 602);
+
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `타임캡슐_2027결과_${state.capsuleCode}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('🖼️ 2027 예언 결과 포스터가 저장되었습니다!', 'success');
+      } catch (_) {
+        showToast('포스터 저장에 실패했습니다.', 'error');
+      }
+    }
+
+    function copy2027ResultsText() {
+      const { ranked, awards } = compute2027AwardsSummary();
+      const lines = [
+        `⏳ [${state.capsuleTitle}] 2027 개봉 결과!`,
+        '────────────────────',
+      ];
+      ranked.forEach((r) => {
+        const medal = r.rank === 1 ? '🥇' : (r.rank === 2 ? '🥈' : (r.rank === 3 ? '🥉' : `${r.rank}위`));
+        lines.push(`${medal} ${r.player.name} — ${r.totalScore}점 (대적중 ${r.hitCount} · 반타작 ${r.halfCount})`);
+      });
+      lines.push('────────────────────');
+      awards.forEach((a) => {
+        lines.push(`${a.icon} ${a.title}: ${a.winners.length ? a.winners.join(', ') : '해당 없음'}`);
+      });
+      copyTextFallback(lines.join('\n'), '📋 카톡 공유용 2027 결과가 복사되었습니다!');
+    }
+
+    // AI 테스트 예시 자동 채우기 (봉인 전 테스트용)
+    function startAiSampleFill() {
+      if (state.phase !== 'collecting') return;
+      generateFairManittoMap(false);
+      const missing = state.players.filter((p) => {
+        const s = state.submissionsMap[p.id];
+        return !(s && s.runId === state.runId);
+      });
+      if (!missing.length) {
+        showToast('이미 모든 참가자가 작성을 완료했습니다!', 'info');
+        return;
+      }
+
+      if (state.botFillTimer) clearInterval(state.botFillTimer);
+      const predsShuffled = shuffleArray(SAMPLE_PREDICTIONS);
+      let cursor = 0;
+
+      const fillOne = () => {
+        if (state.phase !== 'collecting' || cursor >= missing.length) {
+          if (state.botFillTimer) { clearInterval(state.botFillTimer); state.botFillTimer = null; }
+          return;
+        }
+        const p = missing[cursor];
+        const mandTargetId = state.manittoMap[p.id] || state.players.find((x) => x.id !== p.id)?.id || '';
+        const mandIdea = predsShuffled[(cursor * 3) % predsShuffled.length];
+
+        // 자유 예언 1~2명 자동 작성
+        const others = shuffleArray(state.players.filter((x) => x.id !== p.id && x.id !== mandTargetId));
+        const bonusCount = Math.min(others.length, Math.random() < 0.65 ? 2 : 1);
+        const bonuses = others.slice(0, bonusCount).map((ot, bi) => {
+          const idea = predsShuffled[(cursor * 3 + bi + 1) % predsShuffled.length];
+          return { targetId: ot.id, text: idea.text, points: idea.points };
+        });
+
+        const mirror = SAMPLE_MIRRORS[cursor % SAMPLE_MIRRORS.length];
+        upsertSubmission(p.id, p.name, {
+          mandatory: { targetId: mandTargetId, text: mandIdea.text, points: mandIdea.points },
+          bonuses,
+          mirror,
+        });
+        cursor += 1;
+      };
+
+      fillOne();
+      if (missing.length > 1) {
+        state.botFillTimer = setInterval(fillOne, 1280);
+      }
+      showToast(`🤖 미제출 ${missing.length}명의 예시 예언 & 거울 기록을 캡슐에 넣고 있습니다!`, 'info');
+    }
+
+    // =========================================================================
+    // 9. Firebase Firestore Real-Time Sync (Host + Participant Phones)
+    // =========================================================================
+    async function broadcastHubBuzzerSignal(active) {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.roomCode) return;
+      try {
+        await setDoc(doc(db, 'rooms', state.roomCode), {
+          customBuzzer: {
+            active: !!active,
+            buzzerCode: state.sessionCode || state.roomCode,
+            activeGame: active ? 'timecapsule' : 'board',
+            targetPage: active ? 'timecapsule.html' : '',
+            at: Date.now(),
+          },
+        }, { merge: true });
+      } catch (err) {
+        console.warn('허브 폰 호출 신호 오류:', err);
+      }
+    }
+
+    async function syncLiveSessionToFirestore() {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
+      const validSubs = getValidSubmissions();
+
+      // 개봉 중일 때 현재 공개된 내용만 폰에 공유 (봉인 중에는 내용 100% 비밀!)
+      const openMirrorPlayerSub = state.phase === 'opening' && state.openMirrorPid
+        ? (state.submissionsMap[state.openMirrorPid] || null)
+        : null;
+
+      const payload = {
+        sessionCode: state.sessionCode,
+        hubRoomCode: state.roomCode || '',
+        runId: state.runId,
+        phase: state.phase,
+        capsuleCode: state.capsuleCode,
+        capsuleTitle: state.capsuleTitle,
+        openTargetDate: state.openTargetDate,
+        players: state.players.map((p) => ({ id: p.id, name: p.name, color: p.color })),
+        manittoMap: state.manittoMap,
+        submittedPlayerIds: validSubs.map((s) => s.playerId),
+        submittedCount: validSubs.length,
+        totalPredictionsCount: getTotalPredictionsCount(),
+
+        // 개봉식 실시간 동기화
+        openTab: state.openTab,
+        openTargetId: state.openTargetId,
+        openMirrorPid: state.openMirrorPid,
+        publicPredictions: state.phase === 'opening'
+          ? state.predictionsFlat.map((pr) => ({
+              id: pr.id,
+              targetId: pr.targetId,
+              targetName: pr.targetName,
+              isMandatory: pr.isMandatory,
+              points: pr.points,
+              revealed: !!pr.revealed,
+              text: pr.revealed ? pr.text : '',
+              judgment: pr.judgment || '',
+              earnedPoints: pr.earnedPoints || 0,
+              authorName: pr.judgment ? pr.authorName : '', // 판정 완료 시에만 예언가 공개!
+            }))
+          : [],
+        publicMirror: (state.phase === 'opening' && openMirrorPlayerSub)
+          ? {
+              playerId: state.openMirrorPid,
+              playerName: getPlayerName(state.openMirrorPid),
+              answers: {
+                worry: state.mirrorRevealMap[`${state.openMirrorPid}_worry`] ? openMirrorPlayerSub.mirror?.worry : '',
+                wish: state.mirrorRevealMap[`${state.openMirrorPid}_wish`] ? openMirrorPlayerSub.mirror?.wish : '',
+                letter: state.mirrorRevealMap[`${state.openMirrorPid}_letter`] ? openMirrorPlayerSub.mirror?.letter : '',
+              },
+            }
+          : null,
+        publicRanked: state.phase === 'opening'
+          ? compute2027AwardsSummary().ranked.map((r) => ({ rank: r.rank, id: r.player.id, name: r.player.name, totalScore: r.totalScore }))
+          : [],
+        updatedAt: Date.now(),
+      };
+
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+          buzzerCode: state.sessionCode,
+          hubRoomCode: state.roomCode || '',
+          activeGame: 'timecapsule',
+          targetPage: 'timecapsule.html',
+          exitTo: '',
+          timecapsuleState: payload,
+          updatedAt: Date.now(),
+        }, { merge: true });
+      } catch (err) {
+        console.warn('타임캡슐 동기화 오류:', err);
+      }
+    }
+
+    function attachHostSessionListener() {
+      if (state.mode !== 'host' || connectionMode !== 'live' || !db || !state.sessionCode) return;
+      if (state.unsubSession) { state.unsubSession(); state.unsubSession = null; }
+      try {
+        state.unsubSession = onSnapshot(
+          doc(db, 'custom_buzzers', state.sessionCode),
+          (snap) => {
+            if (!snap.exists()) return;
+            const d = snap.data();
+
+            // 1) QR로 새로 들어온 친구 자동 등록 + 마니또 배정
+            if (d.tcJoinRequests && typeof d.tcJoinRequests === 'object') {
+              let joinedAny = false;
+              Object.values(d.tcJoinRequests).forEach((req) => {
+                if (!req || !req.id || !req.name) return;
+                if (!state.players.some((p) => p.id === req.id || normName(p.name) === normName(req.name))) {
+                  state.players.push({
+                    id: req.id,
+                    name: String(req.name).trim().slice(0, 12),
+                    color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
+                  });
+                  // 기존 제출자가 있으면 기존 마니또를 깨지 않고 신규 참가자에게만 타겟 배정
+                  const alreadySubmittedCount = getValidSubmissions().length;
+                  if (alreadySubmittedCount === 0) {
+                    generateFairManittoMap(true);
+                  } else {
+                    const others = state.players.filter((x) => x.id !== req.id);
+                    if (others.length > 0) {
+                      state.manittoMap[req.id] = others[Math.floor(Math.random() * others.length)].id;
+                    }
+                  }
+                  joinedAny = true;
+                  showToast(`👋 ${req.name}님이 타임캡슐에 입장했습니다!`, 'info');
+                }
+              });
+              if (joinedAny) {
+                if (state.phase === 'collecting') updateHostCollectingPartial();
+                else renderFull();
+                syncLiveSessionToFirestore().catch(() => {});
+              }
+            }
+
+            // 2) 참가자 스마트폰 제출 실시간 수신
+            if (d.tcSubmissions && typeof d.tcSubmissions === 'object' && state.phase === 'collecting') {
+              Object.values(d.tcSubmissions).forEach((sub) => {
+                if (!sub || !sub.playerId || !sub.mandatory?.text) return;
+                if (sub.runId !== state.runId) return;
+                const prev = state.submissionsMap[sub.playerId];
+                if (!prev || prev.submittedAt !== sub.submittedAt || prev.runId !== state.runId) {
+                  if (!state.players.some((p) => p.id === sub.playerId)) {
+                    state.players.push({
+                      id: sub.playerId,
+                      name: sub.playerName || '참가자',
+                      color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
+                    });
+                  }
+                  upsertSubmission(sub.playerId, sub.playerName, sub);
+                }
+              });
+            }
+
+            // 3) 접속 중인 폰 수 배지 갱신
+            if (d.connectedPhones && typeof d.connectedPhones === 'object') {
+              state.connectedPhones = d.connectedPhones;
+              const badge = document.getElementById('host-phone-count-badge');
+              if (badge) {
+                const cnt = getActiveConnectedPhonesCount();
+                badge.textContent = `📱 폰 연결: ${cnt}명`;
+                badge.className = `px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${cnt > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}`;
+              }
+            }
+          },
+          (err) => console.warn('타임캡슐 호스트 리스너 오류:', err)
+        );
+      } catch (_) {}
+    }
+
+    // 스마트폰 신원 복구
+    async function hydratePhoneIdentity(qRoom, qPid, qName) {
+      const targetRoom = String(qRoom || state.sessionCode || '').trim().toUpperCase();
+      let pid = String(qPid || '').trim();
+      let pname = String(qName || '').trim();
+
+      try {
+        const hubRaw = safeLSGet(LS_PLAYER_SESSION, '');
+        if (hubRaw) {
+          const p = JSON.parse(hubRaw);
+          if (p?.playerId && (!targetRoom || String(p.roomCode || '').toUpperCase() === targetRoom)) {
+            if (!pid) pid = String(p.playerId).trim();
+            if (!pname && p.playerName) pname = String(p.playerName).trim();
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const localRaw = safeLSGet(LS_PHONE_ID, '');
+        if (localRaw) {
+          const p = JSON.parse(localRaw);
+          if (!targetRoom || String(p?.roomCode || '').toUpperCase() === targetRoom) {
+            if (!pid && p?.playerId) pid = String(p.playerId).trim();
+            if (!pname && p?.playerName) pname = String(p.playerName).trim();
+          }
+        }
+      } catch (_) {}
+
+      if (pid && !pname && connectionMode === 'live' && db && targetRoom) {
+        try {
+          const snap = await getDoc(doc(db, 'rooms', targetRoom, 'players', pid));
+          if (snap.exists() && snap.data()?.name) pname = String(snap.data().name).trim();
+        } catch (_) {}
+      }
+
+      state.phonePid = pid;
+      state.phoneMyName = pname;
+      if (pid && pname) {
+        state.phoneMyId = pid;
+        savePhoneIdentityLocal();
+      }
+    }
+
+    function savePhoneIdentityLocal() {
+      safeLSSet(LS_PHONE_ID, JSON.stringify({
+        roomCode: state.sessionCode,
+        playerId: state.phoneMyId || state.phonePid,
+        playerName: state.phoneMyName,
+      }));
+    }
+
+    async function reportPhonePresence() {
+      if (state.mode !== 'phone' || connectionMode !== 'live' || !db || !state.sessionCode) return;
+      const key = state.phoneMyId || state.phonePid || `guest_${Date.now()}`;
+      try {
+        await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+          connectedPhones: { [key]: { id: key, name: state.phoneMyName || '참가자', at: Date.now() } },
+        }, { merge: true });
+      } catch (_) {}
+    }
+
+    function attachPhoneSessionListener() {
+      if (connectionMode !== 'live' || !db || !state.sessionCode) return;
+      if (state.unsubSession) { state.unsubSession(); state.unsubSession = null; }
+      reportPhonePresence();
+
+      if (state.phoneHeartbeatTimer) clearInterval(state.phoneHeartbeatTimer);
+      state.phoneHeartbeatTimer = setInterval(() => reportPhonePresence(), 30000);
+
+      state.unsubSession = onSnapshot(
+        doc(db, 'custom_buzzers', state.sessionCode),
+        (snap) => {
+          if (!snap.exists()) { renderFull(); return; }
+          const docData = snap.data();
+
+          if (docData.exitTo === 'hub' && state.phoneSawOwnSession && window.location.protocol !== 'blob:') {
+            const hubCode = docData.hubRoomCode || state.roomCode || state.sessionCode;
+            const pidEnc = encodeURIComponent(state.phoneMyId || state.phonePid || '');
+            window.location.href = `index.html?room=${encodeURIComponent(hubCode)}&role=player&pid=${pidEnc}`;
+            return;
+          }
+          if (docData.targetPage === 'timecapsule.html' || docData.activeGame === 'timecapsule') {
+            state.phoneSawOwnSession = true;
+          }
+
+          const data = docData.timecapsuleState || null;
+          if (!data) { renderFull(); return; }
+          const prevPhase = state.phoneData?.phase;
+          const prevRunId = state.phoneData?.runId;
+          const prevSubmitted = state.phoneHasSubmitted;
+          state.phoneData = data;
+          if (data.hubRoomCode && !state.roomCode) state.roomCode = data.hubRoomCode;
+
+          if (prevRunId && prevRunId !== data.runId) {
+            state.phoneStep = 1;
+            state.phoneMandatoryText = '';
+            state.phoneMandatoryPts = 3;
+            state.phoneBonuses = [];
+            state.phoneMirror = { worry: '', wish: '', letter: '' };
+            state.phoneHasSubmitted = false;
+            state.phoneEditingAgain = false;
+          }
+
+          const allP = Array.isArray(data.players) ? data.players : [];
+          if (allP.length > 0) {
+            let matched = null;
+            if (state.phonePid) matched = allP.find((p) => p.id === state.phonePid);
+            if (!matched && state.phoneMyId) matched = allP.find((p) => p.id === state.phoneMyId);
+            if (!matched && state.phoneMyName) matched = allP.find((p) => normName(p.name) === normName(state.phoneMyName));
+            if (matched) {
+              state.phoneMyId = matched.id;
+              state.phoneMyName = matched.name;
+              savePhoneIdentityLocal();
+            } else if (state.phonePid && state.phoneMyName && !state.phoneHandledJoin && data.phase === 'collecting') {
+              state.phoneHandledJoin = true;
+              state.phoneMyId = state.phonePid;
+              setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+                tcJoinRequests: { [state.phonePid]: { id: state.phonePid, name: state.phoneMyName, at: Date.now() } },
+              }, { merge: true }).catch(() => {});
+            }
+          }
+
+          const subIds = Array.isArray(data.submittedPlayerIds) ? data.submittedPlayerIds : [];
+          if (state.phoneMyId && subIds.includes(state.phoneMyId)) state.phoneHasSubmitted = true;
+
+          // 입력 중일 때 다른 사람 제출로 인해 키보드 포커스/한글 IME 조합이 끊기지 않도록 가드!
+          const isEditingNow =
+            data.phase === 'collecting' && prevPhase === 'collecting' &&
+            (!state.phoneHasSubmitted || state.phoneEditingAgain) &&
+            prevSubmitted === state.phoneHasSubmitted &&
+            !!state.phoneMyId;
+
+          if (isEditingNow) {
+            const cEl = document.getElementById('phone-tc-sub-count');
+            if (cEl) cEl.textContent = `${data.submittedCount || 0} / ${allP.length}명 제출 완료`;
+            return;
+          }
+
+          const uiSig = [
+            state.phoneMyId,
+            state.phoneMyName,
+            data.runId,
+            data.phase,
+            data.submittedCount,
+            state.phoneHasSubmitted ? 1 : 0,
+            state.phoneEditingAgain ? 1 : 0,
+            data.openTab,
+            data.openTargetId,
+            data.openMirrorPid,
+            JSON.stringify(data.publicPredictions || []),
+            JSON.stringify(data.publicMirror || {}),
+            JSON.stringify(data.publicRanked || []),
+            allP.map((p) => p.id).join(','),
+          ].join('|');
+
+          if (uiSig === state.phoneUiSig) return;
+          state.phoneUiSig = uiSig;
+          renderFull();
+        },
+        (err) => console.warn('타임캡슐 폰 리스너 오류:', err)
+      );
+    }
+
+    async function sendPhoneTimecapsuleSubmit() {
+      const d = state.phoneData;
+      if (!d || d.phase !== 'collecting' || !state.phoneMyId) return;
+      const mandText = String(state.phoneMandatoryText || '').trim();
+      if (!mandText) {
+        showToast('필수 예언 내용을 한 줄 이상 적어 주세요!', 'warn');
+        state.phoneStep = 1;
+        state.phoneUiSig = '';
+        renderFull();
+        return;
+      }
+
+      const mandTargetId = (d.manittoMap && d.manittoMap[state.phoneMyId])
+        || (d.players || []).find((p) => p.id !== state.phoneMyId)?.id || '';
+
+      const cleanBonuses = state.phoneBonuses
+        .filter((b) => b.targetId && String(b.text || '').trim())
+        .slice(0, 2)
+        .map((b) => ({ targetId: b.targetId, text: String(b.text).trim().slice(0, 120), points: Number(b.points || 3) }));
+
+      const rec = {
+        playerId: state.phoneMyId,
+        playerName: state.phoneMyName || '참가자',
+        runId: d.runId,
+        submittedAt: Date.now(),
+        mandatory: { targetId: mandTargetId, text: mandText.slice(0, 120), points: Number(state.phoneMandatoryPts || 3) },
+        bonuses: cleanBonuses,
+        mirror: {
+          worry: String(state.phoneMirror.worry || '').trim().slice(0, 120) || '올 한 해도 별 탈 없이 무사히!',
+          wish: String(state.phoneMirror.wish || '').trim().slice(0, 120) || '2027년 건강하고 행복하게 보내기!',
+          letter: String(state.phoneMirror.letter || '').trim().slice(0, 140) || '2027년 말의 나야, 고생 많았어!',
+        },
+      };
+
+      getAudioCtx();
+      if (connectionMode === 'live' && db && state.sessionCode) {
+        try {
+          await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+            tcSubmissions: { [state.phoneMyId]: rec },
+          }, { merge: true });
+        } catch (err) {
+          console.warn('타임캡슐 제출 오류:', err);
+          showToast('네트워크 지연으로 제출에 실패했습니다. 다시 눌러주세요!', 'error');
+          return;
+        }
+      }
+
+      state.phoneHasSubmitted = true;
+      state.phoneEditingAgain = false;
+      state.phoneUiSig = '';
+      sfx.pillDrop();
+      if (navigator.vibrate) navigator.vibrate([70, 35, 70]);
+      renderFull();
+      showToast('⏳ 2027 타임캡슐에 봉인 투입 완료!!', 'success');
+    }
+
+    // =========================================================================
+    // 10. Host UI Renderers (Header, Collecting, Sealing, Sealed, Opening 3-Tab)
+    // =========================================================================
+    function renderHeader() {
+      const phoneCnt = getActiveConnectedPhonesCount();
+      return `
+        <header class="shrink-0 z-30 bg-bgDark/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-2.5">
+          <div class="w-full max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="text-base sm:text-lg font-black text-white flex items-center gap-1.5">
+                <span>⏳</span>
+                <span>2027 <span class="text-gold">타임캡슐</span></span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-lg bg-gold/20 border border-gold/50 text-gold font-black text-[11px]">CODE ${escapeHtml(state.sessionCode)}</span>
+              <span id="host-phone-count-badge" class="px-2.5 py-0.5 rounded-lg text-[11px] font-black border ${phoneCnt > 0 ? 'bg-emerald/20 border-emerald text-emerald' : 'bg-slate-800 border-white/15 text-slate-400'}">
+                📱 폰 연결: ${phoneCnt}명
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__tc.openUnlockModal()" class="px-3 py-1.5 rounded-xl bg-violetNeon/25 hover:bg-violetNeon/40 border border-violetNeon text-xs font-black text-purple-100 transition">🔓 저장된 캡슐 열기</button>
+              <button onclick="window.__tc.openQr()" class="px-3 py-1.5 rounded-xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-xs font-black text-cyan-100 transition">📱 참여 QR</button>
+              <button onclick="window.__tc.resendPhones()" class="px-3 py-1.5 rounded-xl bg-sideA/20 hover:bg-sideA/35 border border-sideA/50 text-xs font-black text-pink-200 transition">📡 폰 재호출</button>
+              ${state.phase === 'collecting' ? `
+                <button onclick="window.__tc.openParticipants()" class="px-3 py-1.5 rounded-xl bg-emerald/20 hover:bg-emerald/35 border border-emerald/50 text-xs font-black text-emerald transition">👥 참가자 (${state.players.length}명)</button>
+              ` : ''}
+              <button onclick="window.__tc.toggleSound()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-black ${state.soundEnabled ? 'text-gold' : 'text-slate-500'} transition">${state.soundEnabled ? '🔊' : '🔇'}</button>
+              <button onclick="window.__tc.toggleFullscreen()" class="px-3 py-1.5 rounded-xl ${state.isFullscreen ? 'bg-gold text-bgDark' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black transition">${state.isFullscreen ? '🗗 창모드' : '🖥️ 전체화면'}</button>
+              <button onclick="window.__tc.goHub()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">🏠 허브로</button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    // 1) 봉인 작성실 화면 (Collecting)
+    function renderHostCollectingView() {
+      const validSubs = getValidSubmissions();
+      const totalP = state.players.length;
+      const allDone = totalP >= 2 && validSubs.length >= totalP;
+      const totalPreds = getTotalPredictionsCount();
+
+      return `
+        <div class="flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <!-- 좌측 7칸: 타임캡슐 챔버 무대 -->
+          <div class="lg:col-span-7 neon-card rounded-3xl p-5 sm:p-7 border border-gold/45 flex flex-col justify-between items-center relative overflow-hidden min-h-[500px]">
+            <div class="w-full text-center space-y-1.5 z-10">
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <span class="px-3.5 py-1 rounded-full bg-gold/20 border border-gold/60 text-gold text-xs font-black">🔮 필수 예언 1개 + 자유 최대 2명</span>
+                <span class="px-3.5 py-1 rounded-full bg-sideB/20 border border-sideB/60 text-sideB text-xs font-black">🪞 1년 전의 나 vs 지금의 나</span>
+              </div>
+              <h1 class="text-2xl sm:text-4xl font-black text-white break-keep leading-tight pt-1">
+                2027년 말에 열어볼 <span class="text-gold">타임캡슐</span>을 채워주세요!
+              </h1>
+              <p class="text-xs sm:text-sm text-slate-300">
+                모든 내용은 2027년 말 개봉 전까지 100% 비밀로 봉인됩니다! (🟢+1점 · 🟡+3점 · 🔥+5점 배점 베팅)
+              </p>
+            </div>
+
+            <!-- 캡슐 알약 낙하 애니메이션 레이어 -->
+            <div id="pill-anim-layer" class="pointer-events-none absolute inset-0 z-30"></div>
+
+            <!-- 미래형 금속·유리 타임캡슐 챔버 -->
+            <div id="capsule-chamber-box" class="relative w-full max-w-[490px] mt-12 mb-3 z-10 flex flex-col items-center">
+              <!-- 상단 캡슐 금속 뚜껑 -->
+              <div class="capsule-cap-top w-64 sm:w-72 h-7 rounded-t-3xl flex items-center justify-center">
+                <div class="w-28 h-2 rounded-full bg-bgDark/80"></div>
+              </div>
+
+              <!-- 투명 유리 챔버 몸통 -->
+              <div class="capsule-chamber w-full h-56 sm:h-64 rounded-[34px] p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="pointer-events-none absolute -top-10 -left-10 w-40 h-80 bg-white/10 rotate-12 blur-md"></div>
+
+                <div class="relative z-10 flex items-center justify-between gap-2">
+                  <span class="px-3.5 py-1 rounded-full bg-bgDark/85 border border-gold/60 text-gold font-black text-xs">
+                    ⏳ 2027 봉인 챔버
+                  </span>
+                  <span id="host-capsule-stats-pill" class="px-3 py-1 rounded-full bg-bgDark/85 border border-sideB/50 text-sideB font-black text-xs tabular-nums">
+                    제출 ${validSubs.length}/${totalP}명 · 예언 ${totalPreds}개
+                  </span>
+                </div>
+
+                <!-- 안에 쌓이는 빛나는 캡슐 알약들 -->
+                <div id="chamber-pills-pile" class="relative z-10 flex flex-wrap-reverse items-end justify-center gap-2 pt-2 min-h-[115px] content-start"></div>
+              </div>
+
+              <!-- 하단 금속 받침 -->
+              <div class="capsule-cap-top w-64 sm:w-72 h-5 rounded-b-3xl opacity-85"></div>
+            </div>
+
+            <!-- 영구 봉인 버튼 -->
+            <div class="w-full flex flex-wrap items-center justify-center gap-2.5 z-10 pt-1">
+              <button id="host-seal-btn" onclick="window.__tc.openSealModal()"
+                ${validSubs.length < 1 ? 'disabled' : ''}
+                class="px-8 sm:px-10 py-4 rounded-2xl font-black text-base sm:text-lg shadow-2xl transition ${allDone ? 'bg-gradient-to-r from-gold via-amber-400 to-emerald text-bgDark glow-gold animate-bounce' : (validSubs.length >= 1 ? 'bg-gold/85 hover:bg-gold text-bgDark' : 'bg-slate-800 text-slate-500 cursor-not-allowed')}">
+                ${allDone
+                  ? '🔒 전원 작성 완료! 2027 타임캡슐 영구 봉인하기! →'
+                  : (validSubs.length >= 1
+                      ? `🔒 현재 ${validSubs.length}/${totalP}명 작성됨 (영구 봉인 가능)`
+                      : `⏳ 참가자들이 작성하면 봉인 버튼이 열립니다 (0/${totalP}명)`)}
+              </button>
+            </div>
+          </div>
+
+          <!-- 우측 5칸: 실시간 작성 현황 & PC/AI 테스트 버튼 -->
+          <div class="lg:col-span-5 neon-card rounded-3xl p-5 border border-white/15 flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base sm:text-lg font-black text-gold">📋 참가자 봉인 현황</h2>
+                  <p class="text-[11px] text-slate-400">비밀 마니또는 겹치지 않게 1:1 자동 배정됩니다!</p>
+                </div>
+                <button onclick="window.__tc.reshuffleManitto()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-[11px] font-black text-slate-200 transition">
+                  🔀 마니또 재배정
+                </button>
+              </div>
+
+              <div id="host-sub-status-grid" class="grid grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- 방장 / 테스트 편의 메뉴 -->
+            <div class="space-y-2.5 pt-3 border-t border-white/10">
+              <div class="text-xs font-bold text-slate-400">💡 미리보기 테스트 · PC 대리 작성:</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button onclick="window.__tc.openPcWriteModal()" class="py-3 px-4 rounded-2xl bg-violetNeon/25 hover:bg-violetNeon/40 border border-violetNeon text-purple-100 font-black text-xs sm:text-sm transition">
+                  ✍️ PC에서 직접 작성
+                </button>
+                <button onclick="window.__tc.aiFillSamples()" class="py-3 px-4 rounded-2xl bg-gold/20 hover:bg-gold/35 border border-gold/60 text-gold font-black text-xs sm:text-sm transition">
+                  🤖 AI 예시 자동 채우기
+                </button>
+              </div>
+              <button onclick="window.__tc.openParticipants()" class="w-full py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-300 font-bold text-xs transition">
+                👥 참가자 명단 관리 (${totalP}명)
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateHostCollectingPartial() {
+      const validSubs = getValidSubmissions();
+      const totalP = state.players.length;
+      const allDone = totalP >= 2 && validSubs.length >= totalP;
+      const totalPreds = getTotalPredictionsCount();
+      const subMap = new Map(validSubs.map((s) => [s.playerId, s]));
+
+      const statsPill = document.getElementById('host-capsule-stats-pill');
+      if (statsPill) statsPill.textContent = `제출 ${validSubs.length}/${totalP}명 · 예언 ${totalPreds}개`;
+
+      const sealBtn = document.getElementById('host-seal-btn');
+      if (sealBtn) {
+        sealBtn.disabled = validSubs.length < 1;
+        sealBtn.className = `px-8 sm:px-10 py-4 rounded-2xl font-black text-base sm:text-lg shadow-2xl transition ${allDone ? 'bg-gradient-to-r from-gold via-amber-400 to-emerald text-bgDark glow-gold animate-bounce' : (validSubs.length >= 1 ? 'bg-gold/85 hover:bg-gold text-bgDark' : 'bg-slate-800 text-slate-500 cursor-not-allowed')}`;
+        sealBtn.textContent = allDone
+          ? '🔒 전원 작성 완료! 2027 타임캡슐 영구 봉인하기! →'
+          : (validSubs.length >= 1
+              ? `🔒 현재 ${validSubs.length}/${totalP}명 작성됨 (영구 봉인 가능)`
+              : `⏳ 참가자들이 작성하면 봉인 버튼이 열립니다 (0/${totalP}명)`);
+      }
+
+      const grid = document.getElementById('host-sub-status-grid');
+      if (grid) {
+        grid.innerHTML = state.players.map((p) => {
+          const sub = subMap.get(p.id);
+          const cnt = sub ? (1 + (sub.bonuses?.length || 0)) : 0;
+          return `
+            <div class="rounded-2xl p-3 border-2 flex items-center justify-between gap-2 transition ${sub ? 'bg-emerald/15 border-emerald/70' : 'bg-slate-900/80 border-white/10'}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0" style="background:${p.color}; color:#0b0e1d;">
+                  ${escapeHtml(p.name.slice(0, 2))}
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-black text-white truncate">${escapeHtml(p.name)}</div>
+                  <div class="text-[10px] font-bold ${sub ? 'text-emerald' : 'text-slate-400'}">
+                    ${sub ? `예언 ${cnt}개 · 거울 완료` : '작성 중...'}
+                  </div>
+                </div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-black ${sub ? 'bg-emerald text-bgDark' : 'bg-slate-800 text-slate-400 animate-pulse'}">
+                ${sub ? '💊 완료!' : '대기'}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+      renderMiniPillsInsideChamber();
+    }
+
+    // 2) 3, 2, 1 봉인 카운트다운 연출
+    function renderHostSealingView() {
+      return `
+        <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-6">
+          <div class="text-6xl sm:text-7xl animate-bounce">🔒⏳</div>
+          <div key="${state.sealCountdownVal}" class="animate-seal-pop text-8xl sm:text-9xl font-black text-gold drop-shadow-[0_0_32px_rgba(255,209,102,0.85)]">
+            ${state.sealCountdownVal}
+          </div>
+          <div class="text-xl sm:text-3xl font-black text-white">2027년 말까지 영구 봉인하는 중...</div>
+        </div>
+      `;
+    }
+
+    // 3) 봉인 완료 증서 + 3중 백업 + 즉시 개봉 테스트 체험 화면
+    function renderHostSealedView() {
+      const validSubs = getValidSubmissions();
+      const totalPreds = getTotalPredictionsCount();
+      const dDay = getDaysUntilTarget();
+
+      return `
+        <div class="flex-1 flex items-center justify-center p-4 sm:p-6">
+          <div class="animate-pop neon-card rounded-[36px] p-6 sm:p-10 max-w-3xl w-full border-4 border-gold glow-gold text-center space-y-6">
+            <div class="space-y-2">
+              <span class="inline-block px-4 py-1 rounded-full bg-gold/20 border border-gold text-gold text-xs sm:text-sm font-black">
+                🔒 PERMANENTLY SEALED · D-${dDay}
+              </span>
+              <h1 class="text-3xl sm:text-5xl font-black text-white break-keep">${escapeHtml(state.capsuleTitle)} 봉인 완료!</h1>
+              <p class="text-sm text-slate-300">
+                참여 <b class="text-white">${validSubs.length}명</b> · 봉인된 예언 <b class="text-gold">${totalPreds}개</b> · 1년 전의 나 거울 기록 <b class="text-sideB">${validSubs.length}세트</b>
+              </p>
+            </div>
+
+            <!-- 고유 캡슐 코드 & 개봉 예정일 카드 -->
+            <div class="rounded-3xl p-5 bg-slate-950/90 border-2 border-gold/60 space-y-2">
+              <div class="text-xs font-bold text-slate-400">2027년 말 개봉식용 고유 캡슐 코드 (클라우드 영구 저장됨 ☁️)</div>
+              <div class="flex flex-wrap items-center justify-center gap-3">
+                <span class="text-3xl sm:text-5xl font-black tracking-wider text-gold">${escapeHtml(state.capsuleCode)}</span>
+                <button onclick="window.__tc.copyCode()" class="px-4 py-2 rounded-xl bg-gold/20 hover:bg-gold/35 border border-gold text-gold text-xs font-black transition">📋 코드 복사</button>
+              </div>
+              <div class="text-xs font-bold text-emerald">개봉 예정일: ${escapeHtml(state.openTargetDate)} · 비밀번호는 방장님만 꼭 기억해 두세요!</div>
+            </div>
+
+            <!-- 3중 영구 보존 다운로드 버튼 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button onclick="window.__tc.downloadBackup()" class="touch-btn py-4 px-5 rounded-2xl bg-sideB/20 hover:bg-sideB/35 border-2 border-sideB text-cyan-100 font-black text-sm sm:text-base transition">
+                💾 백업 파일(.json) 다운로드 (강력 추천!)
+              </button>
+              <button onclick="window.__tc.downloadSealPng()" class="touch-btn py-4 px-5 rounded-2xl bg-emerald/20 hover:bg-emerald/35 border-2 border-emerald text-emerald font-black text-sm sm:text-base transition">
+                🖼️ 공식 봉인 증서(PNG) 저장 (단톡방용)
+              </button>
+            </div>
+
+            <!-- 개봉식 미리 체험 (테스트 기능!) -->
+            <div class="pt-4 border-t border-white/10 space-y-3">
+              <div class="text-xs font-bold text-purple-200">🧪 방장님 전용 테스트 기능 — 2027년 개봉 청문회와 타임머신 거울이 어떻게 진행되는지 미리 체험해 보세요!</div>
+              <div class="flex flex-wrap items-center justify-center gap-3">
+                <button onclick="window.__tc.testOpenCeremony()" class="touch-btn px-8 py-4 rounded-2xl bg-gradient-to-r from-violetNeon via-sideA to-gold hover:brightness-110 text-white font-black text-base shadow-2xl glow-violet transition">
+                  🧪 개봉식 미리 체험하기 (테스트) →
+                </button>
+                <button onclick="window.__tc.resetNewCapsule()" class="px-5 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
+                  🔄 새 타임캡슐 처음부터 만들기
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 4) 2027 개봉식 화면 (3개 탭: 🔮 예언 청문회 / 🪞 1년 전의 나 / 🏆 최종 점수·어워드)
+    function renderHostOpeningView() {
+      const { judgedCount, totalPreds } = compute2027AwardsSummary();
+      let tabContent = '';
+      if (state.openTab === 'mirror') tabContent = renderOpenMirrorTab();
+      else if (state.openTab === 'awards') tabContent = renderOpenAwardsTab();
+      else tabContent = renderOpenPredictionsTab();
+
+      return `
+        <div class="flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-5 flex flex-col gap-4">
+          <!-- 개봉식 상단 탭 네비게이션 -->
+          <div class="neon-card rounded-3xl px-4 py-3 border border-violetNeon/45 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-3 py-1 rounded-full ${state.isTestPreview ? 'bg-sideA text-white' : 'bg-gold text-bgDark'} text-xs font-black">
+                ${state.isTestPreview ? '🧪 개봉식 미리 체험 중' : '🔓 2027 개봉식 진행 중'}
+              </span>
+              <span class="text-sm sm:text-base font-black text-white">${escapeHtml(state.capsuleTitle)}</span>
+              <span class="text-xs font-bold text-slate-400">(${escapeHtml(state.capsuleCode)})</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="window.__tc.setOpenTab('predictions')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition ${state.openTab === 'predictions' ? 'bg-gold text-bgDark glow-gold' : 'bg-slate-800 text-slate-300 hover:text-white'}">
+                🔮 1부 · 예언 청문회 (${judgedCount}/${totalPreds})
+              </button>
+              <button onclick="window.__tc.setOpenTab('mirror')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition ${state.openTab === 'mirror' ? 'bg-sideB text-bgDark glow-cyan' : 'bg-slate-800 text-slate-300 hover:text-white'}">
+                🪞 2부 · 1년 전의 나 vs 지금의 나
+              </button>
+              <button onclick="window.__tc.setOpenTab('awards')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition ${state.openTab === 'awards' ? 'bg-emerald text-bgDark glow-emerald' : 'bg-slate-800 text-slate-300 hover:text-white'}">
+                🏆 3부 · 최종 점수 &amp; 어워드
+              </button>
+              ${state.isTestPreview ? `
+                <button onclick="window.__tc.backToSealCert()" class="px-3.5 py-2 rounded-xl bg-sideA/25 border border-sideA text-pink-200 text-xs font-black">← 봉인 증서로</button>
+              ` : ''}
+            </div>
+          </div>
+
+          ${tabContent}
+        </div>
+      `;
+    }
+
+    // 개봉식 1부: 타겟별 상대방 예언 청문회 & 적중 판정
+    function renderOpenPredictionsTab() {
+      const targetId = state.openTargetId || state.players[0]?.id || '';
+      const targetPlayer = getPlayerObj(targetId);
+      const targetPreds = state.predictionsFlat.filter((p) => p.targetId === targetId);
+
+      return `
+        <div class="flex-1 flex flex-col gap-4">
+          <!-- 타겟 친구 선택 바 -->
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            ${state.players.map((p) => {
+              const list = state.predictionsFlat.filter((pr) => pr.targetId === p.id);
+              const done = list.filter((pr) => !!pr.judgment).length;
+              const isCur = p.id === targetId;
+              const allDone = list.length > 0 && done === list.length;
+              return `
+                <button onclick="window.__tc.selectOpenTarget('${p.id}')"
+                  class="touch-btn px-4 py-2.5 rounded-2xl border-2 text-xs sm:text-sm font-black transition flex items-center gap-2 ${isCur ? 'bg-gold text-bgDark border-white glow-gold scale-105' : (allDone ? 'bg-emerald/15 border-emerald/60 text-emerald' : 'bg-slate-900/90 border-white/15 text-white hover:border-gold/60')}">
+                  <span>${escapeHtml(p.name)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] ${isCur ? 'bg-bgDark/20 text-bgDark' : 'bg-white/10 text-slate-200'} tabular-nums">${done}/${list.length}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- 무대 헤더 -->
+          <div class="neon-card rounded-3xl p-4 sm:p-5 border border-gold/40 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-black text-gold">🎤 2027 진실 청문회 무대</div>
+              <h2 class="text-xl sm:text-3xl font-black text-white mt-0.5">
+                <span class="text-sideB">${escapeHtml(targetPlayer.name)}</span>님에게 도착한 2027 예언 (${targetPreds.length}개)
+              </h2>
+            </div>
+            <div class="text-xs text-slate-300">카드를 열어 내용을 읽고, 당사자 해명 후 <b>적중/반타작/실패</b>를 판정하면 예언가 정체가 공개됩니다!</div>
+          </div>
+
+          <!-- 타겟 예언 카드 그리드 -->
+          ${targetPreds.length === 0 ? `
+            <div class="neon-card rounded-3xl p-12 text-center text-slate-400 font-bold">이 참가자에게 도착한 예언이 없습니다.</div>
+          ` : `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              ${targetPreds.map((pr, idx) => {
+                const tier = getTierMeta(pr.points);
+                if (!pr.revealed) {
+                  return `
+                    <button onclick="window.__tc.revealPred('${pr.id}')"
+                      class="touch-btn neon-card rounded-3xl p-8 min-h-[240px] border-2 border-dashed border-gold/70 hover:bg-slate-900 flex flex-col items-center justify-center gap-3 text-center transition">
+                      <div class="text-5xl animate-float">💊🔮</div>
+                      <div class="flex items-center gap-2">
+                        <span class="px-3 py-0.5 rounded-full border text-xs font-black ${tier.badgeCls}">${tier.emoji} ${tier.label}</span>
+                        <span class="px-3 py-0.5 rounded-full bg-white/10 text-xs font-black text-slate-200">${pr.isMandatory ? '🎯 비밀 마니또 필수 예언' : '⚡ 자유 저격 예언'}</span>
+                      </div>
+                      <div class="text-lg font-black text-gold">예언 #${idx + 1} · 클릭해서 봉인 개봉!!</div>
+                    </button>
+                  `;
+                }
+
+                const judged = !!pr.judgment;
+                const borderCls = pr.judgment === 'hit'
+                  ? 'border-emerald glow-emerald bg-emerald/10'
+                  : (pr.judgment === 'half'
+                      ? 'border-gold glow-gold bg-gold/10'
+                      : (pr.judgment === 'miss' ? 'border-sideA/70 bg-sideA/10' : 'border-sideB glow-cyan'));
+
+                return `
+                  <div class="animate-flip-open neon-card rounded-3xl p-5 sm:p-6 border-2 ${borderCls} flex flex-col justify-between gap-4 min-h-[240px]">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-3 py-0.5 rounded-full border text-xs font-black ${tier.badgeCls}">${tier.emoji} ${tier.label}</span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold text-slate-200">${pr.isMandatory ? '🎯 필수 마니또' : '⚡ 자유 저격'}</span>
+                      </div>
+                      ${judged ? `
+                        <span class="animate-pop px-3 py-1 rounded-full bg-violetNeon text-white text-xs font-black shadow">
+                          ✨ 예언가: ${escapeHtml(pr.authorName)} (${pr.earnedPoints > 0 ? `+${pr.earnedPoints}점!` : '0점'})
+                        </span>
+                      ` : `
+                        <span class="px-3 py-1 rounded-full bg-slate-800 border border-white/15 text-slate-300 text-xs font-bold">
+                          🔒 예언가: 판정 후 공개
+                        </span>
+                      `}
+                    </div>
+
+                    <div class="py-2 text-center">
+                      <div class="text-xl sm:text-3xl font-black text-white leading-snug break-keep">
+                        "${escapeHtml(pr.text)}"
+                      </div>
+                    </div>
+
+                    <!-- 방장 실시간 판정 버튼 3종 -->
+                    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
+                      <button onclick="window.__tc.judgePred('${pr.id}', 'hit')"
+                        class="touch-btn py-3 rounded-xl font-black text-xs sm:text-sm border-2 transition ${pr.judgment === 'hit' ? 'bg-emerald text-bgDark border-white shadow-lg' : 'bg-emerald/15 hover:bg-emerald/30 border-emerald/60 text-emerald'}">
+                        ⭕ 대적중 (+${pr.points}점)
+                      </button>
+                      <button onclick="window.__tc.judgePred('${pr.id}', 'half')"
+                        class="touch-btn py-3 rounded-xl font-black text-xs sm:text-sm border-2 transition ${pr.judgment === 'half' ? 'bg-gold text-bgDark border-white shadow-lg' : 'bg-gold/15 hover:bg-gold/30 border-gold/60 text-gold'}">
+                        🤝 반타작 (+1점)
+                      </button>
+                      <button onclick="window.__tc.judgePred('${pr.id}', 'miss')"
+                        class="touch-btn py-3 rounded-xl font-black text-xs sm:text-sm border-2 transition ${pr.judgment === 'miss' ? 'bg-sideA text-white border-white shadow-lg' : 'bg-sideA/15 hover:bg-sideA/30 border-sideA/60 text-pink-200'}">
+                        ❌ 실패 (0점)
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // 개봉식 2부: 🪞 1년 전의 나 vs 지금의 나 (타임머신 거울)
+    function renderOpenMirrorTab() {
+      const pid = state.openMirrorPid || state.players[0]?.id || '';
+      const player = getPlayerObj(pid);
+      const sub = state.submissionsMap[pid] || null;
+      const mirror = sub?.mirror || null;
+
+      return `
+        <div class="flex-1 flex flex-col gap-4">
+          <!-- 주인공 선택 바 -->
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            ${state.players.map((p) => {
+              const isCur = p.id === pid;
+              const openedAll = MIRROR_QUESTIONS.every((q) => !!state.mirrorRevealMap[`${p.id}_${q.key}`]);
+              return `
+                <button onclick="window.__tc.selectOpenMirror('${p.id}')"
+                  class="touch-btn px-4 py-2.5 rounded-2xl border-2 text-xs sm:text-sm font-black transition ${isCur ? 'bg-sideB text-bgDark border-white glow-cyan scale-105' : (openedAll ? 'bg-emerald/15 border-emerald/60 text-emerald' : 'bg-slate-900/90 border-white/15 text-white hover:border-sideB/60')}">
+                  ${openedAll ? '✓ ' : '🪞 '}${escapeHtml(p.name)}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="neon-card rounded-3xl p-4 sm:p-5 border border-sideB/45 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-black text-sideB">🪞 TIME MACHINE MIRROR</div>
+              <h2 class="text-xl sm:text-3xl font-black text-white mt-0.5">
+                1년 전의 <span class="text-gold">${escapeHtml(player.name)}</span> vs 지금의 <span class="text-emerald">${escapeHtml(player.name)}</span>
+              </h2>
+              <p class="text-xs text-slate-300 mt-0.5">카드를 열기 전에 "내가 작년에 뭐라고 썼을까?" 먼저 맞혀보고 클릭해 공개해 보세요!</p>
+            </div>
+            <button onclick="window.__tc.revealAllMirrorFor('${pid}')" class="px-4 py-2.5 rounded-xl bg-sideB/20 hover:bg-sideB/35 border border-sideB text-sideB text-xs font-black transition">
+              👀 3개 질문 한 번에 열기
+            </button>
+          </div>
+
+          ${!mirror ? `
+            <div class="neon-card rounded-3xl p-12 text-center text-slate-400 font-bold">이 참가자의 타임머신 거울 기록이 없습니다.</div>
+          ` : `
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 flex-1">
+              ${MIRROR_QUESTIONS.map((q) => {
+                const k = `${pid}_${q.key}`;
+                const isOpen = !!state.mirrorRevealMap[k];
+                if (!isOpen) {
+                  return `
+                    <button onclick="window.__tc.revealMirrorCard('${pid}', '${q.key}')"
+                      class="touch-btn neon-card rounded-3xl p-7 min-h-[260px] border-2 border-dashed border-sideB/65 hover:bg-slate-900 flex flex-col items-center justify-center gap-4 text-center transition">
+                      <span class="text-5xl animate-float">${q.emoji}</span>
+                      <div class="text-lg font-black text-white break-keep">${escapeHtml(q.title)}</div>
+                      <span class="px-4 py-2 rounded-xl bg-sideB/20 border border-sideB text-sideB text-xs font-black">
+                        🙈 작년에 뭐라고 썼을까? 클릭해 공개!
+                      </span>
+                    </button>
+                  `;
+                }
+                return `
+                  <div class="animate-flip-open neon-card rounded-3xl p-6 sm:p-7 min-h-[260px] border-2 border-gold glow-gold bg-gradient-to-br from-amber-500/15 via-slate-900/95 to-cyan-500/15 flex flex-col justify-between gap-4 text-center">
+                    <div class="space-y-1.5">
+                      <div class="text-4xl">${q.emoji}</div>
+                      <div class="text-sm font-black text-gold">${escapeHtml(q.title)}</div>
+                    </div>
+                    <div class="flex-1 flex items-center justify-center py-3">
+                      <p class="font-serifKr font-bold text-xl sm:text-2xl text-white leading-relaxed break-keep">
+                        "${escapeHtml(mirror[q.key] || '-')}"
+                      </p>
+                    </div>
+                    <div class="text-[11px] font-bold text-emerald pt-2 border-t border-white/10">
+                      ✨ 지금의 ${escapeHtml(player.name)}님은 어떻게 달라졌나요?
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // 개봉식 3부: 🏆 2027 최종 점수 & 특별 어워드
+    function renderOpenAwardsTab() {
+      const { ranked, awards, judgedCount, totalPreds } = compute2027AwardsSummary();
+      const maxScore = Math.max(1, ranked[0]?.totalScore || 1);
+
+      return `
+        <div class="flex-1 flex flex-col gap-5">
+          ${judgedCount < totalPreds ? `
+            <div class="rounded-2xl px-4 py-3 bg-gold/15 border border-gold text-gold text-xs sm:text-sm font-black text-center">
+              💡 아직 판정하지 않은 예언이 ${totalPreds - judgedCount}개 남아 있습니다! 1부 예언 청문회에서 모두 판정하면 최종 점수가 완성됩니다.
+            </div>
+          ` : ''}
+
+          <!-- 3대 특별 어워드 -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${awards.map((a) => `
+              <div class="animate-pop neon-card rounded-3xl p-5 border-2 border-gold/60 glow-gold text-center space-y-2.5">
+                <div class="text-4xl">${a.icon}</div>
+                <div class="text-lg font-black text-gold">${escapeHtml(a.title)}</div>
+                <div class="text-xs text-slate-300">${escapeHtml(a.desc)}</div>
+                <div class="pt-1">
+                  <span class="inline-block px-4 py-1.5 rounded-full bg-gold text-bgDark font-black text-sm sm:text-base">
+                    ${a.winners.length ? escapeHtml(a.winners.join(' · ')) : '아직 미정'}
+                  </span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- 예언 적중 점수 최종 순위표 -->
+          <div class="neon-card rounded-3xl p-5 sm:p-7 border border-white/15 space-y-3">
+            <h2 class="text-xl sm:text-2xl font-black text-white">📊 2027 예언 적중 최종 순위표</h2>
+            <div class="space-y-2.5">
+              ${ranked.map((r) => {
+                const medal = r.rank === 1 ? '🥇' : (r.rank === 2 ? '🥈' : (r.rank === 3 ? '🥉' : `${r.rank}위`));
+                const pct = r.totalScore > 0 ? Math.max(8, Math.round((r.totalScore / maxScore) * 100)) : 3;
+                return `
+                  <div class="rounded-2xl p-4 bg-slate-900/90 border-2 ${r.rank === 1 && r.totalScore > 0 ? 'border-gold glow-gold' : 'border-white/10'} space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-3">
+                        <span class="text-2xl font-black w-10 text-center ${r.rank === 1 ? 'text-gold' : 'text-slate-300'}">${medal}</span>
+                        <div>
+                          <div class="text-xl font-black text-white">${escapeHtml(r.player.name)}</div>
+                          <div class="text-xs text-slate-400">대적중 ${r.hitCount}회 (🔥잭팟 ${r.jackpotHits}) · 반타작 ${r.halfCount}회 · 실패 ${r.missCount}회</div>
+                        </div>
+                      </div>
+                      <div class="text-3xl font-black text-gold tabular-nums">${r.totalScore}점</div>
+                    </div>
+                    <div class="w-full h-4 rounded-full bg-slate-950 border border-white/10 overflow-hidden">
+                      <div class="result-bar-fill h-full rounded-full bg-gradient-to-r from-gold via-amber-400 to-emerald" style="width:${pct}%;"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3 pb-3">
+            <button onclick="window.__tc.downloadResultsPng()" class="touch-btn px-6 py-3.5 rounded-2xl bg-emerald hover:brightness-110 text-bgDark font-black text-sm sm:text-base shadow-lg">
+              🖼️ 2027 결과 포스터 저장 (PNG)
+            </button>
+            <button onclick="window.__tc.copyResults()" class="touch-btn px-6 py-3.5 rounded-2xl bg-sideB/25 hover:bg-sideB/40 border border-sideB text-cyan-100 font-black text-sm sm:text-base">
+              📋 카톡 공유용 결과 복사
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. Participant Smartphone View (?mode=phone)
+    // =========================================================================
+    function renderPhoneView() {
+      const d = state.phoneData;
+      if (!d) {
+        return `
+          <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
+            <div class="w-12 h-12 rounded-full border-4 border-gold/30 border-t-gold animate-spin"></div>
+            <div class="text-base font-black text-gold">타임캡슐 방(${escapeHtml(state.sessionCode)}) 연결 중...</div>
+          </div>
+        `;
+      }
+
+      const players = Array.isArray(d.players) ? d.players : [];
+      const me = players.find((p) => p.id === state.phoneMyId);
+
+      // 이름 선택 / 직접 입력
+      if (!me) {
+        return `
+          <div class="flex-1 flex flex-col justify-center p-5 max-w-md w-full mx-auto gap-5">
+            <div class="text-center space-y-1.5">
+              <span class="inline-block px-3.5 py-1 rounded-full bg-gold/20 border border-gold text-gold text-xs font-black">⏳ 2027 타임캡슐 · CODE ${escapeHtml(state.sessionCode)}</span>
+              <h1 class="text-2xl font-black text-white">본인 이름을 선택하세요!</h1>
+              <p class="text-xs text-slate-300">2027 상대방 예언과 1년 전의 나 기록을 비밀 봉인합니다!</p>
+            </div>
+            ${players.length > 0 ? `
+              <div class="grid grid-cols-2 gap-2.5">
+                ${players.map((p) => `
+                  <button onclick="window.__tc.phoneSelectSelf('${p.id}')" class="touch-btn p-4 rounded-2xl bg-slate-900/90 border-2 border-white/15 hover:border-gold text-base font-black text-white">
+                    ${escapeHtml(p.name)}
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
+            <div class="neon-card rounded-2xl p-4 border border-white/10 space-y-2.5">
+              <div class="text-xs font-bold text-slate-300">명단에 이름이 없다면 직접 입력하세요:</div>
+              <div class="flex gap-2">
+                <input id="phone-custom-join-name" maxlength="10" placeholder="내 이름 입력"
+                  class="flex-1 px-3.5 py-3 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-gold" />
+                <button onclick="window.__tc.phoneJoinCustom()" class="touch-btn px-5 py-3 rounded-xl bg-gold text-bgDark font-black text-sm shrink-0">입장</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const headerBar = `
+        <div class="shrink-0 neon-card rounded-2xl px-4 py-2.5 border border-white/15 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] font-black text-gold truncate">⏳ 2027 타임캡슐 · CODE ${escapeHtml(state.sessionCode)}</div>
+            <div class="text-base font-black text-white truncate">${escapeHtml(me.name)}</div>
+          </div>
+          <button onclick="window.__tc.phoneChangeSelf()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">이름변경</button>
+        </div>
+      `;
+
+      const phase = d.phase || 'collecting';
+
+      // A. 봉인 작성 단계 (Step 1: 상대방 예언 -> Step 2: 1년 전의 나)
+      if (phase === 'collecting') {
+        const showDone = state.phoneHasSubmitted && !state.phoneEditingAgain;
+        if (showDone) {
+          return `
+            <div class="flex-1 flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3">
+              ${headerBar}
+              <div class="flex-1 flex flex-col items-center justify-center text-center">
+                <div class="animate-pop neon-card rounded-3xl p-7 w-full border-2 border-emerald glow-emerald space-y-3">
+                  <div class="text-6xl animate-float">💊✨</div>
+                  <div class="text-2xl font-black text-emerald">타임캡슐 투입 완료!</div>
+                  <p class="text-xs text-slate-300 leading-relaxed">
+                    내 2027 예언과 1년 전 기록이<br/>비밀 타임캡슐 챔버에 안전하게 들어갔습니다!
+                  </p>
+                  <div id="phone-tc-sub-count" class="inline-block px-4 py-1.5 rounded-full bg-slate-900 border border-white/15 text-xs font-black text-gold tabular-nums">
+                    ${d.submittedCount || 0} / ${players.length}명 제출 완료
+                  </div>
+                  <div class="pt-2">
+                    <button onclick="window.__tc.phoneEditAgain()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200">
+                      ✏️ 봉인 전 수정하기
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        const mandTargetId = (d.manittoMap && d.manittoMap[me.id]) || players.find((x) => x.id !== me.id)?.id || '';
+        const mandTargetName = players.find((x) => x.id === mandTargetId)?.name || '친구';
+        const freeCandidates = players.filter((x) => x.id !== me.id);
+
+        return `
+          <div class="flex-1 flex flex-col p-4 max-w-md w-full mx-auto gap-3 pb-24">
+            ${headerBar}
+
+            <!-- 2단계 스텝 탭 -->
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
+              <button onclick="window.__tc.phoneSetStep(1)" class="py-2 rounded-xl text-xs font-black transition ${state.phoneStep === 1 ? 'bg-gold text-bgDark' : 'text-slate-400'}">
+                1. 🔮 상대방 예언
+              </button>
+              <button onclick="window.__tc.phoneSetStep(2)" class="py-2 rounded-xl text-xs font-black transition ${state.phoneStep === 2 ? 'bg-sideB text-bgDark' : 'text-slate-400'}">
+                2. 🪞 1년 전의 나
+              </button>
+            </div>
+
+            <div id="phone-tc-sub-count" class="text-center text-[11px] font-bold text-slate-400 tabular-nums">
+              ${d.submittedCount || 0} / ${players.length}명 제출 완료
+            </div>
+
+            ${state.phoneStep === 1 ? `
+              <!-- STEP 1: 필수 마니또 예언 1개 + 자유 예언 최대 2명 -->
+              <div class="space-y-3.5">
+                <div class="neon-card rounded-3xl p-4 border-2 border-gold/70 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-gold text-bgDark text-[11px] font-black">🎯 필수 예언 (비밀 마니또)</span>
+                    <span class="text-xs font-black text-gold">타겟: ${escapeHtml(mandTargetName)}님</span>
+                  </div>
+                  <p class="text-[11px] text-slate-300">2027년 한 해 동안 <b class="text-gold">${escapeHtml(mandTargetName)}</b>님에게 일어날 일을 1가지 예언해 주세요!</p>
+                  <textarea rows="2" maxlength="120"
+                    oninput="window.__tc.phoneSetMandText(this.value)"
+                    placeholder="예: 2027년에 체중 5kg 감량 성공한다 / 차를 바꾼다 등"
+                    class="w-full px-3.5 py-3 rounded-2xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-gold resize-none">${escapeHtml(state.phoneMandatoryText)}</textarea>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    ${DIFFICULTY_TIERS.map((t) => `
+                      <button onclick="window.__tc.phoneSetMandPts(${t.points})"
+                        class="py-2 rounded-xl border text-[11px] font-black transition ${state.phoneMandatoryPts === t.points ? t.activeCls : 'bg-slate-900 border-white/15 text-slate-300'}">
+                        ${t.emoji} ${t.label}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <!-- 선택: 최대 2명 자유 예언 -->
+                <div class="neon-card rounded-3xl p-4 border border-white/15 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-xs font-black text-sideB">⚡ 자유 추가 예언 (선택 · 최대 2명)</div>
+                      <div class="text-[10px] text-slate-400">원하는 친구를 골라 추가 점수를 노려보세요!</div>
+                    </div>
+                    ${state.phoneBonuses.length < 2 && freeCandidates.length > 0 ? `
+                      <button onclick="window.__tc.phoneAddBonus()" class="px-3 py-1.5 rounded-xl bg-sideB text-bgDark text-xs font-black shrink-0">+ 추가</button>
+                    ` : ''}
+                  </div>
+
+                  ${state.phoneBonuses.length === 0 ? `
+                    <div class="text-center py-3 text-xs text-slate-400">
+                      추가하고 싶으면 우측 상단 <b class="text-sideB">[+ 추가]</b>를 누르세요! (안 써도 진행 가능)
+                    </div>
+                  ` : state.phoneBonuses.map((b, bi) => `
+                    <div class="rounded-2xl p-3 bg-slate-950/90 border border-sideB/40 space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <select onchange="window.__tc.phoneUpdateBonus(${bi}, 'targetId', this.value)"
+                          class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-white text-xs font-black">
+                          ${freeCandidates.map((fc) => `
+                            <option value="${fc.id}" ${fc.id === b.targetId ? 'selected' : ''}>🎯 ${escapeHtml(fc.name)}님 예언</option>
+                          `).join('')}
+                        </select>
+                        <button onclick="window.__tc.phoneRemoveBonus(${bi})" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 text-xs font-black">✕</button>
+                      </div>
+                      <input type="text" maxlength="120" value="${escapeHtml(b.text)}"
+                        oninput="window.__tc.phoneUpdateBonus(${bi}, 'text', this.value)"
+                        placeholder="이 친구의 2027년 예언을 적어주세요!"
+                        class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-sideB" />
+                      <div class="grid grid-cols-3 gap-1">
+                        ${DIFFICULTY_TIERS.map((t) => `
+                          <button onclick="window.__tc.phoneUpdateBonus(${bi}, 'points', ${t.points})"
+                            class="py-1.5 rounded-lg border text-[10px] font-black ${Number(b.points) === t.points ? t.activeCls : 'bg-slate-900 border-white/10 text-slate-400'}">
+                            ${t.emoji} +${t.points}점
+                          </button>
+                        `).join('')}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="fixed bottom-0 inset-x-0 p-3.5 bg-gradient-to-t from-bgDark via-bgDark/95 to-transparent">
+                <div class="max-w-md mx-auto">
+                  <button onclick="window.__tc.phoneSetStep(2)" class="touch-btn w-full py-4 rounded-2xl bg-gradient-to-r from-gold to-sideB text-bgDark font-black text-base shadow-2xl">
+                    다음: 🪞 1년 전의 나 적기 →
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <!-- STEP 2: 1년 전의 나 vs 지금의 나 3문항 -->
+              <div class="space-y-3">
+                <div class="text-center text-xs text-slate-300">
+                  2027년 말에 열어보며 <b class="text-sideB">1년 전의 나</b>와 지금을 비교해 볼 기록입니다!
+                </div>
+                ${MIRROR_QUESTIONS.map((q) => `
+                  <div class="neon-card rounded-2xl p-4 border border-sideB/40 space-y-2">
+                    <div class="text-xs font-black text-sideB">${q.emoji} ${escapeHtml(q.title)}</div>
+                    <textarea rows="2" maxlength="130"
+                      oninput="window.__tc.phoneSetMirror('${q.key}', this.value)"
+                      placeholder="${escapeHtml(q.placeholder)}"
+                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-serifKr font-bold text-sm focus:outline-none focus:border-sideB resize-none">${escapeHtml(state.phoneMirror[q.key] || '')}</textarea>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="fixed bottom-0 inset-x-0 p-3.5 bg-gradient-to-t from-bgDark via-bgDark/95 to-transparent">
+                <div class="max-w-md mx-auto flex gap-2">
+                  <button onclick="window.__tc.phoneSetStep(1)" class="px-4 py-4 rounded-2xl bg-slate-800 text-slate-200 font-black text-sm">◀ 이전</button>
+                  <button onclick="window.__tc.phoneSubmit()" class="touch-btn flex-1 py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald text-bgDark font-black text-base shadow-2xl glow-gold">
+                    💊 타임캡슐에 봉인 넣기!
+                  </button>
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      // B. 봉인 완료 / 카운트다운 중
+      if (phase === 'sealing' || phase === 'sealed') {
+        return `
+          <div class="flex-1 flex flex-col justify-between p-4 max-w-md w-full mx-auto gap-3">
+            ${headerBar}
+            <div class="flex-1 flex flex-col items-center justify-center text-center">
+              <div class="animate-pop neon-card rounded-3xl p-7 w-full border-2 border-gold glow-gold space-y-3">
+                <div class="text-6xl">🔒⏳</div>
+                <div class="text-2xl font-black text-gold">2027 타임캡슐 봉인 완료!</div>
+                <div class="px-4 py-2 rounded-xl bg-slate-950 border border-gold/50 text-xl font-black text-white">${escapeHtml(d.capsuleCode || '')}</div>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  개봉 예정일: <b class="text-emerald">${escapeHtml(d.openTargetDate || '2027-12-31')}</b><br/>
+                  1년 뒤 연말 파티에서 자물쇠를 열어보세요!
+                </p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // C. 개봉식 실시간 동기화 화면
+      const openTab = d.openTab || 'predictions';
+      const pubPreds = (d.publicPredictions || []).filter((pr) => pr.targetId === d.openTargetId);
+      const targetName = players.find((p) => p.id === d.openTargetId)?.name || '참가자';
+
+      return `
+        <div class="flex-1 flex flex-col p-4 max-w-md w-full mx-auto gap-3">
+          ${headerBar}
+          ${openTab === 'predictions' ? `
+            <div class="text-center text-xs font-black text-gold">🎤 현재 청문회 주인공: ${escapeHtml(targetName)}님</div>
+            <div class="space-y-2.5">
+              ${pubPreds.map((pr) => {
+                const tier = getTierMeta(pr.points);
+                return `
+                  <div class="neon-card rounded-2xl p-4 border ${pr.judgment === 'hit' ? 'border-emerald' : (pr.revealed ? 'border-gold/60' : 'border-white/10')} space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px] font-black">
+                      <span class="px-2 py-0.5 rounded-full border ${tier.badgeCls}">${tier.emoji} +${pr.points}점</span>
+                      ${pr.authorName ? `<span class="text-purple-200">✨ 예언가: ${escapeHtml(pr.authorName)}</span>` : `<span class="text-slate-400">🔒 익명</span>`}
+                    </div>
+                    <div class="text-base font-black text-white break-keep">
+                      ${pr.revealed ? `"${escapeHtml(pr.text)}"` : '🔒 개봉 대기 중...'}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : (openTab === 'mirror' && d.publicMirror ? `
+            <div class="text-center text-xs font-black text-sideB">🪞 1년 전의 ${escapeHtml(d.publicMirror.playerName)}님 기록</div>
+            <div class="space-y-2.5">
+              ${MIRROR_QUESTIONS.map((q) => {
+                const ans = d.publicMirror.answers?.[q.key] || '';
+                return `
+                  <div class="neon-card rounded-2xl p-4 border ${ans ? 'border-gold/60' : 'border-white/10'} space-y-1.5">
+                    <div class="text-xs font-black text-sideB">${q.emoji} ${escapeHtml(q.title)}</div>
+                    <div class="font-serifKr font-bold text-base text-white">
+                      ${ans ? `"${escapeHtml(ans)}"` : '🙈 개봉 대기 중...'}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="text-center text-xs font-black text-gold">🏆 2027 예언 적중 최종 순위</div>
+            <div class="space-y-2">
+              ${(d.publicRanked || []).map((r) => `
+                <div class="rounded-2xl p-3.5 bg-slate-900/90 border ${r.rank === 1 ? 'border-gold' : 'border-white/10'} flex items-center justify-between">
+                  <span class="font-black text-white">${r.rank}위 · ${escapeHtml(r.name)}</span>
+                  <span class="font-black text-gold tabular-nums">${r.totalScore}점</span>
+                </div>
+              `).join('')}
+            </div>
+          `)}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 12. Modals (참가자 관리, PC 직접 작성, 봉인 설정, 캡슐 열기, QR)
+    // =========================================================================
+    function renderParticipantsModalBody() {
+      const body = document.getElementById('participants-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        ${state.roomPlayersPool.length > 0 ? `
+          <div class="bg-slate-900/80 rounded-2xl p-3 border border-white/10 space-y-2">
+            <div class="text-[11px] font-black text-gold">🔗 기존 파티 방(${escapeHtml(state.roomCode)}) 참가자에서 추가</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${state.roomPlayersPool.map((p) => {
+                const selected = state.players.some((c) => c.id === p.id);
+                return `
+                  <button onclick="window.__tc.toggleRoomPlayer('${p.id}')"
+                    class="px-2.5 py-1 rounded-xl text-xs font-black border transition ${selected ? 'bg-gold text-bgDark border-gold' : 'bg-slate-950 text-slate-300 border-white/15'}">
+                    ${selected ? '✓ ' : '+ '}${escapeHtml(p.name)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="flex gap-2">
+          <input id="new-participant-input" maxlength="10" placeholder="직접 참가자 이름 입력"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__tc.addPlayer(); }"
+            class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-gold" />
+          <button onclick="window.__tc.addPlayer()" class="px-4 py-2.5 rounded-xl bg-gold text-bgDark font-black text-sm shrink-0">➕ 추가</button>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-black text-slate-300">현재 참가자 (${state.players.length}명)</div>
+          ${state.players.map((p, i) => `
+            <div class="flex items-center justify-between bg-slate-900/85 px-3 py-2 rounded-xl border border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full" style="background:${p.color}"></span>
+                <span class="text-xs font-bold text-gold">#${i + 1}</span>
+                <span class="text-sm font-black text-white">${escapeHtml(p.name)}</span>
+              </div>
+              <button onclick="window.__tc.removePlayer('${p.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-sideA text-xs text-slate-400 hover:text-white">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openPcWriteModal() {
+      generateFairManittoMap(false);
+      const missing = state.players.find((p) => {
+        const s = state.submissionsMap[p.id];
+        return !(s && s.runId === state.runId);
+      }) || state.players[0];
+      state.pcDraftPid = missing?.id || '';
+      loadPcDraftForPlayer(state.pcDraftPid);
+      renderPcWriteModalBody();
+      openModal('pc-write-modal');
+    }
+
+    function loadPcDraftForPlayer(pid) {
+      const existing = state.submissionsMap[pid];
+      if (existing && existing.runId === state.runId) {
+        state.pcDraftMandatoryText = existing.mandatory?.text || '';
+        state.pcDraftMandatoryPts = existing.mandatory?.points || 3;
+        state.pcDraftBonuses = (existing.bonuses || []).map((b) => ({ ...b }));
+        state.pcDraftMirror = { ...(existing.mirror || { worry: '', wish: '', letter: '' }) };
+      } else {
+        state.pcDraftMandatoryText = '';
+        state.pcDraftMandatoryPts = 3;
+        state.pcDraftBonuses = [];
+        state.pcDraftMirror = { worry: '', wish: '', letter: '' };
+      }
+    }
+
+    function renderPcWriteModalBody() {
+      const body = document.getElementById('pc-write-modal-body');
+      if (!body) return;
+      const pid = state.pcDraftPid || state.players[0]?.id || '';
+      const mandTargetId = state.manittoMap[pid] || state.players.find((x) => x.id !== pid)?.id || '';
+      const mandTargetName = getPlayerName(mandTargetId);
+      const freeCandidates = state.players.filter((x) => x.id !== pid);
+      const subPidSet = new Set(getValidSubmissions().map((s) => s.playerId));
+
+      body.innerHTML = `
+        <div class="space-y-1.5">
+          <label class="text-xs font-black text-slate-300">작성할 참가자 선택:</label>
+          <select onchange="window.__tc.setPcDraftPid(this.value)"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm">
+            ${state.players.map((p) => `
+              <option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${escapeHtml(p.name)} ${subPidSet.has(p.id) ? '(제출 완료)' : '(미제출)'}</option>
+            `).join('')}
+          </select>
+        </div>
+
+        <!-- 필수 예언 -->
+        <div class="rounded-2xl p-4 bg-slate-900/90 border-2 border-gold/60 space-y-2.5">
+          <div class="flex items-center justify-between text-xs font-black">
+            <span class="text-gold">🎯 필수 예언 (비밀 마니또 자동 배정)</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-gold text-bgDark">타겟: ${escapeHtml(mandTargetName)}님</span>
+          </div>
+          <input type="text" maxlength="120" value="${escapeHtml(state.pcDraftMandatoryText)}"
+            oninput="window.__tc.pcSetMandText(this.value)"
+            placeholder="${escapeHtml(mandTargetName)}님의 2027년 필수 예언 1가지"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-gold" />
+          <div class="grid grid-cols-3 gap-1.5">
+            ${DIFFICULTY_TIERS.map((t) => `
+              <button onclick="window.__tc.pcSetMandPts(${t.points})"
+                class="py-2 rounded-xl border text-xs font-black ${state.pcDraftMandatoryPts === t.points ? t.activeCls : 'bg-slate-950 border-white/15 text-slate-300'}">
+                ${t.emoji} ${t.label}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- 자유 추가 예언 (최대 2명) -->
+        <div class="rounded-2xl p-4 bg-slate-900/80 border border-white/15 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-sideB">⚡ 자유 추가 예언 (선택 · 최대 2명)</span>
+            ${state.pcDraftBonuses.length < 2 && freeCandidates.length > 0 ? `
+              <button onclick="window.__tc.pcAddBonus()" class="px-3 py-1 rounded-lg bg-sideB text-bgDark text-xs font-black">+ 추가</button>
+            ` : ''}
+          </div>
+          ${state.pcDraftBonuses.map((b, bi) => `
+            <div class="rounded-xl p-3 bg-slate-950 border border-sideB/40 space-y-2">
+              <div class="flex gap-2">
+                <select onchange="window.__tc.pcUpdateBonus(${bi}, 'targetId', this.value)"
+                  class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-white text-xs font-black">
+                  ${freeCandidates.map((fc) => `<option value="${fc.id}" ${fc.id === b.targetId ? 'selected' : ''}>🎯 ${escapeHtml(fc.name)}님</option>`).join('')}
+                </select>
+                <button onclick="window.__tc.pcRemoveBonus(${bi})" class="w-7 h-7 rounded-lg bg-slate-800 text-xs text-slate-300">✕</button>
+              </div>
+              <input type="text" maxlength="120" value="${escapeHtml(b.text)}"
+                oninput="window.__tc.pcUpdateBonus(${bi}, 'text', this.value)"
+                placeholder="자유 예언 입력"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-white/15 text-white text-xs font-bold" />
+              <div class="grid grid-cols-3 gap-1">
+                ${DIFFICULTY_TIERS.map((t) => `
+                  <button onclick="window.__tc.pcUpdateBonus(${bi}, 'points', ${t.points})"
+                    class="py-1 rounded-lg border text-[11px] font-black ${Number(b.points) === t.points ? t.activeCls : 'bg-slate-900 border-white/10 text-slate-400'}">
+                    ${t.emoji} +${t.points}점
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- 1년 전의 나 vs 지금의 나 -->
+        <div class="rounded-2xl p-4 bg-slate-900/80 border border-sideB/35 space-y-2.5">
+          <div class="text-xs font-black text-sideB">🪞 1년 전의 나 vs 지금의 나 (공통 3문항)</div>
+          ${MIRROR_QUESTIONS.map((q) => `
+            <div class="space-y-1">
+              <div class="text-[11px] font-bold text-slate-300">${q.emoji} ${escapeHtml(q.title)}</div>
+              <input type="text" maxlength="120" value="${escapeHtml(state.pcDraftMirror[q.key] || '')}"
+                oninput="window.__tc.pcSetMirror('${q.key}', this.value)"
+                placeholder="${escapeHtml(q.placeholder)}"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-xs font-bold" />
+            </div>
+          `).join('')}
+        </div>
+
+        <button onclick="window.__tc.submitPcDraft()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-gold to-emerald text-bgDark font-black text-sm shadow-xl">
+          💊 타임캡슐에 봉인 투입!
+        </button>
+      `;
+    }
+
+    function openSealModal() {
+      const body = document.getElementById('seal-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="space-y-3">
+          <div class="space-y-1">
+            <label class="text-xs font-black text-slate-300">타임캡슐 이름</label>
+            <input id="seal-title-input" value="${escapeHtml(state.capsuleTitle)}" maxlength="30"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-gold" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-black text-slate-300">개봉 예정일</label>
+            <input id="seal-date-input" type="date" value="${escapeHtml(state.openTargetDate)}"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:border-gold" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-black text-gold">🔑 개봉 비밀번호 설정 (2027년 개봉 &amp; 테스트 시 필요)</label>
+            <input id="seal-pw-input" type="text" maxlength="16" placeholder="예: 2027 (기억하기 쉬운 숫자나 단어)"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__tc.confirmSeal(); }"
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border-2 border-gold/50 text-white font-black text-base focus:outline-none focus:border-gold" />
+          </div>
+          <button onclick="window.__tc.confirmSeal()" class="touch-btn w-full py-4 rounded-2xl bg-gradient-to-r from-gold via-amber-400 to-emerald text-bgDark font-black text-base shadow-xl">
+            🔒 자물쇠 잠그고 영구 봉인하기!
+          </button>
+        </div>
+      `;
+      openModal('seal-modal');
+    }
+
+    function openUnlockModal() {
+      const body = document.getElementById('unlock-modal-body');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="space-y-3">
+          <div class="space-y-1">
+            <label class="text-xs font-black text-purple-200">1. 클라우드 캡슐 코드로 열기</label>
+            <input id="unlock-code-input" value="${escapeHtml(state.capsuleCode)}" placeholder="예: TC27-A3K9"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-black uppercase text-sm focus:outline-none focus:border-violetNeon" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-black text-gold">2. 개봉 비밀번호</label>
+            <input id="unlock-pw-input" type="password" placeholder="봉인할 때 설정한 비밀번호"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.__tc.confirmUnlock(); }"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-white font-black text-sm focus:outline-none focus:border-gold" />
+          </div>
+          <button onclick="window.__tc.confirmUnlock()" class="touch-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-violetNeon to-sideA text-white font-black text-sm shadow-xl">
+            🔓 클라우드에서 타임캡슐 열기!
+          </button>
+
+          <div class="relative py-2 text-center">
+            <div class="border-t border-white/10"></div>
+            <span class="relative -top-3 bg-cardDark px-3 text-[11px] font-bold text-slate-400">또는 저장해 둔 백업 파일로 바로 열기</span>
+          </div>
+
+          <label class="block w-full py-3 rounded-2xl bg-sideB/20 hover:bg-sideB/35 border border-sideB text-cyan-100 font-black text-xs text-center cursor-pointer transition">
+            📂 타임캡슐 백업 파일(.json) 선택해서 개봉하기
+            <input type="file" accept=".json,application/json" class="hidden" onchange="window.__tc.uploadBackup(event)" />
+          </label>
+        </div>
+      `;
+      openModal('unlock-modal');
+    }
+
+    function openQrModal() {
+      const body = document.getElementById('qr-modal-body');
+      if (!body) return;
+      const base = (window.location.origin && window.location.origin !== 'null')
+        ? `${window.location.origin}${window.location.pathname}`
+        : window.location.href.split('?')[0];
+      const url = `${base}?mode=phone&room=${encodeURIComponent(state.sessionCode)}`;
+
+      body.innerHTML = `
+        <div class="text-xs text-slate-300 leading-relaxed">
+          친구들이 스마트폰 카메라로 스캔하면<br/>
+          <b class="text-gold">2027 상대방 예언 &amp; 1년 전의 나</b> 작성 화면이 바로 열립니다!
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl inline-flex flex-col items-center mx-auto">
+          <div id="tc-qr-canvas" class="w-[184px] h-[184px] flex items-center justify-center"></div>
+          <div class="text-[11px] font-black text-slate-700 mt-2">연동 코드: ${escapeHtml(state.sessionCode)}</div>
+        </div>
+        <button onclick="window.__tc.copyUrl('${escapeHtml(url)}')" class="w-full py-2.5 rounded-xl bg-sideB/20 border border-sideB/50 text-sideB font-black text-xs">
+          🔗 스마트폰 참여 링크 복사
+        </button>
+      `;
+      openModal('qr-modal');
+      setTimeout(() => {
+        const box = document.getElementById('tc-qr-canvas');
+        if (box && typeof QRCode !== 'undefined') {
+          box.innerHTML = '';
+          new QRCode(box, { text: url, width: 180, height: 180, colorDark: '#0b0e1d', colorLight: '#ffffff' });
+        }
+      }, 30);
+    }
+
+    // =========================================================================
+    // 13. Master Render, Navigation & Events
+    // =========================================================================
+    function renderFull() {
+      try {
+        const app = document.getElementById('app');
+        if (!app) return;
+
+        if (state.mode === 'phone') {
+          app.innerHTML = renderPhoneView();
+          return;
+        }
+
+        let mainHtml = '';
+        if (state.phase === 'sealing') mainHtml = renderHostSealingView();
+        else if (state.phase === 'sealed') mainHtml = renderHostSealedView();
+        else if (state.phase === 'opening') mainHtml = renderHostOpeningView();
+        else mainHtml = renderHostCollectingView();
+
+        app.innerHTML = `
+          ${renderHeader()}
+          <main class="flex-1 flex flex-col">${mainHtml}</main>
+        `;
+
+        if (state.phase === 'collecting') updateHostCollectingPartial();
+      } catch (err) {
+        console.error('타임캡슐 렌더링 오류:', err);
+      }
+    }
+
+    async function goBackToHub() {
+      if (state.botFillTimer) { clearInterval(state.botFillTimer); state.botFillTimer = null; }
+      if (state.sealTimer) { clearInterval(state.sealTimer); state.sealTimer = null; }
+      if (state.mode === 'host' && connectionMode === 'live' && db && state.sessionCode) {
+        try {
+          await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+            exitTo: 'hub',
+            targetPage: '',
+            updatedAt: Date.now(),
+          }, { merge: true });
+        } catch (_) {}
+      }
+      await broadcastHubBuzzerSignal(false);
+      if (window.location.protocol === 'blob:') {
+        showToast('프리뷰 환경에서는 허브 페이지 이동이 제한됩니다.', 'info');
+        return;
+      }
+      window.location.href = state.roomCode ? `index.html?room=${encodeURIComponent(state.roomCode)}&role=host` : 'index.html';
+    }
+
+    function bindStaticEvents() {
+      const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+      bind('close-participants-btn', () => closeModal('participants-modal'));
+      bind('close-pc-write-btn', () => closeModal('pc-write-modal'));
+      bind('close-seal-btn', () => closeModal('seal-modal'));
+      bind('close-unlock-btn', () => closeModal('unlock-modal'));
+      bind('close-qr-btn', () => closeModal('qr-modal'));
+
+      document.addEventListener('fullscreenchange', () => {
+        state.isFullscreen = !!document.fullscreenElement;
+        renderFull();
+      });
+    }
+
+    // 전역 API 브릿지
+    window.__tc = {
+      goHub: goBackToHub,
+      openQr: openQrModal,
+      copyUrl: copyTextFallback,
+      resendPhones: async () => {
+        await syncLiveSessionToFirestore();
+        await broadcastHubBuzzerSignal(true);
+        sfx.pop();
+        showToast('📡 메인 허브에 접속한 참가자 폰을 타임캡슐로 호출했습니다!', 'success');
+      },
+      toggleSound: () => {
+        state.soundEnabled = !state.soundEnabled;
+        renderFull();
+        showToast(state.soundEnabled ? '🔊 효과음 ON' : '🔇 효과음 OFF', 'info');
+      },
+      toggleFullscreen: async () => {
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (_) {}
+      },
+
+      // 참가자 관리 & 마니또 재배정
+      openParticipants: () => { renderParticipantsModalBody(); openModal('participants-modal'); },
+      toggleRoomPlayer: (pid) => {
+        const exists = state.players.some((p) => p.id === pid);
+        if (exists) state.players = state.players.filter((p) => p.id !== pid);
+        else {
+          const found = state.roomPlayersPool.find((x) => x.id === pid);
+          if (found) state.players.push({ id: found.id, name: found.name, color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length] });
+        }
+        generateFairManittoMap(true);
+        renderParticipantsModalBody();
+        if (state.phase === 'collecting') updateHostCollectingPartial();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+      addPlayer: () => {
+        const inp = document.getElementById('new-participant-input');
+        const name = (inp?.value || '').trim().slice(0, 10);
+        if (!name) return;
+        state.players.push({
+          id: `tc_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name,
+          color: PLAYER_COLORS[state.players.length % PLAYER_COLORS.length],
+        });
+        if (inp) inp.value = '';
+        generateFairManittoMap(true);
+        renderParticipantsModalBody();
+        if (state.phase === 'collecting') updateHostCollectingPartial();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+      removePlayer: (id) => {
+        if (state.players.length <= 2) { showToast('최소 2명 이상 필요합니다!', 'warn'); return; }
+        state.players = state.players.filter((p) => p.id !== id);
+        generateFairManittoMap(true);
+        renderParticipantsModalBody();
+        if (state.phase === 'collecting') updateHostCollectingPartial();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+      reshuffleManitto: () => {
+        generateFairManittoMap(true);
+        sfx.pop();
+        syncLiveSessionToFirestore().catch(() => {});
+        showToast('🔀 겹치지 않는 1:1 비밀 마니또가 새로 랜덤 배정되었습니다!', 'success');
+      },
+
+      // PC 대리 작성
+      openPcWriteModal,
+      setPcDraftPid: (pid) => { state.pcDraftPid = pid; loadPcDraftForPlayer(pid); renderPcWriteModalBody(); },
+      pcSetMandText: (val) => { state.pcDraftMandatoryText = val; },
+      pcSetMandPts: (pts) => { state.pcDraftMandatoryPts = pts; sfx.pop(); renderPcWriteModalBody(); },
+      pcAddBonus: () => {
+        const pid = state.pcDraftPid;
+        const used = new Set(state.pcDraftBonuses.map((b) => b.targetId));
+        const pick = state.players.find((x) => x.id !== pid && !used.has(x.id)) || state.players.find((x) => x.id !== pid);
+        if (!pick || state.pcDraftBonuses.length >= 2) return;
+        state.pcDraftBonuses.push({ targetId: pick.id, text: '', points: 3 });
+        renderPcWriteModalBody();
+      },
+      pcUpdateBonus: (idx, field, val) => {
+        if (!state.pcDraftBonuses[idx]) return;
+        state.pcDraftBonuses[idx][field] = field === 'points' ? Number(val) : val;
+        if (field === 'points') renderPcWriteModalBody();
+      },
+      pcRemoveBonus: (idx) => { state.pcDraftBonuses.splice(idx, 1); renderPcWriteModalBody(); },
+      pcSetMirror: (key, val) => { state.pcDraftMirror[key] = val; },
+      submitPcDraft: () => {
+        const pid = state.pcDraftPid;
+        const mandTargetId = state.manittoMap[pid] || state.players.find((x) => x.id !== pid)?.id || '';
+        if (!String(state.pcDraftMandatoryText || '').trim()) {
+          showToast('필수 예언 내용을 입력해 주세요!', 'warn');
+          return;
+        }
+        closeModal('pc-write-modal');
+        upsertSubmission(pid, getPlayerName(pid), {
+          mandatory: { targetId: mandTargetId, text: state.pcDraftMandatoryText, points: state.pcDraftMandatoryPts },
+          bonuses: state.pcDraftBonuses,
+          mirror: state.pcDraftMirror,
+        });
+      },
+      aiFillSamples: startAiSampleFill,
+
+      // 봉인 & 백업 & 열기
+      openSealModal,
+      confirmSeal: () => {
+        const title = document.getElementById('seal-title-input')?.value || '';
+        const dt = document.getElementById('seal-date-input')?.value || '2027-12-31';
+        const pw = document.getElementById('seal-pw-input')?.value || '';
+        executePermanentSeal(pw, title, dt);
+      },
+      copyCode: () => copyTextFallback(state.capsuleCode, `📋 캡슐 코드 [${state.capsuleCode}]가 복사되었습니다!`),
+      downloadBackup: downloadBackupJsonFile,
+      downloadSealPng: downloadSealCertificatePng,
+      testOpenCeremony: () => enterOpeningCeremony(true),
+      backToSealCert: backToSealedCertificate,
+      openUnlockModal,
+      confirmUnlock: () => {
+        const code = document.getElementById('unlock-code-input')?.value || '';
+        const pw = document.getElementById('unlock-pw-input')?.value || '';
+        unlockCapsuleFromCloud(code, pw);
+      },
+      uploadBackup: (ev) => {
+        handleUploadBackupJson(ev.target?.files?.[0]);
+        ev.target.value = '';
+      },
+      resetNewCapsule: async () => {
+        const ok = await showConfirm('새 타임캡슐 만들기', '현재 화면을 비우고 새로운 타임캡슐 작성을 시작할까요?\n(이미 봉인한 캡슐은 코드/백업 파일로 언제든 다시 열 수 있습니다.)');
+        if (!ok) return;
+        document.body.classList.remove('mode-open');
+        state.phase = 'collecting';
+        state.runId = `tc_${Date.now()}`;
+        state.submissionsMap = {};
+        state.settledPillIds = new Set();
+        state.predictionsFlat = [];
+        state.mirrorRevealMap = {};
+        generateFairManittoMap(true);
+        renderFull();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+
+      // 개봉식 3부 제어
+      setOpenTab: (tab) => {
+        state.openTab = tab;
+        sfx.pop();
+        if (tab === 'awards') launchConfetti(90);
+        renderFull();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+      selectOpenTarget: (pid) => {
+        state.openTargetId = pid;
+        sfx.pop();
+        renderFull();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+      revealPred: revealPredictionCard,
+      judgePred: judgePredictionCard,
+      selectOpenMirror: (pid) => {
+        state.openMirrorPid = pid;
+        sfx.pop();
+        renderFull();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+      revealMirrorCard: (pid, qKey) => {
+        state.mirrorRevealMap[`${pid}_${qKey}`] = true;
+        sfx.flip();
+        renderFull();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+      revealAllMirrorFor: (pid) => {
+        MIRROR_QUESTIONS.forEach((q) => { state.mirrorRevealMap[`${pid}_${q.key}`] = true; });
+        sfx.unlock();
+        renderFull();
+        syncLiveSessionToFirestore().catch(() => {});
+      },
+      downloadResultsPng: download2027ResultsPosterPng,
+      copyResults: copy2027ResultsText,
+
+      // 스마트폰 컨트롤러
+      phoneSelectSelf: (id) => {
+        const p = (state.phoneData?.players || []).find((x) => x.id === id);
+        state.phoneMyId = id;
+        state.phonePid = id;
+        state.phoneMyName = p?.name || '';
+        state.phoneUiSig = '';
+        savePhoneIdentityLocal();
+        reportPhonePresence();
+        sfx.pop();
+        renderFull();
+      },
+      phoneJoinCustom: async () => {
+        const name = (document.getElementById('phone-custom-join-name')?.value || '').trim().slice(0, 10);
+        if (!name) { showToast('이름을 입력해 주세요!', 'warn'); return; }
+        const pid = `tc_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        state.phoneMyId = pid;
+        state.phonePid = pid;
+        state.phoneMyName = name;
+        state.phoneUiSig = '';
+        savePhoneIdentityLocal();
+        if (connectionMode === 'live' && db && state.sessionCode) {
+          try {
+            await setDoc(doc(db, 'custom_buzzers', state.sessionCode), {
+              tcJoinRequests: { [pid]: { id: pid, name, at: Date.now() } },
+            }, { merge: true });
+          } catch (_) {}
+        }
+        reportPhonePresence();
+        sfx.pop();
+        renderFull();
+      },
+      phoneChangeSelf: () => {
+        state.phoneMyId = '';
+        state.phonePid = '';
+        state.phoneMyName = '';
+        state.phoneHasSubmitted = false;
+        state.phoneEditingAgain = false;
+        state.phoneUiSig = '';
+        try { localStorage.removeItem(LS_PHONE_ID); } catch (_) {}
+        renderFull();
+      },
+      phoneSetStep: (st) => { state.phoneStep = st; state.phoneUiSig = ''; sfx.pop(); renderFull(); },
+      phoneSetMandText: (val) => { state.phoneMandatoryText = val; },
+      phoneSetMandPts: (pts) => { state.phoneMandatoryPts = pts; state.phoneUiSig = ''; sfx.pop(); renderFull(); },
+      phoneAddBonus: () => {
+        const players = state.phoneData?.players || [];
+        const used = new Set(state.phoneBonuses.map((b) => b.targetId));
+        const pick = players.find((x) => x.id !== state.phoneMyId && !used.has(x.id))
+          || players.find((x) => x.id !== state.phoneMyId);
+        if (!pick || state.phoneBonuses.length >= 2) return;
+        state.phoneBonuses.push({ targetId: pick.id, text: '', points: 3 });
+        state.phoneUiSig = '';
+        sfx.pop();
+        renderFull();
+      },
+      phoneUpdateBonus: (idx, field, val) => {
+        if (!state.phoneBonuses[idx]) return;
+        state.phoneBonuses[idx][field] = field === 'points' ? Number(val) : val;
+        if (field === 'points' || field === 'targetId') {
+          state.phoneUiSig = '';
+          sfx.pop();
+          renderFull();
+        }
+      },
+      phoneRemoveBonus: (idx) => { state.phoneBonuses.splice(idx, 1); state.phoneUiSig = ''; renderFull(); },
+      phoneSetMirror: (key, val) => { state.phoneMirror[key] = val; },
+      phoneEditAgain: () => { state.phoneEditingAgain = true; state.phoneUiSig = ''; renderFull(); },
+      phoneSubmit: sendPhoneTimecapsuleSubmit,
+    };
+
+    async function loadRoomPlayersPool(roomCode) {
+      if (connectionMode !== 'live' || !db || !roomCode) return [];
+      try {
+        const qs = await getDocs(collection(db, 'rooms', roomCode, 'players'));
+        const list = [];
+        qs.forEach((d) => {
+          const data = d.data();
+          list.push({ id: d.id, name: data.name || '참가자', joinedAt: Number(data.joinedAt || 0) });
+        });
+        list.sort((a, b) => a.joinedAt - b.joinedAt);
+        state.roomPlayersPool = list;
+        return list;
+      } catch (_) {
+        return [];
+      }
+    }
+
+    let initialized = false;
+    async function init() {
+      if (initialized) return;
+      initialized = true;
+      try {
+        bindStaticEvents();
+        const params = new URLSearchParams(window.location.search);
+        const qMode = (params.get('mode') || '').trim().toLowerCase();
+        const qRoom = (params.get('room') || '').trim().toUpperCase();
+        const qPid = (params.get('pid') || '').trim();
+        const qName = (params.get('name') || '').trim();
+
+        if (qMode === 'phone' || qMode === 'buzzer') {
+          state.mode = 'phone';
+          state.sessionCode = qRoom || safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+          renderFull();
+          await hydratePhoneIdentity(state.sessionCode, qPid, qName);
+          attachPhoneSessionListener();
+          renderFull();
+          return;
+        }
+
+        const fallbackRoom = safeLSGet(LS_HOST_ROOM, '').trim().toUpperCase();
+        state.roomCode = qRoom || fallbackRoom;
+        state.sessionCode = state.roomCode || genShortCode();
+        state.runId = `tc_${Date.now()}`;
+        generateFairManittoMap(true);
+
+        renderFull();
+
+        const pool = state.roomCode ? await loadRoomPlayersPool(state.roomCode) : [];
+        if (pool.length >= 2) {
+          state.players = pool.map((p, i) => ({
+            id: p.id,
+            name: p.name,
+            color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+          }));
+          generateFairManittoMap(true);
+        }
+
+        renderFull();
+        attachHostSessionListener();
+        await syncLiveSessionToFirestore();
+        await broadcastHubBuzzerSignal(true);
+      } catch (err) {
+        console.warn('타임캡슐 초기화 오류:', err);
+        renderFull();
+      }
+    }
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') init();
+    else window.addEventListener('load', () => init());
+  </script>
+</body>
+</html>
