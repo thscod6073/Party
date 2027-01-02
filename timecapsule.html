@@ -840,23 +840,26 @@
       };
 
       const existing = state.submissionsMap[playerId];
-      const alreadySettled = existing && existing.runId === state.runId && state.settledPillIds.has(playerId);
+      const alreadySubmittedThisRun = !!(existing && existing.runId === state.runId);
+      const alreadySettled = alreadySubmittedThisRun && state.settledPillIds.has(playerId);
+      const alreadyInQueue = state.pillAnimQueue.some((q) => q.playerId === playerId);
       const pillColorIdx = existing?.pillColorIdx ?? (Object.keys(state.submissionsMap).length % PLAYER_COLORS.length);
 
       state.submissionsMap[playerId] = {
         playerId,
         playerName: playerName || getPlayerName(playerId),
         runId: state.runId,
-        submittedAt: Date.now(),
+        // 스마트폰 원본 submittedAt을 유지해 무한 수신 루프 방지!
+        submittedAt: Number(payloadObj?.submittedAt || Date.now()),
         pillColorIdx,
         mandatory: { targetId: mandTargetId, text: mandText, points: mandPts },
         bonuses: cleanBonuses,
         mirror: cleanMirror,
       };
 
-      if (!alreadySettled) {
+      if (!alreadySettled && !alreadyInQueue && !alreadySubmittedThisRun) {
         enqueuePillAnimation(playerId, pillColorIdx);
-      } else {
+      } else if (alreadySubmittedThisRun) {
         showToast('💊 봉인 전 캡슐 내용이 수정되었습니다!', 'info');
       }
 
@@ -1577,7 +1580,7 @@
                 if (!sub || !sub.playerId || !sub.mandatory?.text) return;
                 if (sub.runId !== state.runId) return;
                 const prev = state.submissionsMap[sub.playerId];
-                if (!prev || prev.submittedAt !== sub.submittedAt || prev.runId !== state.runId) {
+                if (!prev || Number(prev.submittedAt) !== Number(sub.submittedAt) || prev.runId !== state.runId) {
                   if (!state.players.some((p) => p.id === sub.playerId)) {
                     state.players.push({
                       id: sub.playerId,
